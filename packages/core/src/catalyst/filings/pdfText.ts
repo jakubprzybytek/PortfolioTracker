@@ -17,7 +17,9 @@ const CELL_GAP = 12;
 
 export async function readPdfPages(data: Buffer): Promise<PdfPage[]> {
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-    const doc = await getDocument({ data: new Uint8Array(data), isEvalSupported: false, useSystemFonts: false, verbosity: 0 }).promise;
+    // pdf.js 5+ no longer evaluates font code, so there is no isEvalSupported option to turn off.
+    const task = getDocument({ data: new Uint8Array(data), useSystemFonts: false, verbosity: 0 });
+    const doc = await task.promise;
     const pages: PdfPage[] = [];
     try {
         for (let n = 1; n <= doc.numPages; n++) {
@@ -49,7 +51,7 @@ export async function readPdfPages(data: Buffer): Promise<PdfPage[]> {
             page.cleanup();
         }
     } finally {
-        await doc.destroy();
+        await task.destroy();
     }
     return pages;
 }
