@@ -8,17 +8,17 @@ export interface Option {
 }
 
 /**
- * A labelled dropdown with an "All" entry (value ""). Its width is fixed (`width`), so it doesn't jump when the options
+ * A labelled dropdown with an "All" entry (value ""; `emptyLabel` names it otherwise, for a filter whose default isn't all). Its width is fixed (`width`), so it doesn't jump when the options
  * arrive. On phones the dropdowns share a row (a `wide` one takes a row of its own, below the others): the label is hidden and the empty
  * entry shows it instead, greyed.
  */
-export function FilterSelect({ label, value, options, onChange, testId, width = "11rem", wide = false }: { label: string; value: string; options: Option[]; onChange: (value: string) => void; testId: string; width?: string; wide?: boolean }) {
+export function FilterSelect({ label, value, options, onChange, testId, width = "11rem", wide = false, emptyLabel = "All" }: { label: string; value: string; options: Option[]; onChange: (value: string) => void; testId: string; width?: string; wide?: boolean; emptyLabel?: string }) {
   const narrow = useNarrow();
   return (
     <label className={["filter", value ? "" : "unset", wide ? "wide" : ""].filter(Boolean).join(" ")} style={{ "--w": width } as CSSProperties}>
       <span className="muted">{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId}>
-        <option value="">{narrow ? label : "All"}</option>
+        <option value="">{narrow ? label : emptyLabel}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

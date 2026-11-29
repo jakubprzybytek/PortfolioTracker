@@ -330,6 +330,12 @@ Rules:
 ### Later
 
 - **Risk vs premium:** with the scorecard, confidence and track record next to each bond's premium, the bond table and chart already show mismatches (a high premium with greens, a low one with reds). A "does the premium pay for the risk" verdict (expected loss from default probabilities) waits for the calibration on past Catalyst defaults (§18 item 8: GetBack 2018 and others; the 2020+ archive and the exits give a first set).
+- **From the defaults study** (Docs/catalyst-default-calibration.md, concluded 2026-11-29):
+  - **Lender trend:** score the change between years for lenders, as for other rule sets (Medius: net debt 1.9× → 3.2× equity, interest cover 4.1× → 1.6× the year before its default). One case so far: wait for more lender defaults.
+  - **Assets held for sale** in a developer's debt burden: Ghelamco's 294m EUR of property held for sale is left out of "inventory + investment property".
+  - **An event kind for the art. 233 KSH resolution** (losses above half the capital: the shareholders vote on carrying on), or record it as `insolvency`; Ghelamco's (ESPI 34/2026) is a document named in a `reviewed` event.
+  - **Revenue lines with no total:** sum them, as for debt lines (Fast Finance stores 18.4m of 27.6m zł). No scorecard is affected yet.
+  - **Records left:** payment events for Vivid Games, Braster, Fast Finance and EuCO; Kania's missed payments on series F (June 2019); Medius's EBI 24/2019 (no date on the page); the bond terms and schedules of Ghelamco and Kemberton; Gant made a company and its FY2012 and FY2011 imported.
 - CV's §18 list: notes read with checked quotes (debt schedule, covenants, collateral, auditor's opinion), more lender metrics, developers' escrow and land bank, undrawn credit lines, holding-company flag (trailing 12 months: above, Interim reports).
 
 ## The `catalyst` CLI (the agent's interface)
@@ -342,7 +348,7 @@ The app has no AI. It stores, parses, checks, computes and shows. Finding and re
 - **The CLI:** every command of the table but `filings sort` and `filings check` (the check stays `scripts/catalyst-filings-check.ts`, inside the stage's shell). A dry run of an import uploads the file (7-day area) so the server checks the same things it would store.
 - **The skill:** `.claude/skills/catalyst-analyst/SKILL.md`; at most 5 companies a session.
 - **The app:** the token in the Catalyst settings, "needs work" and the reports checklist in the Issuers view.
-- **A lender's kind** (2026-11-26): the issuer dialog of a Finance company has a Kind select (debt collector, leasing and factoring, investment firm, or not set), saved at once through `PUT /catalyst/entities/{id}` `{ financeRuleSet }`; not set, a lender is scored only when its name is on the list of known lenders. Since 2026-11-27 the agent sets it too (`catalyst entity set`, `financeRuleSet`), from what the company does: lenders that no longer have listed bonds (the defaults study) aren't in the Issuers view, so their dialog is out of reach.
+- **A lender's kind** (2026-11-26): the issuer dialog of a Finance company has a Kind select (debt collector, leasing and factoring, investment firm, or not set), saved at once through `PUT /catalyst/entities/{id}` `{ financeRuleSet }`; not set, a lender is scored only when its name is on the list of known lenders. Since 2026-11-27 the agent sets it too (`catalyst entity set`, `financeRuleSet`), from what the company does. Lenders that no longer have listed bonds (the defaults study) are in the Issuers view under Bonds: None listed (since 2026-11-29).
 - **Known answers** (`catalyst known put`) are also open to the token: they only feed `filings check`.
 - **Documents** (N8): `catalyst documents put <id> <file> --kind … --date …` keeps what a judgement rests on beside the statements (auditor's and management reports, interim and current reports, bond terms); one already held isn't uploaded again. The issuer dialog's Documents tab lists them with the statements.
 
@@ -542,7 +548,7 @@ Judgement: …  Red flags: none found in FY2025 report, auditor's report.  Watch
 
 ### Issuers
 
-One row per company with listed bonds. Columns: short name, AI analysis (off / on, switchable in the row), industry (and kind of financial company), rule set, bonds, amount owed on Catalyst, due in 12 months, median premium, the six dots and trend arrows, confidence, latest financial year, track record, judgement date, **needs work** (what `catalyst work` lists for it). Filters: AI analysis on / off, industry, rule set, scorecard, confidence, scored / not scored / no report, needs work. A row opens the issuer dialog.
+One row per company with listed bonds; the **Bonds** filter shows the companies with none listed (past issuers, the defaults study's companies: "no listed bonds" where the dots would be, the scorecard in their dialog), or all. Columns: short name, AI analysis (off / on, switchable in the row), industry (and kind of financial company), rule set, bonds, amount owed on Catalyst, due in 12 months, median premium, the six dots and trend arrows, confidence, latest financial year, track record, judgement date, **needs work** (what `catalyst work` lists for it). Filters: AI analysis on / off, industry, rule set, scorecard, confidence, scored / not scored / no report, needs work. A row opens the issuer dialog.
 
 **Reports checklist** (a tab in Issuers): the reports waiting to be downloaded by hand from the KRS repository, with company, KRS number (copyable), year, scope and status; the place to start a download session.
 

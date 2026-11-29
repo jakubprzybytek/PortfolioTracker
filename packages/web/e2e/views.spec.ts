@@ -1824,7 +1824,7 @@ test.describe("catalyst view", () => {
         }
         return body(url.pathname.endsWith("/ai") ? { aiAnalysis: { on: data.on, by: "test", at: "2026-11-08T10:00:00Z" } } : { review: { status: data.status } });
       }
-      if (url.pathname.endsWith("/catalyst/entities")) return body({ entities: [company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"), company("0000000001", "Abc", abcAi, null)] });
+      if (url.pathname.endsWith("/catalyst/entities")) return body({ entities: [company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"), company("0000000001", "Abc", abcAi, null), { ...company("0000299407", "Fast Finance", false, null), bonds: 2, listed: 0 }] });
       if (url.pathname.includes("/years/")) return body({ period: "2025-12-31#group", currency: "PLN", presentedUnit: 1000, figures: { revenue: { value: 2_900_000_000, source: ["Revenue"] } }, lines: [{ statement: "income", order: 0, label: "Revenue", value: 2_900_000_000, page: 12 }, { statement: "income", order: 1, label: "Cost of sales", value: -900_000_000, page: 12 }, { statement: "balance", order: 0, label: "Cash", value: 400_000_000, parent: 2, item: "cash" }, { statement: "balance", order: 1, label: "Goodwill", value: 0, parent: 2 }, { statement: "balance", order: 2, label: "Total assets", value: 400_000_000, item: "totalAssets" }] });
       if (url.pathname.endsWith("/0000000001")) return body({ ...detail({ ...company("0000000001", "Abc", abcAi, null), financeRuleSet: abcKind }, { state: "no-report", ruleSet: abcKind ?? "general" }, []), names: [{ name: "ABC SPÓŁKA AKCYJNA", status: abcName }] });
       return body(
@@ -2299,6 +2299,21 @@ test.describe("catalyst view", () => {
     await dialog.getByTestId("issuer-name-confirm").click();
     await expect.poll(() => writes).toEqual([`/names/${encodeURIComponent("ABC SPÓŁKA AKCYJNA")} {"entityId":"0000000001"}`]);
     await expect(dialog.getByTestId("issuer-name-review")).toHaveCount(0);
+  });
+
+  test("the issuers view shows companies without listed bonds on demand", async ({ page }) => {
+    await page.goto("/#/catalyst/issuers");
+    const rows = page.getByTestId("issuers-table").locator("tbody tr");
+    await expect(rows).toHaveCount(2);
+    await page.getByTestId("issuers-listed").selectOption("none");
+    await expect(page).toHaveURL(/listed=none/);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("Fast Finance");
+    await expect(rows.first().getByTestId("issuers-no-bonds")).toBeVisible();
+    await page.getByTestId("issuers-listed").selectOption("all");
+    await expect(rows).toHaveCount(3);
+    await rows.filter({ hasText: "Fast Finance" }).click();
+    await expect(page).toHaveURL(/issuer=0000299407/);
   });
 
   test("the issuers view: one row per company, its switch, a row opens the dialog", async ({ page }) => {

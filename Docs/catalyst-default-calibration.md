@@ -1,9 +1,54 @@
 # Catalyst: testing the rules on past defaults
 
-**Status: resumed on prod on 2026-11-21** (section "On prod", below). Started 2026-11-09 on dev to answer: *do the
-scorecard's rules flag issuers that later failed to pay, and can those cases calibrate the thresholds?* (methodology
-§18 item 8), on hold from 2026-11-10. The sections up to "Sources used" describe the dev run; prod was redone from the
-issuers' own documents and now holds more than dev.
+**Status: concluded on 2026-11-29** (below). Started 2026-11-09 on dev to answer: *do the scorecard's rules flag
+issuers that later failed to pay, and can those cases calibrate the thresholds?* (methodology §18 item 8); redone on
+prod from 2026-11-21. Below the conclusions are the working notes: the dev run up to "Sources used", then prod.
+
+## Conclusions (2026-11-29)
+
+**What was tested.** Eight Catalyst issuers that defaulted between 2018 and 2022 (Ghelamco, GetBack, Kancelaria
+Medius, ZM Henryk Kania; out of sample, after the first flags were chosen: Vivid Games, Braster, Fast Finance, EuCO),
+against 40 issuers still paying, scored on FY2025. Each defaulter was scored by the app's own code on the last annual
+report published before its default, as published, and on the report before that.
+
+**The answer: the rules work, and no threshold needs to move.**
+- Every dimension but debt service is red far more often among defaulters' last reports than among survivors: debt
+  burden 6/8 vs 6/40, liquidity 5/8 vs 8/40, profitability 5/8 vs 11/40, asset coverage 3/8 vs 4/40 (debt service
+  4/8 vs 8/40).
+- **Two or more reds** catches 7 of 8 last reports and flags 10 of 40 survivors (some of whom may be the flag working:
+  "survivor" means not in default yet). Three or more: 6 of 8 and 8 of 40.
+- A combination picked on the first four cases (two reds, none of debt, liquidity, equity green) caught all four and
+  only 3 survivors, then none of the next four: it was fitted to the cases. The plain count is the flag to read.
+- A year earlier the signal is weak (two or more reds: 3 of 8), so the scorecard warns about a year ahead, not more.
+- Eight cases can't place a threshold; they only show none is badly off. Not default probabilities.
+
+**Three ways to default, with different signals.**
+1. *Leveraged balance sheets* (a developer and three lenders: Ghelamco, GetBack, Medius, Kania) turn red on debt,
+   liquidity and equity in the last year.
+2. *Loss-making operating companies* (Vivid Games, Braster) are red on debt service and profitability for years: the
+   scorecard shows them weak all along, not getting worse.
+3. *A sudden fall* (EuCO: one red to four in a year, revenue down 40%).
+
+A lender can fail on one red, liquidity (Fast Finance), and liquidity was red a year early for Fast Finance and EuCO.
+
+**What the scorecard can't see** and the judgement must: the auditor's opinion (Kania's refusal, Braster's
+going-concern emphasis), a report that isn't published, extended maturities and bondholders' meetings before the
+default (Medius, Kania). These are the events and documents side (`catalyst events`), not thresholds.
+
+**What changed in the app because of the study:**
+- a loss over negative revenue no longer gives a green margin (v0.242);
+- payment events (`catalyst events put`, v0.241);
+- a lender's kind in the issuer dialog (2026-11-26), and set by the agent (v1.15);
+- the ESEF parser reads debt by a line's printed name and operating cash flow from cash generated from operations
+  when a bare `.xhtml` lacks the usual tags (v1.16; EuCO, Polenergia);
+- a company's refinancing counts its whole group's bonds (Kemberton now red), and names in review are confirmed in
+  the issuer dialog (v1.18);
+- the Issuers view shows companies without listed bonds (Bonds filter), so the study's companies can be examined.
+
+**Left for later** (Docs/catalyst.md, "Later"): a lender trend dimension, assets held for sale in developers' debt
+burden, an event kind for the art. 233 KSH resolution, summing revenue lines with no total, and the records not
+made (payment events of the four newest cases, Kania's series F, Medius's EBI 24/2019, Ghelamco's and Kemberton's
+bond terms, Gant).
 
 ## The question and the method
 
@@ -285,7 +330,7 @@ What it says:
     so its scorecard isn't affected; a margin would be. Candidate: sum the revenue lines when no line is a total, as for
     debt lines.
 
-## To resume
+## To resume (closed 2026-11-29: what's left is in Docs/catalyst.md, "Later")
 
 1. Done 2026-11-26: kinds set, Medius and Kania imported (findings 12–14).
 2. GetBack: read the scorecard on collector rules once the kind is set; import FY2017 only as a late, after-default
