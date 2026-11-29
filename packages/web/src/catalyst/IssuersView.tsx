@@ -86,8 +86,10 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
 
   const all = useMemo<IssuerRow[]>(() => {
     const rows = screen.data?.rows ?? [];
+    // Companies with listed bonds by default; "none" shows the others (past issuers, the defaults study's companies).
+    const listed = params["listed"];
     return (entities.data?.entities ?? [])
-      .filter((c) => c.listed > 0)
+      .filter((c) => (listed === "all" ? true : listed === "none" ? c.listed === 0 : c.listed > 0))
       .map((c) => {
         const bonds = rows.filter((r) => r.entityId === c.entityId);
         const pln = bonds.filter((r) => r.currency === "PLN");
@@ -102,7 +104,7 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
           work: (work.data?.items ?? []).filter((w) => w.entityId === c.entityId),
         };
       });
-  }, [entities.data, screen.data, work.data]);
+  }, [entities.data, screen.data, work.data, params["listed"]]);
 
   const shown = useMemo(() => {
     const p = params;
@@ -122,7 +124,8 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
 
   const industries = useMemo(() => opt(all.map((r) => r.c.industry ?? "").filter(Boolean)), [all]);
   const rules = useMemo(() => opt(all.map((r) => r.signals?.ruleSet ?? "").filter(Boolean), (v) => RULE_SETS[v] ?? v), [all]);
-  const active = ["q", "ai", "ind", "rule", "sc", "conf", "state", "work"].filter((k) => params[k]).length;
+  const active = ["q", "listed", "ai", "ind", "rule", "sc", "conf", "state", "work"].filter((k) => params[k]).length;
+  const scope = params["listed"] === "none" ? "companies without listed bonds" : params["listed"] === "all" ? "companies" : "companies with listed bonds";
   const names = useMemo(() => new Map((entities.data?.entities ?? []).map((e) => [e.entityId, e.shortName])), [entities.data]);
   const checklist = params["tab"] === "checklist";
   const closeDialog = useCallback(() => setParams({ ...params, issuer: undefined, itab: undefined }), [params, setParams]);
@@ -168,8 +171,9 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
           search={<FilterText label="Company" value={params["q"] ?? ""} onChange={(v) => set("q", v)} placeholder="Name, KRS, bond" testId="issuers-q" />}
           active={active > 0}
           onReset={() => setParams({ sort: params["sort"] })}
-          summary={loading ? "Loading…" : `${shown.length} of ${all.length} companies with listed bonds`}
+          summary={loading ? "Loading…" : `${shown.length} of ${all.length} ${scope}`}
         >
+          <FilterSelect label="Bonds" value={params["listed"] ?? ""} options={[{ value: "none", label: "None listed" }, { value: "all", label: "All" }]} onChange={(v) => set("listed", v)} testId="issuers-listed" width="9rem" emptyLabel="Listed" />
           <FilterSelect label="AI analysis" value={params["ai"] ?? ""} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} onChange={(v) => set("ai", v)} testId="issuers-ai" width="8rem" />
           <FilterSelect label="Scorecard" value={params["sc"] ?? ""} options={SCORECARD_FILTERS} onChange={(v) => set("sc", v)} testId="issuers-sc" width="12rem" />
           <FilterSelect label="State" value={params["state"] ?? ""} options={STATE_FILTERS} onChange={(v) => set("state", v)} testId="issuers-state" width="9rem" />
@@ -189,12 +193,12 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
                 <div className="cat-line">
                   <strong>{r.c.shortName}</strong> <span className="muted">{r.c.industry ?? ""}</span>
                 </div>
-                <div className="cat-line">
-                  <IssuerSignalsCell ai={r.c.aiAnalysis.on} signals={r.signals} />
-                </div>
-                <div className="cat-line muted">
-                  {r.bonds.length} bond{r.bonds.length === 1 ? "" : "s"} · owed {mln(r.owed)} m · premium {pp(r.premium)}
-                </div>
+                <div className="cat-line">{r.bonds.length ? <IssuerSignalsCell ai={r.c.aiAnalysis.on} signals={r.signals} /> : <NoListedBonds />}</div>
+                {r.bonds.length > 0 && (
+                  <div className="cat-line muted">
+                    {r.bonds.length} bond{r.bonds.length === 1 ? "" : "s"} · owed {mln(r.owed)} m · premium {pp(r.premium)}
+                  </div>
+                )}
               </button>
             </li>
           ))}
@@ -239,7 +243,7 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
                 <td>{mln(r.due12)}</td>
                 <td>{pp(r.premium)}</td>
                 <td className="left">
-                  <IssuerSignalsCell ai={r.c.aiAnalysis.on} signals={r.signals} compact />
+                  {r.bonds.length ? <IssuerSignalsCell ai={r.c.aiAnalysis.on} signals={r.signals} compact /> : <NoListedBonds />}
                 </td>
                 <td className={`left${r.signals?.confidence === "low" ? " muted" : ""}`}>{r.signals?.state === "scored" ? (r.signals.confidence ?? "–") : ""}</td>
                 <td title={r.signals?.interim ? `FY${r.signals.latestPeriodEnd?.slice(0, 4)} + ${r.signals.interim.label}${r.signals.interim.ttm ? " (TTM)" : ""}, interim unaudited` : ""}>
@@ -269,7 +273,7 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
           </tbody>
         </StickyTable>
       )}
-      <p className="muted catalyst-foot">* Also bonds in other currencies, not in the sum. "Needs work": what <code>catalyst work</code> lists (the agent's items, and yours: a lender's kind, a download).</p>
+      <p className="muted catalyst-foot">* Also bonds in other currencies, not in the sum. "Needs work": what <code>catalyst work</code> lists (the agent's items, and yours: a download, a link to confirm).</p>
       </>
       )}
 
@@ -290,5 +294,14 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
         />
       )}
     </div>
+  );
+}
+
+/** A company without listed bonds: its bond rows carry no scorecard; the issuer dialog shows it. */
+function NoListedBonds() {
+  return (
+    <span className="muted" title="No listed bonds: open the company for its scorecard" data-testid="issuers-no-bonds">
+      no listed bonds
+    </span>
   );
 }

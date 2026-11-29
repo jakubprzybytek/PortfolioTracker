@@ -97,6 +97,22 @@ describe('parseEsef', () => {
         expect(filing.notes).toContain("Debt: report without its package; standard IFRS debt concepts, and the filer's own lines recognised by name where a side had none");
     });
 
+    it('counts an "other financial liabilities" line as debt by its printed name, and takes cash from operations without the operating total (EuCO)', () => {
+        const report = esefReport.toString('utf-8')
+            .replace('<td>Leasing krótkoterminowy</td>', '<td>3.</td><td>Kredyty, pożyczki i inne źródła finansowania</td><td>8.23.2.2</td>')
+            .replaceAll('name="ifrs-full:CurrentLeaseLiabilities"', 'name="ifrs-full:OtherCurrentFinancialLiabilities"')
+            .replaceAll('name="ifrs-full:CashFlowsFromUsedInOperatingActivities"', 'name="ifrs-full:CashFlowsFromUsedInOperations"')
+            .replaceAll('name="testowa:BondsAndLoansCurrent"', 'name="testowa:OtherItemsCurrent"'); // no debt by the filer's names either
+        const filing = parseEsef(openEsef(Buffer.from(report), 'euco.xhtml'));
+        expect(value(filing, 0, 'financialDebt').source).toContain('ifrs-full:OtherCurrentFinancialLiabilities');
+        expect(value(filing, 0, 'operatingCashFlow')).toEqual({ value: 3_000_000, source: ['ifrs-full:CashFlowsFromUsedInOperations'] });
+        expect(filing.notes).toContain('Debt: report without its package; lines tagged as other financial liabilities counted as debt by their printed name ("Kredyty, pożyczki i inne źródła finansowania")');
+        expect(filing.notes).toContain('Operating cash flow: no operating activities total tagged, cash generated from operations (ifrs-full:CashFlowsFromUsedInOperations) used');
+        // A line of that tag whose name isn't debt (trade liabilities) stays out.
+        const notDebt = parseEsef(openEsef(Buffer.from(report.replace('Kredyty, pożyczki i inne źródła finansowania', 'Zobowiązania z tytułu instrumentów pochodnych')), 'x.xhtml'));
+        expect(value(notDebt, 0, 'financialDebt').source).not.toContain('ifrs-full:OtherCurrentFinancialLiabilities');
+    });
+
     it('falls back per side when the calculation tree covers only one', () => {
         const report = esefReport.toString('utf-8');
         const partial = makeZip({

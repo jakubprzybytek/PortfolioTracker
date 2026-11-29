@@ -242,13 +242,15 @@ const ROUTES: Record<string, Handler> = {
     }
     if (entityId && !entity) return json(400, { error: `No company ${entityId} (give its lei to make it)` });
     const by = userOf(event);
-    const status = !entityId ? ("unresolved" as const) : !agent ? ("confirmed" as const) : sameName(name, entity!.legalName) ? ("resolved" as const) : ("review" as const);
+    // The agent linking a name you confirmed to the same company again (e.g. only to add a financing link) keeps it confirmed.
+    const kept = agent && before?.status === "confirmed" && before.entityId === entityId;
+    const status = !entityId ? ("unresolved" as const) : !agent || kept ? ("confirmed" as const) : sameName(name, entity!.legalName) ? ("resolved" as const) : ("review" as const);
     const item = {
       ...(before ? stripKeys(before) : {}),
       name,
       entityId,
       status,
-      evidence: body.data.evidence ? `${body.data.evidence} (${by})` : entityId ? `${before?.evidence ? `${before.evidence}; ` : ""}confirmed by ${by}` : `unlinked by ${by}`,
+      evidence: kept ? `${before!.evidence}; ${body.data.evidence} (${by})` : body.data.evidence ? `${body.data.evidence} (${by})` : entityId ? `${before?.evidence ? `${before.evidence}; ` : ""}confirmed by ${by}` : `unlinked by ${by}`,
       updatedAt: new Date().toISOString(),
     };
     await catalystRepo.putNames([item]);
@@ -272,11 +274,11 @@ const ROUTES: Record<string, Handler> = {
   "PUT /catalyst/entities/{id}": async (event) => {
     const id = pathParam(event, "id");
     const raw = parseBody(event);
-    // The agent describes a company; its lender kind and override are yours.
+    // The agent describes a company, a lender's kind included; an override and the AI analysis switch are yours.
     const body = (isAgent(event) ? AgentEntityInput : EntityInput).safeParse(raw);
     if (!body.success) {
-      const refused = isAgent(event) && raw && typeof raw === "object" && ("financeRuleSet" in raw || "ruleSetOverride" in raw || "aiAnalysis" in raw);
-      return json(refused ? 403 : 400, { error: refused ? "A lender's kind, an override and the AI analysis switch are set in the app" : `body: ${body.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}` });
+      const refused = isAgent(event) && raw && typeof raw === "object" && ("ruleSetOverride" in raw || "aiAnalysis" in raw);
+      return json(refused ? 403 : 400, { error: refused ? "An override and the AI analysis switch are set in the app" : `body: ${body.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}` });
     }
     const entity = await catalystRepo.getEntity(id);
     if (!entity) return json(404, { error: `No company ${id}` });

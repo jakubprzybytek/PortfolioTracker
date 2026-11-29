@@ -103,6 +103,19 @@ function nonNumeric(xhtml: string, localName: string): string | undefined {
     return m ? stripTags(m[2]!).replace(/\s+/g, ' ').trim() : undefined;
 }
 
+// The text a fact's table row prints beside it ("Kredyty, pożyczki i inne źródła finansowania"), without its
+// figures and note numbers: a report without its package has no labels, so this is the filer's own name for a line.
+export function printedRowLabel(xhtml: string, concept: string): string | undefined {
+    const at = xhtml.search(new RegExp(`<([\\w-]+:)?nonFraction\\b[^>]*name="${concept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
+    if (at < 0) return undefined;
+    const start = xhtml.lastIndexOf('<tr', at);
+    const end = xhtml.indexOf('</tr>', at);
+    if (start < 0 || end < 0 || xhtml.lastIndexOf('</tr>', at) > start) return undefined;
+    const row = xhtml.slice(start, end).replace(/<([\w-]+:)?nonFraction\b[\s\S]*?<\/\1?nonFraction>/g, ' ');
+    const text = decode(row.replace(/<[^>]*>/g, ' ')).replace(/(^|\s)\(?[-–—]?\d[\d.,\s]*\)?(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+    return text.replace(/^([IVX]+|[A-Z])[.)]\s+/, '').trim() || undefined;
+}
+
 // ─── Package taxonomy: calculation tree, anchors, labels ────────────────────────
 
 type Taxonomy = {
@@ -393,6 +406,19 @@ export function parseEsef(input: EsefInput): ParsedFiling {
         return DEBT_NAME.test(local) && !notDebtName(local) && sideOf(local) === side && value(c, p) !== undefined;
     });
 
+    // Last, without the package: a generic "other financial liabilities" line whose printed name says it is debt
+    // (EuCO FY2021 tags "Kredyty, pożyczki i inne źródła finansowania" so).
+    const GENERIC_FINANCIAL = { noncurrent: ifrs('OtherNoncurrentFinancialLiabilities'), current: ifrs('OtherCurrentFinancialLiabilities') };
+    const printedDebt = new Map<string, string>();
+    const printedDebtLine = (side: 'noncurrent' | 'current', p: { start: string; end: string }): string[] => {
+        const concept = GENERIC_FINANCIAL[side];
+        if (value(concept, p) === undefined) return [];
+        const printed = printedRowLabel(xhtml, concept);
+        if (!printed || !DEBT_NAME.test(printed) || /odsetk|interest/i.test(printed)) return [];
+        printedDebt.set(concept, printed);
+        return [concept];
+    };
+
     let wideDebtUsed = false;
     const debtFor = (p: { start: string; end: string }): { all?: SourcedFigure; bonds?: SourcedFigure } => {
         const chosen = sides.flatMap(s => {
@@ -401,7 +427,7 @@ export function parseEsef(input: EsefInput): ParsedFiling {
             if (standard.length > 0 || taxonomy || s.side === 'unsplit') return standard;
             const named = filerDebtByName(s.side, p);
             if (named.length > 0) filerNamedDebtUsed = true;
-            return named;
+            return named.length > 0 ? named : printedDebtLine(s.side, p);
         });
         if (chosen.length === 0 && unsplit && value(UNSPLIT_WIDE_DEBT, p) !== undefined) {
             wideDebtUsed = true;
@@ -518,6 +544,15 @@ export function parseEsef(input: EsefInput): ParsedFiling {
         return lines;
     };
 
+    // Without the operating activities total, the filer's cash generated from operations (EuCO FY2021 tags its net
+    // operating cash flow so).
+    let operationsUsed = false;
+    const operatingFallback = (p: { start: string; end: string }): SourcedFigure | undefined => {
+        const f = firstOf([ifrs('CashFlowsFromUsedInOperations')], p);
+        if (f) operationsUsed = true;
+        return f;
+    };
+
     const checks: string[] = [];
     const filingPeriods: FilingPeriod[] = periods.map((p, i) => {
         const debt = debtFor(p);
@@ -547,7 +582,7 @@ export function parseEsef(input: EsefInput): ParsedFiling {
             currentLiabilities: firstOf([ifrs('CurrentLiabilities')], p)
                 ?? sourced([ifrs('CurrentLiabilitiesOtherThanLiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale'), ifrs('LiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale')].slice(0, value(ifrs('CurrentLiabilitiesOtherThanLiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale'), p) === undefined ? 0 : 2), p),
             minorityInterests: firstOf([ifrs('NoncontrollingInterests')], p),
-            operatingCashFlow: firstOf([ifrs('CashFlowsFromUsedInOperatingActivities')], p),
+            operatingCashFlow: firstOf([ifrs('CashFlowsFromUsedInOperatingActivities')], p) ?? operatingFallback(p),
             capex: firstOf([ifrs('PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets')], p)
                 ?? sourced([ifrs('PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities'), ifrs('PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities')], p),
         };
@@ -598,7 +633,12 @@ export function parseEsef(input: EsefInput): ParsedFiling {
     if (depreciationLessImpairment) {
         notes.push('Depreciation: the filer\'s combined depreciation, amortisation and impairment line, less the tagged impairment losses');
     }
-    if (wideDebtUsed) {
+    if (operationsUsed) {
+        notes.push('Operating cash flow: no operating activities total tagged, cash generated from operations (ifrs-full:CashFlowsFromUsedInOperations) used');
+    }
+    if (printedDebt.size > 0) {
+        notes.push(`Debt: report without its package; lines tagged as other financial liabilities counted as debt by their printed name (${[...printedDebt.values()].map(n => `"${n}"`).join(', ')})`);
+    } else if (wideDebtUsed) {
         notes.push('Debt: one line of financial liabilities at amortised cost (credits, loans, bonds and leases together; may hold other financial liabilities), so no bond split');
     } else if (!taxonomy && filerNamedDebtUsed) {
         notes.push('Debt: report without its package; standard IFRS debt concepts, and the filer\'s own lines recognised by name where a side had none');

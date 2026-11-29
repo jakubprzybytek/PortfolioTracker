@@ -585,6 +585,32 @@ test.describe("adding transactions", () => {
     await page.getByTestId("tx-new-code").fill("EDO1036");
     await page.getByTestId("tx-lookup").click();
     await expect(page.getByTestId("tx-new-instrument")).toContainText("Obligacje skarbowe EDO1036 (emerytalne 10-letnie)");
+    // The series found (not saved yet) prices the buy as a tracked one would: a rollover at 99,90 a bond.
+    await expect(page.getByTestId("tx-interest-from")).toBeVisible();
+    await page.getByTestId("tx-quantity").fill("243");
+    await page.getByTestId("tx-price").fill("99,9");
+    await expect(page.getByTestId("tx-amount")).toHaveValue("24275,7");
+    // An amount typed by hand gives way when the quantity or price changes again.
+    await page.getByTestId("tx-amount").fill("24000");
+    await page.getByTestId("tx-quantity").fill("10");
+    await expect(page.getByTestId("tx-amount")).toHaveValue("999");
+
+    // A redemption with its last interest: the principal, plus the interest less the tax (saved as a coupon).
+    await page.getByTestId("tx-type").selectOption("REDEMPTION");
+    await expect(page.getByTestId("info-redemption")).toBeVisible();
+    await page.getByTestId("tx-quantity").fill("236");
+    await page.getByTestId("tx-price").fill("100");
+    await expect(page.getByTestId("tx-amount")).toHaveValue("23600");
+    await page.getByTestId("tx-interest").fill("920,40");
+    await page.getByTestId("tx-tax").fill("174,88");
+    await expect(page.getByTestId("tx-summary")).toContainText("24 345,52 zł");
+    await expect(page.getByTestId("tx-summary")).toContainText("23 600,00 principal + 920,40 interest − 174,88 tax");
+    // An early redemption of a retail bond (a sale) takes its interest the same way; a listed bond's sale doesn't.
+    await page.getByTestId("tx-type").selectOption("SELL");
+    await expect(page.getByTestId("tx-interest")).toBeVisible();
+    await expect(page.getByTestId("info-redemption")).toBeVisible();
+    await page.getByTestId("tx-instrument").selectOption({ label: "DS0432 · Obligacje skarbowe DS0432 (stałe 1,75 %)" });
+    await expect(page.getByTestId("tx-interest")).toHaveCount(0);
 
     // Server-side check: a deposit with nothing in it.
     await page.getByTestId("tx-type").selectOption("DEPOSIT");
@@ -1776,6 +1802,13 @@ test.describe("catalyst view", () => {
     writes = [];
     review = "parsed";
     abcAi = false;
+    abcKind = null;
+    abcName = "review";
+    await page.route(/\/catalyst\/names\//, async (r) => {
+      writes.push(`${new URL(r.request().url()).pathname.replace(/^.*\/catalyst/, "")} ${r.request().postData()}`);
+      abcName = "confirmed";
+      await r.fulfill({ contentType: "application/json", body: JSON.stringify({ name: "ABC SPÓŁKA AKCYJNA", entityId: "0000000001", status: "confirmed" }) });
+    });
     await page.route(/\/catalyst\/entities/, async (r) => {
       const url = new URL(r.request().url());
       const method = r.request().method();
@@ -1785,11 +1818,15 @@ test.describe("catalyst view", () => {
         writes.push(`${url.pathname.replace(/^.*\/catalyst/, "")} ${JSON.stringify(data)}`);
         if (data.status) review = data.status;
         if (url.pathname.endsWith("/0000000001/ai")) abcAi = data.on ?? false;
+        if (url.pathname.endsWith("/entities/0000000001")) {
+          abcKind = (data as { financeRuleSet?: string | null }).financeRuleSet ?? null;
+          return body({ ...company("0000000001", "Abc", abcAi, null), financeRuleSet: abcKind });
+        }
         return body(url.pathname.endsWith("/ai") ? { aiAnalysis: { on: data.on, by: "test", at: "2026-11-08T10:00:00Z" } } : { review: { status: data.status } });
       }
-      if (url.pathname.endsWith("/catalyst/entities")) return body({ entities: [company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"), company("0000000001", "Abc", abcAi, null)] });
+      if (url.pathname.endsWith("/catalyst/entities")) return body({ entities: [company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"), company("0000000001", "Abc", abcAi, null), { ...company("0000299407", "Fast Finance", false, null), bonds: 2, listed: 0 }] });
       if (url.pathname.includes("/years/")) return body({ period: "2025-12-31#group", currency: "PLN", presentedUnit: 1000, figures: { revenue: { value: 2_900_000_000, source: ["Revenue"] } }, lines: [{ statement: "income", order: 0, label: "Revenue", value: 2_900_000_000, page: 12 }, { statement: "income", order: 1, label: "Cost of sales", value: -900_000_000, page: 12 }, { statement: "balance", order: 0, label: "Cash", value: 400_000_000, parent: 2, item: "cash" }, { statement: "balance", order: 1, label: "Goodwill", value: 0, parent: 2 }, { statement: "balance", order: 2, label: "Total assets", value: 400_000_000, item: "totalAssets" }] });
-      if (url.pathname.endsWith("/0000000001")) return body(detail(company("0000000001", "Abc", abcAi, null), { state: "no-report", ruleSet: "general" }, []));
+      if (url.pathname.endsWith("/0000000001")) return body({ ...detail({ ...company("0000000001", "Abc", abcAi, null), financeRuleSet: abcKind }, { state: "no-report", ruleSet: abcKind ?? "general" }, []), names: [{ name: "ABC SPÓŁKA AKCYJNA", status: abcName }] });
       return body(
         detail(
           company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"),
@@ -1827,6 +1864,8 @@ test.describe("catalyst view", () => {
   let writes: string[] = [];
   let review = "parsed";
   let abcAi = false;
+  let abcKind: string | null = null;
+  let abcName = "review";
   const company = (entityId: string, shortName: string, on: boolean, judgedAt: string | null) => ({
     entityId,
     shortName,
@@ -2239,6 +2278,42 @@ test.describe("catalyst view", () => {
     await dialog.getByTestId("issuer-ai-enable").click();
     await expect.poll(() => writes).toEqual(['/entities/0000000001/ai {"on":true}']);
     await expect(dialog.getByTestId("issuer-ai-switch")).toBeChecked();
+  });
+
+  test("a lender's kind is set from the dialog and picks its rules", async ({ page }) => {
+    await page.goto("/#/catalyst?issuer=0000000001");
+    const dialog = page.getByTestId("issuer-dialog");
+    await expect(dialog.getByTestId("issuer-kind")).toHaveValue("");
+    await dialog.getByTestId("issuer-kind").selectOption("collector");
+    await expect.poll(() => writes).toEqual(['/entities/0000000001 {"financeRuleSet":"collector"}']);
+    await expect(dialog).toContainText("debt collector rules");
+    await expect(dialog.getByTestId("issuer-kind")).toHaveValue("collector");
+    await dialog.getByTestId("issuer-kind").selectOption("");
+    await expect.poll(() => writes).toEqual(['/entities/0000000001 {"financeRuleSet":"collector"}', '/entities/0000000001 {"financeRuleSet":null}']);
+  });
+
+  test("a listed name whose legal name differs is confirmed from the dialog", async ({ page }) => {
+    await page.goto("/#/catalyst?issuer=0000000001");
+    const dialog = page.getByTestId("issuer-dialog");
+    await expect(dialog.getByTestId("issuer-name-review")).toContainText("ABC SPÓŁKA AKCYJNA");
+    await dialog.getByTestId("issuer-name-confirm").click();
+    await expect.poll(() => writes).toEqual([`/names/${encodeURIComponent("ABC SPÓŁKA AKCYJNA")} {"entityId":"0000000001"}`]);
+    await expect(dialog.getByTestId("issuer-name-review")).toHaveCount(0);
+  });
+
+  test("the issuers view shows companies without listed bonds on demand", async ({ page }) => {
+    await page.goto("/#/catalyst/issuers");
+    const rows = page.getByTestId("issuers-table").locator("tbody tr");
+    await expect(rows).toHaveCount(2);
+    await page.getByTestId("issuers-listed").selectOption("none");
+    await expect(page).toHaveURL(/listed=none/);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("Fast Finance");
+    await expect(rows.first().getByTestId("issuers-no-bonds")).toBeVisible();
+    await page.getByTestId("issuers-listed").selectOption("all");
+    await expect(rows).toHaveCount(3);
+    await rows.filter({ hasText: "Fast Finance" }).click();
+    await expect(page).toHaveURL(/issuer=0000299407/);
   });
 
   test("the issuers view: one row per company, its switch, a row opens the dialog", async ({ page }) => {
