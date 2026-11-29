@@ -74,8 +74,22 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
       setBusy(false);
     }
   };
+  // A listed name linked by the code or the agent whose legal name differs stays `review` until you confirm it.
+  const confirmName = async (name: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiSend("PUT", `/catalyst/names/${encodeURIComponent(name)}`, { entityId });
+      detail.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const c = d?.company;
   const a = d?.analysis;
+  const toConfirm = (d?.names ?? []).filter((n) => n.status === "review");
   const ai = c?.aiAnalysis.on ?? false;
   const own = rows.filter((r) => r.entityId === entityId);
   const latest = d?.analyses[0];
@@ -107,6 +121,14 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
                 </select>
               </label>
             )}
+            {toConfirm.map((n) => (
+              <p key={n.name} className="cat-confirm-name" data-testid="issuer-name-review">
+                Listed as “{n.name}”: the legal name differs.{" "}
+                <button type="button" className="cat-mini" disabled={busy} onClick={() => void confirmName(n.name)} title={`Confirm that “${n.name}” is this company`} data-testid="issuer-name-confirm">
+                  Confirm
+                </button>
+              </p>
+            ))}
           </div>
           <div className="cat-issuer-actions">
             {viewToggle && (

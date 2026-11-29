@@ -242,13 +242,15 @@ const ROUTES: Record<string, Handler> = {
     }
     if (entityId && !entity) return json(400, { error: `No company ${entityId} (give its lei to make it)` });
     const by = userOf(event);
-    const status = !entityId ? ("unresolved" as const) : !agent ? ("confirmed" as const) : sameName(name, entity!.legalName) ? ("resolved" as const) : ("review" as const);
+    // The agent linking a name you confirmed to the same company again (e.g. only to add a financing link) keeps it confirmed.
+    const kept = agent && before?.status === "confirmed" && before.entityId === entityId;
+    const status = !entityId ? ("unresolved" as const) : !agent || kept ? ("confirmed" as const) : sameName(name, entity!.legalName) ? ("resolved" as const) : ("review" as const);
     const item = {
       ...(before ? stripKeys(before) : {}),
       name,
       entityId,
       status,
-      evidence: body.data.evidence ? `${body.data.evidence} (${by})` : entityId ? `${before?.evidence ? `${before.evidence}; ` : ""}confirmed by ${by}` : `unlinked by ${by}`,
+      evidence: kept ? `${before!.evidence}; ${body.data.evidence} (${by})` : body.data.evidence ? `${body.data.evidence} (${by})` : entityId ? `${before?.evidence ? `${before.evidence}; ` : ""}confirmed by ${by}` : `unlinked by ${by}`,
       updatedAt: new Date().toISOString(),
     };
     await catalystRepo.putNames([item]);

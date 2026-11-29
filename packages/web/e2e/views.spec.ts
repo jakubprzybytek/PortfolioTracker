@@ -1803,6 +1803,12 @@ test.describe("catalyst view", () => {
     review = "parsed";
     abcAi = false;
     abcKind = null;
+    abcName = "review";
+    await page.route(/\/catalyst\/names\//, async (r) => {
+      writes.push(`${new URL(r.request().url()).pathname.replace(/^.*\/catalyst/, "")} ${r.request().postData()}`);
+      abcName = "confirmed";
+      await r.fulfill({ contentType: "application/json", body: JSON.stringify({ name: "ABC SPÓŁKA AKCYJNA", entityId: "0000000001", status: "confirmed" }) });
+    });
     await page.route(/\/catalyst\/entities/, async (r) => {
       const url = new URL(r.request().url());
       const method = r.request().method();
@@ -1820,7 +1826,7 @@ test.describe("catalyst view", () => {
       }
       if (url.pathname.endsWith("/catalyst/entities")) return body({ entities: [company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"), company("0000000001", "Abc", abcAi, null)] });
       if (url.pathname.includes("/years/")) return body({ period: "2025-12-31#group", currency: "PLN", presentedUnit: 1000, figures: { revenue: { value: 2_900_000_000, source: ["Revenue"] } }, lines: [{ statement: "income", order: 0, label: "Revenue", value: 2_900_000_000, page: 12 }, { statement: "income", order: 1, label: "Cost of sales", value: -900_000_000, page: 12 }, { statement: "balance", order: 0, label: "Cash", value: 400_000_000, parent: 2, item: "cash" }, { statement: "balance", order: 1, label: "Goodwill", value: 0, parent: 2 }, { statement: "balance", order: 2, label: "Total assets", value: 400_000_000, item: "totalAssets" }] });
-      if (url.pathname.endsWith("/0000000001")) return body(detail({ ...company("0000000001", "Abc", abcAi, null), financeRuleSet: abcKind }, { state: "no-report", ruleSet: abcKind ?? "general" }, []));
+      if (url.pathname.endsWith("/0000000001")) return body({ ...detail({ ...company("0000000001", "Abc", abcAi, null), financeRuleSet: abcKind }, { state: "no-report", ruleSet: abcKind ?? "general" }, []), names: [{ name: "ABC SPÓŁKA AKCYJNA", status: abcName }] });
       return body(
         detail(
           company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"),
@@ -1859,6 +1865,7 @@ test.describe("catalyst view", () => {
   let review = "parsed";
   let abcAi = false;
   let abcKind: string | null = null;
+  let abcName = "review";
   const company = (entityId: string, shortName: string, on: boolean, judgedAt: string | null) => ({
     entityId,
     shortName,
@@ -2283,6 +2290,15 @@ test.describe("catalyst view", () => {
     await expect(dialog.getByTestId("issuer-kind")).toHaveValue("collector");
     await dialog.getByTestId("issuer-kind").selectOption("");
     await expect.poll(() => writes).toEqual(['/entities/0000000001 {"financeRuleSet":"collector"}', '/entities/0000000001 {"financeRuleSet":null}']);
+  });
+
+  test("a listed name whose legal name differs is confirmed from the dialog", async ({ page }) => {
+    await page.goto("/#/catalyst?issuer=0000000001");
+    const dialog = page.getByTestId("issuer-dialog");
+    await expect(dialog.getByTestId("issuer-name-review")).toContainText("ABC SPÓŁKA AKCYJNA");
+    await dialog.getByTestId("issuer-name-confirm").click();
+    await expect.poll(() => writes).toEqual([`/names/${encodeURIComponent("ABC SPÓŁKA AKCYJNA")} {"entityId":"0000000001"}`]);
+    await expect(dialog.getByTestId("issuer-name-review")).toHaveCount(0);
   });
 
   test("the issuers view: one row per company, its switch, a row opens the dialog", async ({ page }) => {

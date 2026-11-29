@@ -134,7 +134,8 @@ more reds: 4 of 41 (10%): BBI Development, Cavatina Holding, Cognor, Vehis.
 6. **A financing vehicle's refinancing counts only its own bonds.** Kemberton is red on everything Granbero is, but
    green on refinancing because K1 is due in 2031, while the same guarantor has 124m EUR of Ghelamco bonds due within
    12 months at 0.12× cash cover. A candidate rule: a vehicle's refinancing counts every listed bond its guarantor's
-   group owes.
+   group owes. **Done 2026-11-29:** a company's refinancing counts the listed bonds of its whole group (the company
+   whose reports judge it and every financing vehicle judged on them).
 7. **The rule set decides GetBack.** On general rules FY2016 shows one red (debt burden); liquidity is green because
    debt portfolios are current assets. On collector rules, applied by hand on dev, liquidity is red (cash / debt due
    in 12 months 0.17). The owner setting the kind is what makes the test fair.
@@ -152,7 +153,8 @@ more reds: 4 of 41 (10%): BBI Development, Cavatina Holding, Cognor, Vehis.
     `resolved`; the links are right and the scores don't depend on the label. **The app has no way to confirm a
     name** (Docs/catalyst.md says the owner confirms `review` names, but no screen calls the endpoint), and the agent
     can't (its token only gives `resolved` or `review`). Candidates: a Confirm button for names in the Issuers view;
-    keep `confirmed` when the agent only adds a financing link to a confirmed name.
+    keep `confirmed` when the agent only adds a financing link to a confirmed name. **Done 2026-11-29:** both (the
+    button is in the issuer dialog, beside each name in `review`).
 
 12. **Medius turns red a year before its default, on collector rules** (2026-11-26). FY2018 (published 2019; the
     first missed payment was April 2020) gives three reds and two yellows: net debt 3.2× equity after bonds grew from
