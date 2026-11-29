@@ -1,7 +1,8 @@
 // Daily job for GPW treasury bonds: today's all-bonds file plus any missing day in the look-back.
 // With { final: true } (the morning re-check) the rows are written as final.
 
-import { addDays, isWeekend, today, type IsoDate } from "@portfolio/core";
+import { addDays, today, type IsoDate } from "@portfolio/core";
+import { gpwDaysToFetch } from "../lib/gpwDays.ts";
 import { repo, runJob } from "../lib/context.ts";
 import { gpwInstruments, ingestGpwDay } from "../lib/gpwJobs.ts";
 
@@ -25,12 +26,8 @@ export async function handler(event: EodGpwEvent = {}) {
 
     // Days any tracked instrument is still missing; the morning re-check always re-fetches the last session.
     const have = await Promise.all(tracked.map((i) => repo.priceDates(i.isin, i.venue, start, end)));
-    const missing: IsoDate[] = [];
-    for (let d = start; d <= end; d = addDays(d, 1)) {
-      if (isWeekend(d)) continue;
-      const allHave = have.every((set) => set.has(d));
-      if (!allHave || d === end || (event.final && d === addDays(end, -1))) missing.push(d);
-    }
+    const missing = gpwDaysToFetch(start, end, have, event.final ?? false);
+    if (missing.length === 0) return { itemsWritten: 0, idle: true, note: `${end}: no session` };
 
     let itemsWritten = 0;
     const notes: string[] = [];
