@@ -98,7 +98,7 @@ through the CLI (`--stage prod`, dry run first, except one: the GetBack auditor'
 | Vivid Games | `0000411156` | Made a company from its LEI (2026-11-26); industry Media (consumer rules). **Consolidated FY2018 (+FY2017), IFRS, PDF transcript, all checks passed**, from vividgames.com (published 2019-04-26). FY2019 was published 2020-06-30, after the default (series A, 10.5m zł, not redeemed 5 May 2020), so it is not the fair test | Events (the ESPI on series A not redeemed; the partial arrangement) |
 | Braster | `0000405201` | Made a company from its LEI (2026-11-26); industry Manufacturing. **Single FY2018 (+FY2017), Polish GAAP (KNF SA-R form), PDF transcript, all checks passed**, from ri.braster.eu (published 2019-04-12). The balance sheet doesn't split its liabilities: the loans and bonds were copied from notes 14a and 15a of the same report. BDO's audit report stored: **going-concern emphasis** (the bonds due 29 May 2019 and the funding). Bondholders moved series A to November 2020 the day before maturity (28 May 2019); the February 2020 interest and amortisation were missed | Events (May 2019 meeting, February 2020 missed payment, restructuring) |
 | Fast Finance | `0000299407` | Made a company from its LEI (2026-11-26; the name is `review`: "Fast Finance" vs the legal name); industry Finance. **Consolidated FY2017 (+FY2016), IFRS, PDF transcript, all checks passed**, from fastfinance.pl (published 2018-04-19). Auditor's report stored (a scan). Arrangement proceedings filed 30 November 2018 | Kind "debt collector" set 2026-11-27 (in the prod table at the owner's request: with no listed bonds it isn't in the Issuers view). Events |
-| EuCO (Europejskie Centrum Odszkodowań) | `0000359831` | Already a company; industry Other set (2026-11-26). Nothing imported: FY2021 (published 2022-04-29, before the October 2022 missed instalment on series B) is an ESEF file that neither the issuer's site (404), Bankier (503) nor Parkiet (403) serves. **On the owner's checklist** (KRS repository, consolidated FY2021) | FY2021 and FY2020; events |
+| EuCO (Europejskie Centrum Odszkodowań) | `0000359831` | Already a company; industry Other set (2026-11-26). **Consolidated FY2021 (+FY2020), IFRS, ESEF (the KRS repository's signed .xhtml, from the owner's download), all checks passed** (2026-11-29; published 2022-04-29, before the October 2022 missed instalment on series B). Its loans and bonds are tagged as other financial liabilities and its net operating cash flow as cash generated from operations: the parser reads both since 2026-11-29 (finding 16) | Events |
 
 ### What the rules say (prod)
 
@@ -231,24 +231,26 @@ Fast Finance on collector rules, its kind not being set yet):
 | | FY2017 | red | red | green | red | green | 3 |
 | Fast Finance, arrangement Nov 2018 | FY2017 (group), collector | green | green | red | yellow | green | 1 |
 | | FY2016 | green | yellow | yellow | yellow | yellow | 0 |
+| EuCO, missed instalment Oct 2022 (added 2026-11-29) | FY2021 (group), consumer | red | red | red | red | green | 4 |
+| | FY2020 | green | green | red | green | green | 1 |
 
 **The combined flag fails the test: it catches none of the three.** Vivid Games and Braster are loss-makers with
 modest debt and equity ratios near 50%: they are red on debt service and profitability (negative EBITDA puts debt
 burden red too), and were red the same way two years before, so nothing changes in the last year. Fast Finance shows
 one red, liquidity: 0.26m zł of cash against 10.7m zł of debt due within a year (0.02×), with net debt at 0.36× equity.
 
-All seven defaulters (last report / the report before / 40 survivors flagged):
+All eight defaulters, EuCO included (last report / the report before / 40 survivors flagged):
 
 | Flag | Last | Before | Survivors |
 |---|---|---|---|
-| 2+ reds | **6/7** | 3/7 | 10/40 |
-| 3+ reds | 5/7 | 3/7 | 8/40 |
-| 2+ reds, none of debt burden, liquidity, asset coverage green | 4/7 | 0/7 | 3/40 |
-| Debt service and profitability both red | 3/7 | 3/7 | 8/40 |
-| Liquidity red | 4/7 | 1/7 | 8/40 |
+| 2+ reds | **7/8** | 3/8 | 10/40 |
+| 3+ reds | 6/8 | 3/8 | 8/40 |
+| 2+ reds, none of debt burden, liquidity, asset coverage green | 4/8 | 0/8 | 3/40 |
+| Debt service and profitability both red | 4/8 | 3/8 | 8/40 |
+| Liquidity red | 5/8 | 2/8 | 8/40 |
 
-Red rate per dimension, last report against survivors: debt burden 5/7 vs 6/40, debt service 3/7 vs 8/40, liquidity
-4/7 vs 8/40, profitability 4/7 vs 11/40, asset coverage 3/7 vs 4/40.
+Red rate per dimension, last report against survivors: debt burden 6/8 vs 6/40, debt service 4/8 vs 8/40, liquidity
+5/8 vs 8/40, profitability 5/8 vs 11/40, asset coverage 3/8 vs 4/40.
 
 What it says:
 1. **There are two kinds of default here, with different signals.** Leveraged balance sheets (a developer and three
@@ -262,6 +264,19 @@ What it says:
 4. **The auditor's going-concern emphasis** (Braster FY2018) is a signal the scorecard doesn't read; neither does the
    missing figures (Kania FY2018). Both point to the events and documents side of the judgement, not the thresholds.
 5. Still no case for moving a threshold.
+6. **EuCO (added 2026-11-29) is a third pattern: a sudden fall.** A claims-compensation firm on consumer rules, it had
+   one red on FY2020 (liquidity: 8.0m zł of operating cash flow against 96.1m zł of current liabilities) and four on
+   FY2021, the last report before its October 2022 missed instalment: revenue down from 62.0m to 36.8m zł, an operating
+   loss of 17.3m zł, net debt 38.4m zł against negative EBITDA. The plain count catches it; the combined flag misses it
+   (its equity ratio, 21.9%, is green on consumer rules). Liquidity was red a year earlier, as for Fast Finance.
+
+16. **A bare ESEF .xhtml with debt and operating cash flow under generic tags** (EuCO FY2021: "Kredyty, pożyczki i inne
+    źródła finansowania" as `OtherCurrentFinancialLiabilities`/`OtherNoncurrentFinancialLiabilities`, its net
+    operating cash flow as `CashFlowsFromUsedInOperations`) gave no debt and no operating cash flow, so debt burden and
+    liquidity were n/a. Fixed 2026-11-29: such a line counts as debt when its printed row name says loans, bonds or
+    leasing, and cash generated from operations stands in for a missing operating total. Of the 55 ESEF originals on
+    prod only Polenergia FY2024 reads differently (it gains its operating cash flow, tagged the same way); its stored
+    row changes only when it is imported again.
 
 15. **A statement with several revenue lines and no total** (Fast Finance: assignment, collection, sale of receivables,
     other) stores the first line only as revenue (18.4m of 27.6m zł in 2017). The collector rules don't use revenue,
@@ -280,7 +295,7 @@ What it says:
 6. Gant: make it a company (LEI or KRS), import FY2012 and FY2011 from the reports as published.
 7. **The table** is above (2026-11-26). The combined flag failed out of sample ("Out of sample"). Waiting for the owner's decisions: a lender trend, and the
    candidate rule changes (findings 2, 4, 6) and the name confirmation (finding 11).
-8. More defaulters: Vivid Games, Braster and Fast Finance done (2026-11-26, "Out of sample"). EuCO waits for the
-   owner's KRS download of FY2021. Fast Finance's kind set (collector, 2026-11-27). Left: PBG (2012), GC Investment
+8. More defaulters: Vivid Games, Braster and Fast Finance done (2026-11-26, "Out of sample"). EuCO imported 2026-11-29
+   (finding 6). Fast Finance's kind set (collector, 2026-11-27). Left: PBG (2012), GC Investment
    and Uboat-Line (2014–2015): before the app's archive like Gant, reports as published hard to find; Religa
    Development: no default found in the press. Events for the three new cases are not recorded yet.
