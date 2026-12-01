@@ -34,6 +34,8 @@
   --inc-coupons: #2563eb; /* income: coupons blue, dividends violet, interest green */
   --inc-dividends: #8b5cf6;
   --inc-interest: #10b981;
+  --cf-in: #2563eb; /* cash flows: deposits blue, withdrawals amber (validated for colour blindness) */
+  --cf-out: #d97706;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
   /* One type scale (px at the 15 px base): labels and headers 12, notes 13, rows and controls 14, body 15, section
      titles 18, figures 24, view titles 26. */
@@ -88,6 +90,8 @@
     --inc-coupons: #60a5fa;
     --inc-dividends: #a78bfa;
     --inc-interest: #34d399;
+    --cf-in: #3b82f6;
+    --cf-out: #d97706;
     --shadow: none;
   }
 }
@@ -856,7 +860,9 @@ tr.sale-pair td:first-child { padding-left: 1.6rem; }
 .cf-table td:first-child { white-space: normal; min-width: 9rem; }
 .hs-list > li.cf-total { border-bottom: 2px solid var(--fg); }
 .cf-feed { margin-top: 14px; }
-.cf-feed h3 { font-size: var(--fs-12); font-weight: 600; margin: 0 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.cf-years { margin-bottom: 14px; }
+.cf-years-chart { cursor: pointer; }
+.cf-years h3, .cf-feed h3 { font-size: var(--fs-12); font-weight: 600; margin: 0 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
 .cf-feed p { margin: 6px 0; font-size: var(--fs-14); max-width: 70rem; }
 .cf-made { margin: 8px 0; }
 .cf-formula { display: flex; gap: 8px; align-items: center; max-width: 70rem; }

@@ -73,6 +73,14 @@ describe("cash flows", () => {
     expect(r.total.totals.net).toBe(164760);
   });
 
+  it("sums every year over all accounts, oldest first (closed ones too); the year shown matches its total", () => {
+    expect(r.byYear).toEqual([
+      { year: 2024, deposits: 500, withdrawals: 0, net: 500 },
+      { year: 2025, deposits: 1000, withdrawals: 500, net: 500 },
+      { year: 2026, deposits: r.total.totals.deposits, withdrawals: r.total.totals.withdrawals, net: 164760 },
+    ]);
+  });
+
   it("counts another currency at the NBP rate of the day before", () => {
     const fx = new Map([["EUR", [{ date: "2026-10-01", mid: 4.25 }, { date: "2026-10-02", mid: 4.3 }]]]);
     const eur = cashFlows([tx("IBKR", "2026-10-02", "DEPOSIT", 1000, "EUR"), tx("IBKR", "2026-10-05", "DEPOSIT", 1, "USD")], 2026, fx);

@@ -23,6 +23,15 @@ export interface AccountCashFlows extends CashFlowRow {
   account: string;
 }
 
+/** One year's money in and out, every account together. */
+export interface YearCashFlows {
+  year: number;
+  deposits: number;
+  withdrawals: number;
+  /** deposits − withdrawals. */
+  net: number;
+}
+
 export interface CashFlowReport {
   year: number;
   /** Accounts with deposits or withdrawals up to the year's end and still in use in it, by name. */
@@ -31,6 +40,8 @@ export interface CashFlowReport {
   total: CashFlowRow;
   /** Years with any deposit or withdrawal, newest first (the year picker). */
   years: number[];
+  /** Every year with any deposit or withdrawal, oldest first: its totals over all accounts (the chart). */
+  byYear: YearCashFlows[];
   /** Transactions in another currency without an NBP rate: their months are incomplete. */
   missingRates?: string[];
 }
@@ -56,6 +67,19 @@ export function cashFlows(transactions: TransactionItem[], year: number, fx?: Fx
     .sort((a, b) => a.localeCompare(b, "pl"));
 
   const missing: string[] = [];
+  const inYear = new Map<number, { deposits: number; withdrawals: number }>();
+  for (const t of flows) {
+    const pln = toPlnD1(t.amount, t.currency || "PLN", t.date, fx);
+    if (Number.isNaN(pln)) continue; // no NBP rate: left out (the year shown lists it in missingRates)
+    const y = Number(t.date.slice(0, 4));
+    const e = inYear.get(y) ?? { deposits: 0, withdrawals: 0 };
+    if (t.type === "DEPOSIT") e.deposits += pln;
+    else e.withdrawals -= pln;
+    inYear.set(y, e);
+  }
+  const byYear = [...inYear.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([y, e]) => ({ year: y, deposits: round2(e.deposits), withdrawals: round2(e.withdrawals), net: round2(e.deposits - e.withdrawals) }));
   const accounts = names.map((account): AccountCashFlows => {
     const deposits = zeros();
     const withdrawals = zeros();
@@ -79,7 +103,7 @@ export function cashFlows(transactions: TransactionItem[], year: number, fx?: Fx
     zeros().map((_, i) => accounts.reduce((s, a) => s + a.withdrawals[i]!, 0)),
   );
   const years = [...new Set(flows.map((t) => Number(t.date.slice(0, 4))))].sort((a, b) => b - a);
-  return { year, accounts, total, years, ...(missing.length ? { missingRates: missing } : {}) };
+  return { year, accounts, total, years, byYear, ...(missing.length ? { missingRates: missing } : {}) };
 }
 
 const MONTHS_PL = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
