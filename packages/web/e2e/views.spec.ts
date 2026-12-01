@@ -1607,12 +1607,13 @@ test.describe("cash flows", () => {
     await expect(page.getByTestId("cf-withdrawals")).toContainText("1 020");
   });
 
-  test("a chart of every year: deposits up, withdrawals down, the net as a dot; a click on a year shows it", async ({ page }) => {
+  test("a chart of every year's net deposits, a bar and its value each; a click on a year shows it", async ({ page }) => {
     await page.goto("/#/cash-flows?year=2025");
     const chart = page.getByTestId("cf-years-chart");
     await expect(chart).toBeVisible();
     await expect(chart.locator(".recharts-xAxis .recharts-cartesian-axis-tick")).toHaveCount(2); // the sample's 2025 and 2026
     await expect(chart.locator(".recharts-bar-rectangle path").first()).toBeVisible();
+    await expect(chart.getByTestId("cf-net-label")).toHaveCount(2);
     // A click on this year's bars (the last) shows it: the URL drops the year
     const box = (await chart.locator(".recharts-xAxis .recharts-cartesian-axis-tick").last().boundingBox())!;
     const at = { x: box.x + box.width / 2 - (await chart.boundingBox())!.x, y: 60 };

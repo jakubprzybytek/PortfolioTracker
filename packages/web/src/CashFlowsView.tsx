@@ -1,10 +1,10 @@
 import { Fragment, useState } from "react";
-import { Bar, CartesianGrid, ComposedChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, CartesianGrid, ComposedChart, LabelList, Rectangle, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CashFlowReport, CashFlowRow, YearCashFlows } from "@portfolio/core";
 import { API_URL, apiSend } from "./api.ts";
 import { fmtCompact, fmtInt, fmtPln, fmtTime, signClass, today } from "./format.ts";
 import { ChartBusy, ChartPlaceholder, SkeletonRows } from "./Placeholders.tsx";
-import { Key } from "./Returns.tsx";
+import { stepTicks } from "./ticks.ts";
 import { useApi } from "./useApi.ts";
 import { chartMargin, narrowYAxis, useNarrow } from "./useNarrow.ts";
 
@@ -64,7 +64,7 @@ export function CashFlowsView({ params, setParams }: { params: Record<string, st
       {d?.missingRates && <p className="error callout">No NBP rate for: {d.missingRates.join("; ")}. Those months are incomplete.</p>}
 
       <section className="panel cf-years">
-        <h3>Every year</h3>
+        <h3>Net deposits per year</h3>
         <YearsChart years={data.data?.byYear ?? []} selected={Number(year)} thisYear={Number(thisYear)} loading={data.loading} onSelect={(y) => setParams({ year: y === Number(thisYear) ? undefined : String(y) })} />
       </section>
 
@@ -148,6 +148,33 @@ export function CashFlowsView({ params, setParams }: { params: Record<string, st
   );
 }
 
+interface BarGeometry {
+  x?: number | string;
+  y?: number | string;
+  width?: number | string;
+  height?: number | string;
+  value?: unknown;
+}
+
+/** Money in up (blue, rounded on top), money out down (amber, rounded at the bottom), whichever way Recharts sizes it. */
+function NetBar({ x = 0, y = 0, width = 0, height = 0, payload }: BarGeometry & { payload?: { net: number } }) {
+  const out = (payload?.net ?? 0) < 0;
+  const [top, h] = [Math.min(Number(y), Number(y) + Number(height)), Math.abs(Number(height))];
+  return <Rectangle x={Number(x)} y={top} width={Number(width)} height={h} radius={out ? [0, 0, 4, 4] : [4, 4, 0, 0]} fill={out ? "var(--cf-out)" : "var(--cf-in)"} />;
+}
+
+/** The net's value at the bar's end: above a bar going up, below one going down. */
+function NetLabel({ x = 0, y = 0, width = 0, height = 0, value }: BarGeometry) {
+  const v = Number(value);
+  if (!Number.isFinite(v)) return null;
+  const end = v < 0 ? Math.max(Number(y), Number(y) + Number(height)) + 14 : Math.min(Number(y), Number(y) + Number(height)) - 6;
+  return (
+    <text x={Number(x) + Number(width) / 2} y={end} textAnchor="middle" fontSize={12} fill="var(--fg)" data-testid="cf-net-label">
+      {fmtCompact(v)}
+    </text>
+  );
+}
+
 /** The year's label on the axis: * marks this year, still going. */
 const yearLabel = (y: number, thisYear: number) => (y === thisYear ? `${y}*` : String(y));
 
@@ -169,8 +196,9 @@ function YearTip({ active, y, thisYear }: { active?: boolean; y?: YearCashFlows;
 }
 
 /**
- * Every year's money in and out, all accounts together: deposits up, withdrawals down, the balance as a dot. The year
- * shown in the table is shaded; a click on another year shows that one.
+ * Every year's net deposits (deposits − withdrawals), all accounts together, as one bar each with its value, so years
+ * compare at a glance; the deposits and withdrawals behind it in the tooltip. The year shown in the table is shaded;
+ * a click on another year shows that one.
  */
 function YearsChart({ years, selected, thisYear, loading, onSelect }: { years: YearCashFlows[]; selected: number; thisYear: number; loading: boolean; onSelect: (year: number) => void }) {
   const narrow = useNarrow();
@@ -181,24 +209,21 @@ function YearsChart({ years, selected, thisYear, loading, onSelect }: { years: Y
         No deposits or withdrawals yet.
       </ChartPlaceholder>
     );
-  const rows = years.map((y) => ({ ...y, label: yearLabel(y.year, thisYear), out: -y.withdrawals, y }));
+  const rows = years.map((y) => ({ ...y, label: yearLabel(y.year, thisYear), y }));
+  // Even steps (1, 2, 2.5 or 5 × a power of ten), with room past the longest bar for its value.
+  const nets = rows.map((r) => r.net);
+  const [lo, hi] = [Math.min(0, ...nets) * 1.15, Math.max(0, ...nets) * 1.15];
+  const pow = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(hi - lo, 1))) - 1);
+  const { ticks } = stepTicks(lo, hi, [1, 2, 2.5, 5, 10, 20, 25, 50].map((s) => s * pow), 5);
   const selectedLabel = rows.find((r) => r.year === selected)?.label;
   return (
     <>
-      <Key
-        items={[
-          { label: "Deposits", color: "var(--cf-in)", kind: "bar" },
-          { label: "Withdrawals", color: "var(--cf-out)", kind: "bar" },
-          { label: "Net", color: "var(--fg)", kind: "dot" },
-        ]}
-      />
       <div className="chart-frame cf-years-chart" data-testid="cf-years-chart" style={{ width: "100%", height }}>
         <ResponsiveContainer>
           <ComposedChart
             data={rows}
             margin={chartMargin(narrow)}
             barCategoryGap="28%"
-            stackOffset="sign"
             onClick={(e: { activeIndex?: number | string | null } | null) => {
               const r = e?.activeIndex == null ? undefined : rows[Number(e.activeIndex)];
               if (r) onSelect(r.year);
@@ -207,21 +232,20 @@ function YearsChart({ years, selected, thisYear, loading, onSelect }: { years: Y
             <CartesianGrid stroke="var(--border)" vertical={false} />
             {selectedLabel && <ReferenceArea x1={selectedLabel} x2={selectedLabel} fill="var(--band)" fillOpacity={1} ifOverflow="extendDomain" />}
             <XAxis dataKey="label" tick={{ fontSize: 12 }} stroke="var(--muted)" />
-            <YAxis {...(narrow ? narrowYAxis : { width: 56, tick: { fontSize: 12 } })} stroke="var(--muted)" tickFormatter={(v: number) => fmtCompact(v)} />
+            <YAxis {...(narrow ? narrowYAxis : { width: 56, tick: { fontSize: 12 } })} stroke="var(--muted)"
+              domain={[ticks[0]!, ticks.at(-1)!]}
+              ticks={ticks}
+              interval={0}
+              tickFormatter={(v: number) => fmtCompact(v)}
+            />
             <ReferenceLine y={0} stroke="var(--muted)" />
             <Tooltip
               cursor={{ fill: "var(--band)" }}
               content={({ active, payload }) => <YearTip active={active} y={(payload?.[0]?.payload as { y?: YearCashFlows } | undefined)?.y} thisYear={thisYear} />}
             />
-            <Bar dataKey="deposits" stackId="cf" fill="var(--cf-in)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-            <Bar dataKey="out" stackId="cf" fill="var(--cf-out)" radius={[0, 0, 4, 4]} isAnimationActive={false} />
-            <Scatter
-              dataKey="net"
-              isAnimationActive={false}
-              shape={(p: { cx?: number; cy?: number }) =>
-                p.cx === undefined || p.cy === undefined ? <g /> : <circle cx={p.cx} cy={p.cy} r={5} fill="var(--fg)" stroke="var(--panel)" strokeWidth={2} />
-              }
-            />
+            <Bar dataKey="net" isAnimationActive={false} shape={NetBar}>
+              <LabelList dataKey="net" content={NetLabel} />
+            </Bar>
           </ComposedChart>
         </ResponsiveContainer>
         <ChartBusy busy={loading} />
