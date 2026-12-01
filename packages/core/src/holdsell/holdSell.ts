@@ -313,15 +313,20 @@ export function commissionRate(transactions: TransactionItem[], account: string,
   return rates.length ? Math.round(rates[Math.floor(rates.length / 2)]! * 1e5) / 1e5 : DEFAULT_COMMISSION;
 }
 
+/** How far back `retailOffers` looks for a kind's newest series when this month's isn't in the Ministry file. */
+export const RETAIL_OFFER_LOOKBACK_MONTHS = 12;
+
 /**
- * The retail series on sale on `day` (the alternatives): each kind's series of this month, or of the month before
- * when this month's isn't in the Ministry file yet (the monthly job brings it). `getSeries`: a series' terms by code.
+ * The retail series on sale on `day` (the alternatives): each kind's series of this month, or the newest one in the
+ * Ministry file when this month's isn't there yet (the monthly job brings it a few days into the month; an older file,
+ * such as the tests' fixture, keeps its last month's series), at most a year back. `getSeries`: a series' terms by code.
  */
 export async function retailOffers(day: IsoDate, getSeries: (code: string) => Promise<RetailTerms | undefined>): Promise<RetailTerms[]> {
   const month = day.slice(0, 7);
   const found = await Promise.all(
     RETAIL_OFFER_TERMS.map(async ({ kind, months }) => {
-      for (const m of [month, shiftMonth(month, -1)]) {
+      for (let back = 0; back <= RETAIL_OFFER_LOOKBACK_MONTHS; back++) {
+        const m = shiftMonth(month, -back);
         const s = await getSeries(offerSeriesCode(kind, months, m));
         if (s) return s;
       }

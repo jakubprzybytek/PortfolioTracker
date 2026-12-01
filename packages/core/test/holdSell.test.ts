@@ -12,6 +12,7 @@ import {
   ibkrTerms,
   nearestOffer,
   offerSeriesCode,
+  retailOffers,
   retailOfferYield,
   wiborMargin,
   type HoldSellInput,
@@ -71,6 +72,16 @@ describe("helpers", () => {
     expect(offerSeriesCode("EDO", 120, "2026-10")).toBe("EDO1036");
     expect(offerSeriesCode("TOS", 36, "2026-10")).toBe("TOS1029");
     expect(offerSeriesCode("ROR", 12, "2026-12")).toBe("ROR1227");
+  });
+
+  it("retailOffers: this month's series, else the newest in the file (at most a year back)", async () => {
+    const file = (codes: string[]) => async (code: string) => (codes.includes(code) ? ({ series: code } as RetailTerms) : undefined);
+    const edo = async (day: string, codes: string[]) => (await retailOffers(day, file(codes))).map((t) => t.series);
+    expect(await edo("2026-12-01", ["EDO1236", "EDO1136"])).toEqual(["EDO1236"]);
+    expect(await edo("2026-12-01", ["EDO1136", "EDO1036"])).toEqual(["EDO1136"]); // December's not published yet
+    expect(await edo("2026-12-01", ["EDO1036"])).toEqual(["EDO1036"]); // an older file (the tests' fixture)
+    expect(await edo("2026-12-01", ["EDO1235"])).toEqual(["EDO1235"]); // a year back
+    expect(await edo("2026-12-01", ["EDO1135"])).toEqual([]); // older than that
   });
 
   it("earlyRedemptionFee: higher for series sold from September 2024; capped by the interest where the rules say so", () => {
