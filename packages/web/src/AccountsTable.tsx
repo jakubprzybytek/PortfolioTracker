@@ -25,8 +25,8 @@ function Row({ a, total = false }: { a: AccountSummary; total?: boolean }) {
           </>
         )}
       </td>
-      <td>{fmtPln(a.netDeposits)}</td>
       <td>{fmtPln(a.cash)}</td>
+      <td>{fmtPln(a.netDeposits)}</td>
       <td title={`positions ${fmtPln(a.positions)} + cash ${fmtPln(a.cash)}; profit ${fmtPln(a.profit)} (total − net deposits)`}>{fmtPln(a.total)}</td>
       <td className={signClass(a.unrealised)}>{fmtPln(a.unrealised)}</td>
       <td className={signClass(a.realised)}>{fmtPln(a.realised)}</td>
@@ -47,8 +47,8 @@ function BaseRow({ a }: { a: AccountSummary }) {
       <td className="left">
         <span className="sub">└ in {b.currency}</span>
       </td>
-      <td>{fmtMoney(b.netDeposits, b.currency)}</td>
       <td></td>
+      <td>{fmtMoney(b.netDeposits, b.currency)}</td>
       <td title={`profit ${fmtMoney(b.profit, b.currency)}`}>{fmtMoney(b.total, b.currency)}</td>
       <td colSpan={2}></td>
       <td className={signClass(b.xirr)}>{pct(b.xirr)}</td>
@@ -86,8 +86,8 @@ export function AccountsTable({ data }: { data: AccountsData }) {
         <thead>
           <tr>
             <th className="left">Account</th>
-            <th title="Deposits − withdrawals (transfers between your accounts count on both sides)">Net deposits</th>
             <th>Cash</th>
+            <th title="Deposits − withdrawals (transfers between your accounts count on both sides)">Net deposits</th>
             <th title="Positions + cash; the split and the profit (total − net deposits) in each cell's tooltip">Total</th>
             <th title="Open positions: value now − what they cost (FIFO)">Unrealised</th>
             <th title="Sales and redemptions: proceeds − what the units sold cost (FIFO), PLN at NBP D-1">Realised</th>

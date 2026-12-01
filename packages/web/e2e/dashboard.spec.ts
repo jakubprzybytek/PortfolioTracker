@@ -96,13 +96,13 @@ test.describe("dashboard", () => {
     // An account kept in EUR: a second line in EUR (deposits as made, 5 000 PLN at 4.2543 + 100 EUR)
     const base = page.locator('tr[data-testid="account-base-row"][data-account="eur"]');
     await expect(base.locator("td").nth(0)).toHaveText("└ in EUR");
-    await expect(base.locator("td").nth(1)).toHaveText("1 275,28 EUR");
+    await expect(base.locator("td").nth(2)).toHaveText("1 275,28 EUR");
     const broker = page.locator('tr[data-testid="account-row"][data-account="broker"]');
-    await expect(broker.locator("td").nth(1)).toHaveText("30 000,00 zł"); // net deposits
+    await expect(broker.locator("td").nth(2)).toHaveText("30 000,00 zł"); // net deposits (after cash)
     await expect(broker.locator("td").nth(4)).toHaveText(/zł$/); // unrealised
     await expect(broker.locator("td").nth(5)).toHaveText(/^0,00\s*zł$/); // realised: nothing sold
     await expect(broker.locator("td").nth(6)).toHaveText(/%$/); // XIRR
-    await expect(page.getByTestId("accounts-total").locator("td").nth(1)).toHaveText("66 403,69 zł");
+    await expect(page.getByTestId("accounts-total").locator("td").nth(2)).toHaveText("66 403,69 zł");
     await expect(page.getByTestId("accounts-total").locator("td").first()).toHaveText("Total"); // incl. the closed account's −20, and eur: 5 000 + 100 EUR at 4.2369
   });
 
@@ -114,7 +114,7 @@ test.describe("dashboard", () => {
     await toggle.click();
     await expect(closed).toHaveClass(/closed/);
     await expect(closed).toContainText("closed 2025-07-01");
-    await expect(closed.locator("td").nth(1)).toHaveText(/^[-−]20,00\s*zł$/); // 1000 in, 1020 out
+    await expect(closed.locator("td").nth(2)).toHaveText(/^[-−]20,00\s*zł$/); // 1000 in, 1020 out
     await expect(closed.locator("td").nth(3)).toHaveText("0,00 zł"); // total
     await expect(closed.locator("td").nth(7)).toHaveText("20,00 zł"); // income: the interest (its whole profit)
     await toggle.click();
