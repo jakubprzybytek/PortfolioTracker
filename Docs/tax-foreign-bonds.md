@@ -32,12 +32,14 @@ Sale income arises when ownership passes to the buyer, which is settlement (T+1 
 - FIFO, separately for each securities account, when the units sold can't be identified: art. 24 ust. 10 (Statute).
 - Foreign tax on such gains is credited up to the Polish tax on them, under art. 30b ust. 5a–5b (Statute). A PIT/ZG is filed for each country with such income: "Załącznik PIT/ZG należy złożyć odrębnie dla każdego państwa, w którym uzyskano dochód" (MF brochure, p. 10). Countries with a loss need none (Secondary, marciniwuc.com). PIT/ZG covers only the art. 30b income (sales), not section G (MF brochure, p. 10).
 - Commissions: a sale's commission in full; a purchase's commission pro rata to the units sold (Secondary, marciniwuc.com).
+- Accrued interest is part of the price. The dirty price received on a sale, accrued interest included, is the sale's proceeds under art. 30b. The accrued interest paid at purchase is part of the cost. KIS [0113-KDIPT2-3.4011.676.2020.3.AC](https://eureka.mf.gov.pl/informacje/podglad/423258), 04.11.2020 (bonds bought and sold through a Swiss bank, no PIT-8C), "prawidłowe": "należne zbywcy odsetki zwrotne za okres, w którym on był posiadaczem obligacji … stanowią element ceny nabycia obligacji … podlegają opodatkowaniu według zasad, o których mowa w art. 30b". So the accrued interest a sale brings in is **not** a separate coupon.
 
 ### R4. Coupons: 19 % of the gross coupon, PIT-38 section G, foreign tax credited up to 19 %
 
 - Interest on securities is capital income: art. 17 ust. 1 pkt 3. It is taxed at a flat 19 % under art. 30a ust. 1 pkt 2, on the whole coupon with no costs deducted (art. 30a ust. 6). All three are Statute.
 - With no Polish payer, the taxpayer declares the tax: art. 45 ust. 3b (Statute). In PIT-38 section G, field 47 for foreign income, field 48 for the tax paid abroad, and field 49 for the difference (MF brochure, p. 8).
 - Foreign tax is credited up to 19 % of that income: art. 30a ust. 9 (Statute). Tax withheld above 19 % is lost.
+- Only tax withheld **in line with the treaty** can be credited. US tax withheld on Treasury coupons when the treaty exempts them (e.g. no W-8BEN on file) can't be credited in Poland: the full 19 % is due, and the US tax has to be reclaimed from the IRS. KIS [0115-KDIT2.4011.484.2026.1.ENB](https://eureka.mf.gov.pl/informacje/podglad/710881), 18.09.2026 (US Treasuries, 30 % withheld): "brak jest możliwości odliczenia od obliczonego w Polsce zryczałtowanego podatku - podatku, który został pobrany w USA".
 - Rounding: the flat tax on interest is rounded **up to the full grosz** (art. 63 § 1a Ordynacja podatkowa, quoted in MF brochure, p. 8).
 - Rate day: the working day before the coupon is received (R1). Currency: the bond's (Secondary, [marciniwuc.com, foreign dividends and interest](https://marciniwuc.com/jak-rozliczyc-zagraniczne-dywidendy-i-odsetki/)).
 - A year with coupons but no sale goes on PIT-36, not PIT-38 (Secondary, marciniwuc.com).
@@ -50,8 +52,9 @@ This is the most important rule here, and the articles we started from missed it
 - It is taxed at the flat 19 %: art. 30a ust. 1 pkt 2a. It is **not** taxed under art. 30b, so it doesn't go in section C (Statute). The MF brochure lists it in section G: "z odsetek i dyskonta od papierów wartościowych oraz z wykupu przez emitenta obligacji, od których są należne świadczenia okresowe" (p. 8).
 - The income: "różnica między kwotą uzyskaną z wykupu obligacji wraz ze świadczeniami uzyskanymi za ostatni okres przed wykupem tych obligacji a wydatkami poniesionymi na objęcie lub nabycie tych obligacji na rynku pierwotnym lub wtórnym". The **last coupon paid with the redemption is part of the redemption income**, not a separate coupon. Art. 24 ust. 24 (Statute).
 - FIFO when the bonds can't be identified, separately per account: art. 30a ust. 4 (Statute).
-- A redemption at a loss gives no loss to set against sales, since section G has no losses. Secondary: [egospodarka.pl](https://www.podatki.egospodarka.pl/166070,Poniosles-strate-z-tytulu-umorzenia-obligacji-Podatku-nie-umniejszysz,1,70,1.html).
-- Accrued interest paid at purchase is left out of the redemption cost "w części w jakiej odsetki te nie podlegają opodatkowaniu lub są zwolnione z podatku" (art. 24 ust. 24, Statute). The coupon received after the purchase is taxed in full (R4), so the accrued interest paid appears to stay in the cost. **How to read this clause is not confirmed** (see O2).
+- Confirmed for US Treasuries held to maturity: KIS [0115-KDIT2.4011.484.2026.1.ENB](https://eureka.mf.gov.pl/informacje/podglad/710881), 18.09.2026. The applicant wanted to tax the last coupon separately; that was "nieprawidłowe": "odsetki te jako należne za ostatni okres odsetkowy przed wykupem tych obligacji stanowiły dochód z wykupu". Coupons before the last one stay ordinary interest (R4). The purchase commission is part of the cost, because art. 30a ust. 6 (no costs) doesn't cover pkt 2a. Each amount is converted at the NBP rate of the day before it was received or paid. Also KIS [0114-KDIP3-1.4011.66.2025.1.MK1](https://eureka.mf.gov.pl/informacje/podglad/633214), 31.03.2025 (early redemption, the same rule).
+- A redemption at a loss is no loss under art. 30b: it can't be set against sales, and no tax is due on the redemption. KIS [0115-KDIT1.4011.608.2026.1.MT](https://eureka.mf.gov.pl/informacje/podglad/716740), 26.10.2026 (corporate coupon bonds bought above par on the secondary market): question 1 (a loss in PIT-38 under art. 30b) "nieprawidłowe", question 2 (a negative result means no income, no tax) "prawidłowe". Secondary, the same: [egospodarka.pl](https://www.podatki.egospodarka.pl/166070,Poniosles-strate-z-tytulu-umorzenia-obligacji-Podatku-nie-umniejszysz,1,70,1.html).
+- Accrued interest paid at purchase **is part of the redemption cost**. Art. 24 ust. 24 leaves it out only "w części w jakiej odsetki te nie podlegają opodatkowaniu lub są zwolnione z podatku", and a coupon received after the purchase is taxed in full (R4). KIS [0113-KDIPT2-3.4011.298.2026.3.JŚ](https://eureka.mf.gov.pl/informacje/podglad/700476), 09.07.2026 (USD bonds bought on the secondary market "plus … USD narosłe odsetki", redeemed with the last coupon): "przy ustalaniu dochodu uwzględnia się również zapłacone przy zakupie na rynku wtórnym odsetki". The same sentence is in KIS 0114-KDIP3-1.4011.66.2025.1.MK1 (above).
 
 ### R6. Bills and zero-coupon bonds: the discount is flat-rate interest
 
@@ -69,26 +72,36 @@ This is the most important rule here, and the articles we started from missed it
 
 - Interest paid to non-residents on plain bonds (not convertible, not profit-sharing, not over-the-counter) is generally free of German withholding. Secondary: [PwC tax summaries](https://taxsummaries.pwc.com/germany/corporate/withholding-taxes), [Clearstream market guide](https://clearstream.com/clearstream-en/res-library/market-coverage/debt-securities-rates-eligibility-availability-of-relief-etc-germany-ceu--1312838) (0 % / 26.375 %). The 26.375 % in the marciniwuc.com example applies to the exception categories.
 
+### R9. Converting foreign cash: "other sources" income, progressive scale, PIT-36
+
+- KIS treats selling your own foreign currency, for złoty or for another currency, as income from "other sources" (art. 10 ust. 1 pkt 9 with art. 20 ust. 1), taxed at the progressive scale (art. 27) on PIT-36. It is not capital income and not PIT-38. The income is the proceeds minus the cost of the currency sold. Exchange differences (art. 24c) exist only in a business (art. 24c ust. 10).
+  - KIS [0113-KDIPT2-3.4011.394.2026.2.GG](https://eureka.mf.gov.pl/informacje/podglad/701840), 22.07.2026: even a **one-off** sale of currency bought to keep savings in it is taxable ("nieprawidłowe" for the applicant who said it wasn't).
+  - KIS [0112-KDIL2-1.4011.803.2026.1.KF](https://eureka.mf.gov.pl/informacje/podglad/718062), 04.11.2026: USD converted to other currencies and back in a private-banking account abroad, where the USD came from interest already declared in PIT-38. Income from "other sources". It rejects the older view that an individual has no exchange differences (Izba Skarbowa Warszawa IPPB1/415-639/13-4/ES, 2013).
+  - KIS [0114-KDIP3-1.4011.935.2026.3.PT](https://eureka.mf.gov.pl/informacje/podglad/721570), 19.11.2026: frequent automated currency trading, the same answer.
+- Buying foreign currency for złoty gives no income. Paying for a bond in the currency you already hold is not a currency sale: the bond's cost is converted under R1–R2.
+- These are KIS rulings; administrative court judgments weren't checked. Rulings bind only their applicants.
+
 ## Open questions
 
-### O1. Accrued interest received when selling before maturity: sale proceeds or interest?
+### O1. The cost of foreign cash from coupons and redemptions, for R9
 
-- Secondary: [odpowiedziprawne.pl](https://www.odpowiedziprawne.pl/-sprzedaz-zagranicznych-obligacji-a-przychod-w-pit) cites KIS 0113-KDIPT2-3.4011.676.2020.3.AC (04.11.2020). According to that article, accrued interest that is part of the sale price is settled as part of the sale, under art. 30b. The ruling itself wasn't read: Eureka's search couldn't be used from here.
-- The statute has a separate rule for redemption (R5) but none for accrued interest in a sale. The price agreed, accrued interest included, is the sale's proceeds. Polish brokers' PIT-8C treat it the same way (Secondary).
-- **Working reading:** the dirty price, accrued interest included, is the proceeds (section C). The accrued interest paid at purchase is part of the cost (art. 23 ust. 1 pkt 38). To settle it for good, read KIS 0113-KDIPT2-3.4011.676.2020.3.AC on eureka.mf.gov.pl, or ask for an individual ruling.
+- When USD received as a coupon or redemption is later sold for złoty, what is its cost? The natural reading is the złoty value at which it was taxed as income (NBP rate of the day before receipt). No ruling read says so. KIS 0112-KDIL2-1.4011.803.2026.1.KF (R9) is about such money, but doesn't say how to compute the cost.
 
-### O2. Accrued interest paid at purchase, when the bond is held to redemption
+### O2. Bills bought on the secondary market
 
-- The clause in art. 24 ust. 24 (R5) seems to keep it in the cost when the coupon was taxed in full. No ruling read confirms this.
+- The discount income of a bill bought on the secondary market and held to maturity (R6): redemption minus purchase price is the natural reading, but no ruling read covers it.
 
-### O3. Currency gains on foreign cash held at the broker
+## How the rulings were found
 
-- Art. 24c (exchange differences) applies to business activity (Secondary). Buying currency for PLN gives no income. Per [rankia.pl](https://rankia.pl/przewalutowanie-u-brokera-i-kurs-nbp-do-pit-38-jak-liczyc-usd-i-eur/), KIS 0112-KDIL2-2.4011.86.2026.1.MM (31.03.2026) treated repeated buying and selling of dollars as "other sources" income (art. 10 ust. 1 pkt 9, PIT-36). That ruling wasn't read.
-- Currency gains on a security are already inside its result, because cost and proceeds are converted on their own days (Secondary, rankia.pl). No settled rule for cash held between a coupon and the next purchase.
+KIS rulings are searchable through the Eureka public API (no sign-in):
+
+- Search: `POST https://eureka.mf.gov.pl/api/public/v1/wyszukiwarka/informacje/?size=25&page=0` with a JSON body `{"filter":{},"columns":["SYG","DT_WYD","ID_INFORMACJI","TEZA"],"searchInFullPhrase":true,"searchInContent":true,"searchInSynonyms":false,"searchQuery":"art. 24 ust. 24","warunkiDodatkowe":[]}`. To find a ruling by its signature, leave `searchQuery` empty and put `"filter":{"SYG":"<signature>"}`.
+- Text: `GET https://eureka.mf.gov.pl/api/public/v1/informacje/<ID_INFORMACJI>`. The longest string field is the ruling's HTML. The page for people is `https://eureka.mf.gov.pl/informacje/podglad/<ID_INFORMACJI>`.
 
 ## What this means for the app (to decide)
 
 1. **Settlement date (R2):** the IBKR import books trades on the trade date (`Date/Time`), so the NBP rate is the day before the trade. It should be the day before settlement.
 2. **Redemptions (R5):** the Sales page's PIT-38 summary counts redemptions with sales (section C). A coupon bond's redemption belongs in section G, and its final coupon goes with it. A Polish bond's redemption at a Polish broker is taxed by the payer.
-3. **Accrued interest received at sale (O1):** the IBKR import books "Sales Accrued Interest" as INTEREST. Under the working reading it belongs in the sale's proceeds.
-4. **Section G summary (R4–R6):** coupons, redemptions and discounts with the foreign tax paid, per year. Not shown anywhere yet.
+3. **Accrued interest received at sale (R3):** the IBKR import books "Sales Accrued Interest" as INTEREST. It belongs in the sale's proceeds. Accrued interest paid at purchase is already added to the cost, which is right for sales (R3) and for redemptions (R5).
+4. **Section G summary (R4–R6):** coupons, redemptions and discounts with the foreign tax paid, per year. Not shown anywhere yet. US tax withheld against the treaty isn't creditable (R4). A redemption at a loss counts as zero.
+5. **Currency conversions (R9):** selling foreign cash at the broker for złoty or another currency is PIT-36 "other sources" income. The app doesn't track it.
