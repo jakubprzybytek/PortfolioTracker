@@ -60,7 +60,9 @@ This is the most important rule here, and the articles we started from missed it
 
 - Art. 30a ust. 1 pkt 2a covers only bonds "od których są należne świadczenia okresowe". The discount of a bill or zero-coupon bond is "odsetki (dyskonto) od papierów wartościowych" under art. 17 ust. 1 pkt 3, taxed under art. 30a ust. 1 pkt 2 in section G. FIFO under art. 30a ust. 4 (Statute; MF brochure, p. 8).
 - A bill sold before maturity is a sale (R3).
-- How to compute the discount on a bill bought on the secondary market (redemption − purchase price is the natural reading) isn't spelled out in the sources read.
+- The discount is the redemption amount minus what was paid for the bill, on the primary **or secondary** market: art. 5a pkt 12, "różnicę między kwotą uzyskaną z wykupu papieru wartościowego przez emitenta a wydatkami poniesionymi na nabycie papieru wartościowego na rynku pierwotnym lub wtórnym" (Statute).
+- **Unlike a coupon bond (R5), the discount is worked out in the bill's currency and converted at one rate: the NBP rate of the day before redemption.** The purchase price is not a separate cost. No costs are deducted (art. 30a ust. 6), so the commission is not deducted either. KIS [0115-KDIT2.4011.483.2026.1.ENB](https://eureka.mf.gov.pl/informacje/podglad/710084), 15.09.2026 (Spanish government bills in EUR, foreign broker, no payer), "prawidłowe": "przeliczeniu na złote polskie … powinna podlegać ustalona wartość dyskonta, a nie odrębnie cena nabycia papierów wartościowych i kwota wykupu". The applicant's position cites NSA II FSK 2190/23 (24.05.2024), which says the same.
+- So a bill's złoty result has no currency effect: a USD bill bought for 9,800 USD and redeemed at 10,000 USD gives 200 USD × the rate before redemption, whatever USD did in between. The currency effect shows up in the cash instead (R9).
 
 ### R7. US issuers: no US tax on interest or on gains
 
@@ -78,18 +80,20 @@ This is the most important rule here, and the articles we started from missed it
   - KIS [0113-KDIPT2-3.4011.394.2026.2.GG](https://eureka.mf.gov.pl/informacje/podglad/701840), 22.07.2026: even a **one-off** sale of currency bought to keep savings in it is taxable ("nieprawidłowe" for the applicant who said it wasn't).
   - KIS [0112-KDIL2-1.4011.803.2026.1.KF](https://eureka.mf.gov.pl/informacje/podglad/718062), 04.11.2026: USD converted to other currencies and back in a private-banking account abroad, where the USD came from interest already declared in PIT-38. Income from "other sources". It rejects the older view that an individual has no exchange differences (Izba Skarbowa Warszawa IPPB1/415-639/13-4/ES, 2013).
   - KIS [0114-KDIP3-1.4011.935.2026.3.PT](https://eureka.mf.gov.pl/informacje/podglad/721570), 19.11.2026: frequent automated currency trading, the same answer.
-- Buying foreign currency for złoty gives no income. Paying for a bond in the currency you already hold is not a currency sale: the bond's cost is converted under R1–R2.
+- Buying foreign currency for złoty gives no income. The cost of currency sold is what was paid for it. FIFO is accepted ([0115-KDIT1.4011.408.2026.1.ASZ](https://eureka.mf.gov.pl/informacje/podglad/697414), 24.06.2026, private currency exchanges: a method is fine if it is reliable and applied consistently).
+- **At a foreign broker, paying for securities with foreign cash also counts as disposing of that currency.** KIS [0115-KDIT1.4011.235.2023.1.MR](https://eureka.mf.gov.pl/informacje/podglad/544420), 12.05.2023 (USD account at a foreign broker), "prawidłowe". The applicant's example, accepted as a whole:
+  - Bought 2,500 USD for 10,500 zł (4.20).
+  - Bought shares for 2,400 USD when the NBP rate was 4.30, then sold them for 2,520 USD at 4.60.
+  - Converted 2,620 USD to 12,052 zł at 4.60.
+  - Shares: 1,272 zł (PIT-38). Currency: 280 zł (PIT-36), not offset against each other. The 280 zł is 240 zł on the 2,400 USD spent on shares (cost 4.20, value 4.30), plus 40 zł on the 100 USD never invested. The 2,520 USD from the sale gives 0, because its cost is its złoty value when received (4.60).
+  - So foreign cash is a pool with a złoty cost. Every outflow (a conversion, or paying for a security) realises the difference between the NBP value that day and the cost. Every inflow (a sale, a coupon, a redemption) adds currency at its NBP value that day.
+  - KIS [0114-KDIP3-1.4011.86.2026.2.EC](https://eureka.mf.gov.pl/informacje/podglad/687761), 17.04.2026: PLN → USD, invest at a broker, USD → PLN; the currency result is "other sources" income, separate from PIT-38.
+- The 2023 ruling accepted the applicant's position without going through the arithmetic. It's the clearest worked example found, not a rule the statute spells out.
 - These are KIS rulings; administrative court judgments weren't checked. Rulings bind only their applicants.
 
 ## Open questions
 
-### O1. The cost of foreign cash from coupons and redemptions, for R9
-
-- When USD received as a coupon or redemption is later sold for złoty, what is its cost? The natural reading is the złoty value at which it was taxed as income (NBP rate of the day before receipt). No ruling read says so. KIS 0112-KDIL2-1.4011.803.2026.1.KF (R9) is about such money, but doesn't say how to compute the cost.
-
-### O2. Bills bought on the secondary market
-
-- The discount income of a bill bought on the secondary market and held to maturity (R6): redemption minus purchase price is the natural reading, but no ruling read covers it.
+None left from the original list. What remains is the general caveat: these are KIS rulings, which bind only their applicants, and administrative court judgments were checked only where a ruling cited one.
 
 ## How the rulings were found
 
@@ -104,4 +108,5 @@ KIS rulings are searchable through the Eureka public API (no sign-in):
 2. **Redemptions (R5):** the Sales page's PIT-38 summary counts redemptions with sales (section C). A coupon bond's redemption belongs in section G, and its final coupon goes with it. A Polish bond's redemption at a Polish broker is taxed by the payer.
 3. **Accrued interest received at sale (R3):** the IBKR import books "Sales Accrued Interest" as INTEREST. It belongs in the sale's proceeds. Accrued interest paid at purchase is already added to the cost, which is right for sales (R3) and for redemptions (R5).
 4. **Section G summary (R4–R6):** coupons, redemptions and discounts with the foreign tax paid, per year. Not shown anywhere yet. US tax withheld against the treaty isn't creditable (R4). A redemption at a loss counts as zero.
-5. **Currency conversions (R9):** selling foreign cash at the broker for złoty or another currency is PIT-36 "other sources" income. The app doesn't track it.
+5. **Currency result (R9):** foreign cash at the broker is a pool with a złoty cost. Conversions **and payments for securities** realise PIT-36 "other sources" income or loss. Coupons, redemptions and sale proceeds add currency at their NBP value. The app doesn't track this.
+6. **Bills (R6):** the discount is converted at one rate (the day before redemption), with no commission deducted, unlike coupon-bond redemptions (R5).
