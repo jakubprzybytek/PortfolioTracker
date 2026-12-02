@@ -14,9 +14,9 @@ At a Polish broker, the broker withholds the tax on coupons and redemptions and 
 | A T-bill was redeemed | PIT-38 section G | 19% of the discount |
 | You spent or converted dollars or euros | PIT-36, "other sources" | your scale rate, on the exchange-rate gain |
 
-## Step 1: every amount in złoty
+## Converting to złoty
 
-Each amount is converted at the **NBP average rate (table A) of the last working day before** the day it counts from:
+Every section below works in złoty. Each amount is converted at the **NBP average rate (table A) of the last working day before** the day it counts from:
 
 - a **purchase or sale**: the day it **settles**, not the trade date. US bonds settle the next working day (T+1), European ones two days later (T+2). A sale on Thursday that settles on Friday uses Thursday's rate;
 - a **coupon, redemption or interest**: the day it is paid;
