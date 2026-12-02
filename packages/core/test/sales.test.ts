@@ -66,13 +66,24 @@ describe("sales", () => {
   });
 
   it("says why a disposal stays out of PIT-38", () => {
-    expect(Object.fromEntries(sales.map((s) => [s.id, s.notPit ?? null]))).toEqual({ "3": null, "4": null, "6": "IKE/IKZE", "8": "write-off", "10": "retail bond, taxed at source" });
+    expect(Object.fromEntries(sales.map((s) => [s.id, s.notPit ?? null]))).toEqual({
+      "3": null,
+      "4": "redemption, taxed by the broker",
+      "6": "IKE/IKZE",
+      "8": "write-off",
+      "10": "retail bond, taxed at source",
+    });
   });
 
-  it("sums PIT-38 per year: sales and redemptions outside IKE/IKZE", () => {
-    expect(pitYears(sales)).toEqual([
-      { year: 2026, count: 1, proceeds: 1000, cost: 1012, gain: -12 },
-      { year: 2025, count: 1, proceeds: 10300, cost: 9958, gain: 342 },
+  it("sums PIT-38 per year: sales at Polish brokers (a redemption is flat-taxed, not a sale)", () => {
+    expect(pitYears(sales)).toEqual([{ year: 2025, count: 1, proceeds: 10300, cost: 9958, gain: 342 }]);
+  });
+
+  it("leaves accounts you declare yourself to the Tax view, and follows a tax mode set by hand", () => {
+    const set = salesOf(positionsAt(txs, "2026-10-20").values(), instruments, [
+      { account: "a", taxMode: "SELF" },
+      { account: "IKE Broker", taxMode: "BROKER" },
     ]);
+    expect(Object.fromEntries(set.map((s) => [s.id, s.notPit ?? null]))).toMatchObject({ "3": "declared yourself (Tax)", "6": null });
   });
 });

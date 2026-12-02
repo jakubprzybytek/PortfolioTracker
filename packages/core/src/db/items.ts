@@ -38,6 +38,11 @@ export interface InstrumentItem {
   /** Equity funds: the split across world regions in % (typed by hand from the factsheet; core/regions), and the day it was typed. */
   regions?: RegionWeights;
   regionsAsOf?: IsoDate;
+  /**
+   * The issuer's country (ISO 3166 alpha-2) set by hand, when the ISIN's first two letters don't give it (Eurobonds:
+   * "XS") or give the wrong one (`countryOf`). Used for tax: PIT/ZG per country and foreign tax.
+   */
+  country?: string;
   updatedAt: string;
 }
 
@@ -177,6 +182,8 @@ export interface AccountItem {
   account: string;
   /** The account's own currency (IBKR: EUR): its summary is also shown in it. Absent: PLN. */
   baseCurrency?: string;
+  /** Who settles its tax, set by hand when it differs from the rule (`taxModeOf`: IKE/IKZE in the name = tax-free, else a Polish broker). */
+  taxMode?: import("../tax/taxMode.ts").TaxMode;
   updatedAt: string;
 }
 
@@ -218,6 +225,8 @@ export interface TransactionItem {
   ratio?: number;
   /** Retail bonds: when interest starts (the purchase date), if not the transaction date. */
   valueDate?: IsoDate;
+  /** BUY/SELL: the day the trade settled, when known (tax counts from it); else it's worked out (`settleDateOf`). */
+  settleDate?: IsoDate;
   amount: number; // signed cash effect in `currency`: negative = money out
   fee?: number; // in `currency`
   /** Withheld at source on money in, in `currency`: `amount` is net of it (gross = amount + tax). */

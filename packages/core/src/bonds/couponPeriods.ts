@@ -9,6 +9,7 @@ import { isCalendarDate } from "../transactions/manual.ts";
 import type { CouponPeriodItem, CouponSource, TransactionItem } from "../db/items.ts";
 import { settlementDate } from "../settlement.ts";
 import { round2 } from "./izIndex.ts";
+import { isTaxFreeAccount } from "../tax/taxMode.ts";
 
 export type InterestPeriod = Omit<CouponPeriodItem, "PK" | "SK" | "updatedAt">;
 
@@ -120,7 +121,7 @@ export function taxFromNote(note: string | undefined): number | undefined {
 }
 
 /** IKE and IKZE accounts pay coupons without tax. */
-export const isTaxFreeAccount = (account: string) => /\bIKZ?E\b/i.test(account);
+export { isTaxFreeAccount };
 
 export interface CouponCheck {
   account: string;

@@ -51,6 +51,8 @@ export const InstrumentInput = z.object({
   /** Equity funds: the split across world regions (% adding up to 100) and the day it was typed. */
   regions: RegionWeightsInput.optional(),
   regionsAsOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** The issuer's country (ISO alpha-2) when the ISIN's prefix doesn't give it (Eurobonds: XS). */
+  country: z.string().regex(/^[A-Z]{2}$/).optional(),
 });
 export type InstrumentInput = z.output<typeof InstrumentInput>;
 

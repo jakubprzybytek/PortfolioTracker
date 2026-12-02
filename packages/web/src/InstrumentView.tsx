@@ -1,5 +1,6 @@
 import { assetClassOf } from "@portfolio/core/valuation/history";
 import { AssetClassSelect } from "./AssetClassSelect.tsx";
+import { CountrySelect } from "./CountrySelect.tsx";
 import { CouponPeriods } from "./CouponPeriods.tsx";
 import { fmtNum, typeLabel } from "./format.ts";
 import { Icon } from "./Icons.tsx";
@@ -30,7 +31,7 @@ export function InstrumentSettingsButton({ isin, from }: { isin: string; from: V
       onClick={() => {
         window.location.hash = toHash("instrument", { isin, from });
       }}
-      title="Instrument settings: asset class, values entered by hand, coupon periods"
+      title="Instrument settings: asset class, country, values entered by hand, coupon periods"
       aria-label="Instrument settings"
       data-testid="instrument-settings"
     >
@@ -101,6 +102,17 @@ export function InstrumentView({ params }: { params: Record<string, string> }) {
             <p className="muted hint">The class the Dashboard's asset mix and allocation over time count it in. Changing it revalues its history.</p>
             <AssetClassSelect key={inst.isin} isin={inst.isin} code={inst.code} type={inst.type} name={inst.name} value={assetClassOf(inst)} />
           </section>
+
+          {inst.type !== "CURRENCY" && inst.type !== "CASH" && inst.type !== "FUND_MANUAL" && (
+            <section className="panel" data-testid="instrument-country">
+              <h3>Country</h3>
+              <p className="muted hint">
+                The issuer's country, for tax: sales abroad are reported per country (PIT/ZG), and tax withheld abroad depends on its treaty. Taken from the ISIN; Eurobonds
+                (codes starting XS) need it chosen. See <a href="#/wiki?page=foreign-bond-tax">Tax on foreign bonds</a>.
+              </p>
+              <CountrySelect key={inst.isin} isin={inst.isin} code={inst.code} value={inst.country} />
+            </section>
+          )}
 
           {inst.venue === "MANUAL" && (
             <section className="panel" data-testid="instrument-values">

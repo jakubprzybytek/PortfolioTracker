@@ -371,6 +371,33 @@ describe(`API ${API}`, () => {
     expect(body).toEqual({ sales: [], years: [] });
   });
 
+  it("GET /tax and PUT /accounts/{account}/tax-mode: an account declared yourself gets its tax worked out; the rule's mode clears it", async () => {
+    type Report = { accounts: { account: string; taxMode: string; set: boolean }[]; years: { year: number; currency: { currency: string; what: string }[] }[]; problems: string[] };
+    const before = (await get<Report>("/tax")).body;
+    expect(before.accounts.find((a) => a.account === "ike")).toEqual({ account: "ike", taxMode: "TAX_FREE", set: false });
+    expect(before.accounts.find((a) => a.account === "ibkr")).toEqual({ account: "ibkr", taxMode: "BROKER", set: false });
+    expect((await send("PUT", "/accounts/ibkr/tax-mode", { taxMode: "NOBODY" })).status).toBe(400);
+    expect((await send("PUT", "/accounts/no-such-account/tax-mode", { taxMode: "SELF" })).status).toBe(404);
+    try {
+      expect((await send("PUT", "/accounts/ibkr/tax-mode", { taxMode: "SELF" })).body).toEqual({ account: "ibkr", taxMode: "SELF", set: true });
+      const after = (await get<Report>("/tax")).body;
+      expect(after.accounts.find((a) => a.account === "ibkr")).toMatchObject({ taxMode: "SELF", set: true });
+      // The sample's EUR, bought for PLN and spent on the German bond: foreign cash leaving the pool (PIT-36).
+      expect(after.years.flatMap((y) => y.currency).some((c) => c.currency === "EUR")).toBe(true);
+    } finally {
+      expect((await send("PUT", "/accounts/ibkr/tax-mode", { taxMode: "BROKER" })).body).toEqual({ account: "ibkr", taxMode: "BROKER", set: false });
+    }
+  });
+
+  it("PUT /instruments/{isin}/country sets the issuer's country by hand; the ISIN's clears it", async () => {
+    const DE = "DE0001102523";
+    expect((await send("PUT", `/instruments/${DE}/country`, { country: "Germany" })).status).toBe(400);
+    expect((await send("PUT", `/instruments/${DE}/country`, { country: "FR" })).body).toEqual({ isin: DE, country: "FR", set: true });
+    expect((await get<{ isin: string; country?: string }[]>("/instruments")).body.find((i) => i.isin === DE)).toMatchObject({ country: "FR" });
+    expect((await send("PUT", `/instruments/${DE}/country`, { country: null })).body).toEqual({ isin: DE, country: "DE", set: false });
+    expect((await get<{ isin: string; country?: string }[]>("/instruments")).body.find((i) => i.isin === DE)).not.toHaveProperty("country");
+  });
+
   it("GET /instruments/{isin}/prices: an ETF's prices are stored as traded and charted on today's share basis", async () => {
     const inst = (await get<(InstrumentOut & { splits?: unknown; sourceIds?: unknown })[]>("/instruments")).body.find((i) => i.isin === SPXS)!;
     expect(inst).toMatchObject({ code: "SPXS", splits: [{ date: "2025-12-15", ratio: 100 }], sourceIds: { yahoo: "SPXS.AS" }, backfill: { status: "done" } });

@@ -33,6 +33,8 @@ export const TransactionInput = z.object({
   tax: z.number().nonnegative().optional(),
   /** Retail bonds: when interest starts (the purchase date), if not the transaction date. */
   valueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** BUY/SELL: the settlement day, when the broker reports it (tax counts from it; not part of the id). */
+  settleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   currency: z.string().length(3).default("PLN"),
   note: z.string().optional(),
   /** Where the row came from ("app", an import file): kept by a backup, so a restore doesn't relabel app entries. */

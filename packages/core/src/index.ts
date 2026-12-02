@@ -53,3 +53,7 @@ export * from "./cashflows/cashFlows.ts";
 export * from "./benchmarks/benchmarks.ts";
 export * from "./valuation/income.ts";
 export * from "./quality/quality.ts";
+export * from "./tax/taxMode.ts";
+export * from "./tax/country.ts";
+export * from "./tax/settle.ts";
+export * from "./tax/taxReport.ts";

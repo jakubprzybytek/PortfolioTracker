@@ -1,5 +1,6 @@
 import { Fragment, useMemo } from "react";
 import type { PitYear, Sale } from "@portfolio/core";
+import { SELF_DECLARED } from "@portfolio/core/valuation/sales";
 import { FilterBar, FilterSelect, FilterText, matchesText, uniqueOptions } from "./Filters.tsx";
 import { fmtInt, fmtNum, fmtPct, fmtPln, signClass } from "./format.ts";
 import { InstrumentLabel } from "./InstrumentLabel.tsx";
@@ -23,7 +24,7 @@ const days = (d: number) => `${fmtInt(d)} ${d === 1 ? "day" : "days"}`;
 
 /**
  * Sales (road map 9): every sale, redemption and write-off, newest first, each folding out into the buys FIFO matched
- * it against; on top, per year, the PIT-38 summary (sales and redemptions outside IKE/IKZE, PLN at NBP D-1).
+ * it against; on top, per year, the PIT-38 summary (sales at Polish brokers, PLN at NBP D-1; accounts you declare yourself: TaxView).
  */
 export function SalesView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
   const data = useApi<SalesResponse>("/sales");
@@ -62,13 +63,13 @@ export function SalesView({ params, setParams }: { params: Record<string, string
 
       <section className="panel pit" data-testid="pit">
         <h3>PIT-38: what you declare</h3>
-        {d && d.years.length === 0 && <p className="muted">No sales or redemptions to declare.</p>}
+        {d && d.years.length === 0 && <p className="muted">No sales to declare.</p>}
         {(!d || d.years.length > 0) && (
           <table className="static compact" data-testid="pit-table">
             <thead>
               <tr>
                 <th className="left">Year</th>
-                {!narrow && <th title="Sales and redemptions that go into PIT-38, of all the year's sales, redemptions and write-offs">In PIT-38</th>}
+                {!narrow && <th title="Sales that go into PIT-38, of all the year's sales, redemptions and write-offs">In PIT-38</th>}
                 <th title="Przychód: what they brought in, net of fees">Proceeds</th>
                 {!narrow && <th title="Koszty: what the units cost, fees included">Costs</th>}
                 <th title="Dochód (or strata): proceeds − costs">Profit</th>
@@ -105,8 +106,9 @@ export function SalesView({ params, setParams }: { params: Record<string, string
           </table>
         )}
         <p className="muted pit-note">
-          Counts sales and redemptions in ordinary accounts. Left out, though listed below: anything in IKE/IKZE (tax-free), write-offs, and retail treasury bonds (their interest is
-          taxed at source when they're redeemed). A year here shows its PIT-38 sales in the list.
+          Counts sales in accounts at Polish brokers, to check against their PIT-8C. Left out, though listed below: redemptions (flat-taxed: the broker withholds it), anything
+          in IKE/IKZE (tax-free), write-offs, retail treasury bonds (taxed at source), and accounts you declare yourself (a foreign broker: see <a href="#/tax">Tax</a>). A year
+          here shows its PIT-38 sales in the list.
         </p>
       </section>
 
@@ -262,6 +264,12 @@ export function SalesView({ params, setParams }: { params: Record<string, string
 
 /** Whether the sale goes into PIT-38, or why not. */
 function PitTag({ sale }: { sale: Sale }) {
+  if (sale.notPit === SELF_DECLARED)
+    return (
+      <a className="flag" href="#/tax" title="An account whose tax you declare yourself: the Tax page works it out (settlement day, accrued interest, redemptions in section G)" data-testid="sale-self">
+        declared yourself: see Tax
+      </a>
+    );
   return sale.pit ? (
     <span className="flag pit-in" title="In the PIT-38 summary" data-testid="sale-pit">
       PIT-38

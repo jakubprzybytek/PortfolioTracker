@@ -22,6 +22,7 @@ const WikiView = lazy(() => import("./WikiView.tsx").then((m) => ({ default: m.W
 const PerformanceView = lazy(() => import("./PerformanceView.tsx").then((m) => ({ default: m.PerformanceView })));
 const PricesView = lazy(() => import("./PricesView.tsx").then((m) => ({ default: m.PricesView })));
 const SalesView = lazy(() => import("./SalesView.tsx").then((m) => ({ default: m.SalesView })));
+const TaxView = lazy(() => import("./TaxView.tsx").then((m) => ({ default: m.TaxView })));
 const StatusView = lazy(() => import("./StatusView.tsx").then((m) => ({ default: m.StatusView })));
 const CatalystView = lazy(() => import("./catalyst/CatalystView.tsx").then((m) => ({ default: m.CatalystView })));
 const IssuersView = lazy(() => import("./catalyst/IssuersView.tsx").then((m) => ({ default: m.IssuersView })));
@@ -207,6 +208,7 @@ function Shell({ email }: { email: string }) {
         {route.view === "prices" && <PricesView key="prices" params={route.params} setParams={setParams} />}
         {route.view === "holdsell" && <HoldSellView key="holdsell" params={route.params} setParams={setParams} />}
         {route.view === "sales" && <SalesView key="sales" params={route.params} setParams={setParams} />}
+        {route.view === "tax" && <TaxView key="tax" params={route.params} setParams={setParams} />}
         {route.view === "cashflows" && <CashFlowsView key="cashflows" params={route.params} setParams={setParams} />}
         {route.view === "indicators" && <IndicatorsView key="indicators" params={route.params} setParams={setParams} />}
         {route.view === "transactions" && <TransactionsView key="transactions" params={route.params} setParams={setParams} />}

@@ -70,6 +70,7 @@ GSI1PK = INSTRUMENT         GSI1SK = <ISIN>
 | `splits` | ETFs: `[{ "date": "2025-12-15", "ratio": 100 }]`: from `date` on one unit became `ratio` units. Prices are stored as traded; charts and the 1-year change divide earlier prices by later splits (`core/prices/splits.ts`) |
 | `assetClass` | `SHARES` / `BONDS` / `CASH` / `OTHER`, only when set by hand and different from the rule (by type; an ETF with "bond" in its name = bonds; `assetClassOf` in `core/valuation/history.ts`). The valuation copies it into the day's holdings (`assetClass` there too), so the allocation charts (`byClass`) follow it; changing it revalues the instrument from its first transaction |
 | `regions`, `regionsAsOf` | Equity funds: the split across world regions in % (`US`, `EUROPE`, `JAPAN`, `EM`, `OTHER`, adding up to 100; regions at 0 left out), typed in the app (Dashboard, Regions, "Funds") from the factsheet, and the day it was typed. Read at request time by `GET /regions` (not copied into holdings, nothing revalued). Exists nowhere else: in the monthly backup (`instruments.json`), and an instrument import without them keeps the stored ones |
+| `country` | The issuer's country (ISO alpha-2) set in the app (instrument page) when the ISIN's first two letters don't give it (Eurobonds: XS) or give the wrong one. For tax: PIT/ZG per country, the treaty for foreign tax. In the backup; an instrument import without it keeps the stored one |
 | `active` | `false` once sold/matured (jobs skip inactive instruments) |
 | bonds only | `nominal` (face value), `coupon_type` (`FIXED` / `FLOATING` / `INDEXED`), `coupon_rate` or `margin` + `reference_rate`, `maturity`, `coupon_schedule` (period start/end, payment date); IZ bonds also `base_ref` (e.g. IZ0836: 194.28509) and `issue_date` |
 | retail bonds only | `series` (e.g. `EDO0936`), `first_rate`, `margin`, `redemption_fee` |
@@ -177,7 +178,7 @@ PK = ACCT#<account>         SK = META
 GSI1PK = ACCOUNT            GSI1SK = <account>
 ```
 
-`account`, `baseCurrency` (the account's own currency, e.g. `EUR` at IBKR; absent = PLN), `updatedAt`. Imported from `imports/accounts/`. (Until 2026-10-29 also `incomplete`: kinds of assets not tracked yet, from the sheet import; every account has been complete since 2026-10-13.)
+`account`, `baseCurrency` (the account's own currency, e.g. `EUR` at IBKR; absent = PLN), `taxMode` (who settles its tax, set in the Tax view when not the rule: `SELF` = declared yourself, `BROKER`, `TAX_FREE`; absent = IKE/IKZE in the name tax-free, else a Polish broker; kept by an import without it), `updatedAt`. Imported from `imports/accounts/`. (Until 2026-10-29 also `incomplete`: kinds of assets not tracked yet, from the sheet import; every account has been complete since 2026-10-13.)
 
 ### Transactions
 
@@ -190,6 +191,7 @@ GSI1PK = TX                 GSI1SK = <YYYY-MM-DD>#<tx_id>
 
 `type`: `BUY`, `SELL`, `COUPON`, `REDEMPTION`, `WRITE_OFF`, `DEPOSIT`, `WITHDRAWAL`, `FEE`, `TAX`, `INTEREST`, `DIVIDEND`, `SPLIT`, `EXCHANGE`. `WRITE_OFF`: units lost to a default (`quantity`, `amount` 0), closed at 0.
 **Currencies: all equal.** `amount` and `fee` are in `currency`, the currency actually paid or received (PLN, EUR, USD …); cash is kept per account and currency. Paid in PLN for an instrument in another currency (ETFs at Bossa): `price` in the instrument's currency, `amount` and `fee` in PLN, `fxRate` = the broker's PLN per unit. Paid in the instrument's currency (IBKR): `amount` and `fee` in it, no `fxRate`. `EXCHANGE`: `amount` (negative) and `fee` leave in `currency`, `toAmount` arrives in `toCurrency` (the broker's rate is their ratio). In PLN, every transaction counts at the NBP mid rate of the business day before it (D-1, as Polish tax): purchase costs (FIFO lots keep that PLN cost and the cost as paid), sales, income, deposits; the broker's spread shows in the account's profit (money in vs value), not in a position's gain. Accounts have an optional `baseCurrency` (IBKR: EUR): their summary is also given in it. `SPLIT`: `ratio` (units after per unit before), `amount` 0; the position's quantity × `ratio`, cost unchanged. `DIVIDEND` counts as income received, like coupons.
+`settleDate` (optional): a BUY or SELL's settlement day when the broker reports it (the Tax view counts from it; otherwise it's worked out from the usual cycle). Not part of the id.
 `valueDate` (optional): retail bonds, when interest starts if not the transaction date. Retail positions are valued per lot (each buy; sales take the oldest lots first).
 
 **Same-day order:** buys before sales (then the rest), so a sale of what was bought the same day (currency at IBKR) isn't clipped.

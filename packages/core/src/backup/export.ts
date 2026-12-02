@@ -34,13 +34,14 @@ export function instrumentInput(i: InstrumentItem): InstrumentInput {
     ...(i.splits?.length ? { splits: i.splits } : {}),
     ...(i.assetClass ? { assetClass: i.assetClass } : {}),
     ...(i.regions ? { regions: i.regions, ...(i.regionsAsOf ? { regionsAsOf: i.regionsAsOf } : {}) } : {}),
+    ...(i.country ? { country: i.country } : {}),
   };
 }
 
 export function exportFiles(data: { accounts: AccountItem[]; instruments: InstrumentItem[]; manualPrices: PriceItem[]; couponPeriods?: CouponPeriodItem[]; transactions: TransactionItem[]; notes?: NoteItem[] }): Record<ExportKind, unknown[]> {
   const accounts = [...data.accounts]
     .sort((a, b) => a.account.localeCompare(b.account))
-    .map((a) => ({ account: a.account, ...(a.baseCurrency ? { baseCurrency: a.baseCurrency } : {}) }));
+    .map((a) => ({ account: a.account, ...(a.baseCurrency ? { baseCurrency: a.baseCurrency } : {}), ...(a.taxMode ? { taxMode: a.taxMode } : {}) }));
   const instruments = data.instruments
     .filter((i) => !PSEUDO.has(i.isin))
     .sort((a, b) => a.isin.localeCompare(b.isin))

@@ -135,7 +135,9 @@ export async function importInstruments(json: string) {
     const before = await repo.getInstrument(i.isin);
     // Regions are typed in the app and exist nowhere else: from the file (a backup) when it has them, else the stored ones.
     const regions = i.regions ? { regions: i.regions, ...(i.regionsAsOf ? { regionsAsOf: i.regionsAsOf } : {}) } : before?.regions ? { regions: before.regions, ...(before.regionsAsOf ? { regionsAsOf: before.regionsAsOf } : {}) } : {};
-    await repo.putInstrument({ ...item, ...regions });
+    // The country too (set in the app for Eurobonds and the like).
+    const country = i.country ? { country: i.country } : before?.country ? { country: before.country } : {};
+    await repo.putInstrument({ ...item, ...regions, ...country });
     written++;
     // Start the history backfill for an instrument that never had one (new, or missed before). Instruments
     // without a price source (retail bonds: values are calculated) have no history to load.
@@ -187,7 +189,9 @@ export async function importKey(bucket: string, key: string): Promise<{ itemsWri
       return { itemsWritten: n, note: `${key}: ${n} coupon periods`, revalue: fromDate(earliest(periods.map((p) => p.start))) };
     }
     case "accounts": {
-      const n = await repo.putAccounts(parseAccountsFile(content.toString("utf8")));
+      // Who settles an account's tax is set in the app: kept when the file doesn't say.
+      const stored = new Map((await repo.listAccounts()).map((a) => [a.account, a]));
+      const n = await repo.putAccounts(parseAccountsFile(content.toString("utf8")).map((a) => ({ ...a, taxMode: a.taxMode ?? stored.get(a.account)?.taxMode })));
       return { itemsWritten: n, note: `${key}: ${n} accounts`, revalue: {} };
     }
     case "mf-retail": {

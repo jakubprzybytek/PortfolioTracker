@@ -13,6 +13,8 @@ const paths: Record<View | "menu" | "close" | "logout" | "filter" | "clear-filte
   holdsell: "M12 3v18M8 21h8M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z",
   // a receipt: sales
   sales: "M6 3v18l2-1.5 2 1.5 2-1.5 2 1.5 2-1.5 2 1.5V3l-2 1.5L14 3l-2 1.5L10 3 8 4.5zM9 9h6M9 13h6",
+  // a form with a percent sign: tax
+  tax: "M6 3h12v18H6zM9 15l6-6M9.5 9.5h.01M14.5 14.5h.01",
   // arrows in and out of a box: cash flows
   cashflows: "M4 14v6h16v-6M12 3v11M8 10l4 4 4-4",
   transactions: "M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3",

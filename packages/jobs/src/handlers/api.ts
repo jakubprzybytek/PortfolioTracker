@@ -26,6 +26,11 @@ import {
   formerInstruments,
   pitYears,
   salesOf,
+  taxReport,
+  TAX_MODES,
+  defaultTaxMode,
+  countryFromIsin,
+  type TaxMode,
   cashFlows,
   positionFlows,
   positionsAt,
@@ -380,9 +385,36 @@ const ROUTES: Record<string, Route> = {
   },
   "GET /sales": async () => {
     // Every sale, redemption and write-off with its FIFO pairs (newest first), and per year the PIT-38 summary.
-    const [txs, instruments] = await Promise.all([repo.listTransactions(), repo.listInstruments()]);
-    const sales = salesOf(positionsAt(txs, today(), await fxHistoryOf(txs, today())).values(), instruments);
+    const [txs, instruments, accounts] = await Promise.all([repo.listTransactions(), repo.listInstruments(), repo.listAccounts()]);
+    const sales = salesOf(positionsAt(txs, today(), await fxHistoryOf(txs, today())).values(), instruments, accounts);
     return json(200, { sales, years: pitYears(sales) });
+  },
+  "GET /tax": async () => {
+    // What to declare per year for the accounts whose tax you settle yourself (PIT-38 C and G, PIT/ZG, PIT-36 currency),
+    // and every account's tax mode. NBP rates from two weeks before the first transaction (D-1 of settlement days).
+    const [txs, instruments, accounts] = await Promise.all([repo.listTransactions(), repo.listInstruments(), repo.listAccounts()]);
+    const fx = await fxHistoryOf(txs, addDays(today(), 7));
+    return json(200, taxReport({ transactions: txs, instruments, accounts, fx }));
+  },
+  "PUT /accounts/{account}/tax-mode": async ({ event }) => {
+    // { taxMode }: who settles the account's tax; the rule's mode (or null) clears it. Read at request time, nothing revalued.
+    const raw = event.pathParameters?.["account"] ?? "";
+    let account = raw;
+    try {
+      account = decodeURIComponent(raw); // a space comes as %20
+    } catch {
+      /* already decoded */
+    }
+    if (!ACCOUNT_NAME.test(account)) return json(400, { error: "Invalid account name" });
+    const body = bodyOf(event) as { taxMode?: unknown } | undefined;
+    const wanted = body?.taxMode ?? null;
+    if (wanted !== null && !TAX_MODES.includes(wanted as TaxMode)) return json(400, { error: `taxMode: one of ${TAX_MODES.join(", ")} (or null: the rule)` });
+    const known = (await repo.listAccounts()).find((a) => a.account === account);
+    if (!known && !(await repo.listTransactions()).some((t) => t.account === account)) return json(404, { error: `No account ${account}` });
+    const rule = defaultTaxMode(account);
+    const taxMode = wanted === null || wanted === rule ? undefined : (wanted as TaxMode);
+    await repo.putAccounts([{ account, ...(known?.baseCurrency ? { baseCurrency: known.baseCurrency } : {}), ...(taxMode ? { taxMode } : {}) }]);
+    return json(200, { account, taxMode: taxMode ?? rule, set: !!taxMode });
   },
   "GET /accounts": async () => {
     // Per account (latest snapshot): net deposits, value, cash, profit, income, costs, XIRR; total of the complete ones.
@@ -481,6 +513,20 @@ const ROUTES: Record<string, Route> = {
     await repo.putInstrument({ ...rest, ...(assetClass ? { assetClass } : {}) });
     await queueValuation({ reason: "asset class changed", isins: [isin] });
     return json(200, { isin, assetClass: assetClass ?? rule, set: !!assetClass });
+  },
+  "PUT /instruments/{isin}/country": async ({ event, isin }) => {
+    // { country }: the issuer's country (ISO alpha-2) for tax; the ISIN's (or null) clears it. Nothing is revalued.
+    if (!isin || !ISIN.test(isin)) return json(400, { error: "Invalid ISIN" });
+    const inst = await repo.getInstrument(isin);
+    if (!inst) return json(404, { error: "Unknown instrument" });
+    const body = bodyOf(event) as { country?: unknown } | undefined;
+    const wanted = body?.country ?? null;
+    if (wanted !== null && !(typeof wanted === "string" && /^[A-Z]{2}$/.test(wanted))) return json(400, { error: "country: two capital letters (ISO 3166), or null: from the ISIN" });
+    const rule = countryFromIsin(isin);
+    const country = wanted === null || wanted === rule ? undefined : (wanted as string);
+    const { PK: _p, SK: _s, GSI1PK: _g, GSI1SK: _gs, updatedAt: _u, country: _c, ...rest } = inst;
+    if (country !== inst.country) await repo.putInstrument({ ...rest, ...(country ? { country } : {}) });
+    return json(200, { isin, country: country ?? rule ?? null, set: !!country });
   },
   "PUT /instruments/{isin}/regions": async ({ event, isin }) => {
     // { regions }: the fund's split across world regions (% adding up to 100), typed from its factsheet, kept with

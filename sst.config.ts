@@ -401,6 +401,8 @@ export default $config({
     api.route("PUT /hold-sell/assumptions", apiHandler, auth);
     api.route("GET /targets", apiHandler, auth);
     api.route("GET /sales", apiHandler, auth);
+    api.route("GET /tax", apiHandler, auth);
+    api.route("PUT /accounts/{account}/tax-mode", apiHandler, auth);
     api.route("GET /cash-flows", apiHandler, auth);
     api.route("POST /feed-token", apiHandler, auth);
     api.route("DELETE /feed-token", apiHandler, auth);
@@ -412,6 +414,7 @@ export default $config({
     api.route("POST /instruments/{isin}/prices", apiHandler, auth);
     api.route("DELETE /instruments/{isin}/prices/{date}", apiHandler, auth);
     api.route("PUT /instruments/{isin}/asset-class", apiHandler, auth);
+    api.route("PUT /instruments/{isin}/country", apiHandler, auth);
     api.route("PUT /instruments/{isin}/regions", apiHandler, auth);
     api.route("GET /instruments/{isin}/coupons", apiHandler, auth);
     api.route("POST /instruments/{isin}/coupons", apiHandler, auth);

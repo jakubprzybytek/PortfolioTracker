@@ -10,9 +10,12 @@
 // - deposits and withdrawals on the day IBKR credited them (settle date), in the currency sent;
 // - forex trades netted per day and currency pair into one EXCHANGE (IBKR's automatic conversions go back and forth
 //   within a minute); their commissions, charged in the base currency, as one FEE per day;
-// - bond and bill trades as BUY/SELL, quantity in bonds of 1000 nominal, price in % (clean), commission as the fee;
+// - bond and bill trades as BUY/SELL, quantity in bonds of 1000 nominal, price in % (clean), commission as the fee,
+//   with the settlement day when the statement has a "Settle Date" column (tax counts from it);
 // - accrued interest paid with a purchase added to that purchase's amount (part of its cost);
-// - coupons as COUPON, broker interest as INTEREST, withholding tax as TAX;
+// - accrued interest received with a sale as INTEREST with the bond's ISIN (the Tax view adds it to the sale's proceeds);
+// - coupons as COUPON, broker interest as INTEREST, withholding tax as TAX (with the bond's ISIN when its description
+//   names one);
 // - maturities as REDEMPTION at 100 on the report date.
 
 import type { TransactionType } from "../db/items.ts";
@@ -29,6 +32,7 @@ export interface StatementTransaction {
   currency: string;
   toAmount?: number;
   toCurrency?: string;
+  settleDate?: string;
   note?: string;
 }
 
@@ -89,6 +93,11 @@ function sections(csvs: string[]): Map<string, Row[]> {
 const num = (s: string | undefined): number => Number((s ?? "").replace(/,/g, ""));
 const r6 = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
 const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
+/** "2026-01-05", "20260105" or "2026-01-05, 10:00:00" → "2026-01-05"; anything else → undefined. */
+const isoDay = (s: string | undefined): string | undefined => {
+  const m = /^(\d{4})-?(\d{2})-?(\d{2})/.exec((s ?? "").trim());
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : undefined;
+};
 
 export function statementTransactions(csvs: string[], account = "IBKR"): StatementTransaction[] {
   const data = sections(csvs);
@@ -130,8 +139,10 @@ export function statementTransactions(csvs: string[], account = "IBKR"): Stateme
     const words = r["Symbol"]!.split(" ");
     const symbol = r["Asset Category"] === "Treasury Bills" ? words[0]! : words.slice(0, -1).join(" ");
     const fee = -num(r["Comm/Fee"]);
+    const settle = isoDay(r["Settle Date"]);
     add({
       date,
+      ...(settle && settle !== date ? { settleDate: settle } : {}),
       account,
       type: quantity > 0 ? "BUY" : "SELL",
       isin: isin(symbol),
@@ -164,13 +175,18 @@ export function statementTransactions(csvs: string[], account = "IBKR"): Stateme
       if (!buy) throw new Error(`${desc} on ${r["Date"]}: no purchase that day`);
       buy.amount = r2(buy.amount + amount);
       buy.note = `incl. ${(-amount).toFixed(2)} ${currency} accrued interest`;
+    } else if (desc.startsWith("Sales Accrued Interest ")) {
+      add({ date: r["Date"], account, type: "INTEREST", isin: isin(desc.slice("Sales Accrued Interest ".length)), amount, currency, note: desc });
     } else if (desc.startsWith("Bond Coupon Payment")) {
       add({ date: r["Date"], account, type: "COUPON", isin: isin(desc.slice(desc.indexOf("(") + 1, desc.indexOf(" - "))), amount, currency });
     } else add({ date: r["Date"], account, type: "INTEREST", amount, currency, note: desc });
   }
   for (const r of rows("Withholding Tax")) {
     if (!r["Date"] || r["Currency"] === "Total") continue;
-    add({ date: r["Date"], account, type: "TAX", amount: num(r["Amount"]), currency: r["Currency"]!, note: r["Description"] });
+    const desc = r["Description"] ?? "";
+    const symbol = /\(([^)]+?) - /.exec(desc)?.[1]; // "… (DBR 0 11/15/27 - BUNDESREPUB…) …", as coupons name their bond
+    const named = /\b([A-Z]{2}[A-Z0-9]{9}\d)\b/.exec(desc)?.[1] ?? (symbol ? isinOf.get(symbol) : undefined);
+    add({ date: r["Date"], account, type: "TAX", ...(named ? { isin: named } : {}), amount: num(r["Amount"]), currency: r["Currency"]!, note: r["Description"] });
   }
   for (const r of rows("Corporate Actions")) {
     if (!r["Report Date"]) continue; // totals

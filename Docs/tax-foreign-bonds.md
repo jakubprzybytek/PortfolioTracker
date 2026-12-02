@@ -103,11 +103,15 @@ KIS rulings are searchable through the Eureka public API (no sign-in):
 - Search: `POST https://eureka.mf.gov.pl/api/public/v1/wyszukiwarka/informacje/?size=25&page=0` with a JSON body `{"filter":{},"columns":["SYG","DT_WYD","ID_INFORMACJI","TEZA"],"searchInFullPhrase":true,"searchInContent":true,"searchInSynonyms":false,"searchQuery":"art. 24 ust. 24","warunkiDodatkowe":[]}`. To find a ruling by its signature, leave `searchQuery` empty and put `"filter":{"SYG":"<signature>"}`.
 - Text: `GET https://eureka.mf.gov.pl/api/public/v1/informacje/<ID_INFORMACJI>`. The longest string field is the ruling's HTML. The page for people is `https://eureka.mf.gov.pl/informacje/podglad/<ID_INFORMACJI>`.
 
-## What this means for the app (to decide)
+## In the app (2026-12-02)
 
-1. **Settlement date (R2):** the IBKR import books trades on the trade date (`Date/Time`), so the NBP rate is the day before the trade. It should be the day before settlement.
-2. **Redemptions (R5):** the Sales page's PIT-38 summary counts redemptions with sales (section C). A coupon bond's redemption belongs in section G, and its final coupon goes with it. A Polish bond's redemption at a Polish broker is taxed by the payer.
-3. **Accrued interest received at sale (R3):** the IBKR import books "Sales Accrued Interest" as INTEREST. It belongs in the sale's proceeds. Accrued interest paid at purchase is already added to the cost, which is right for sales (R3) and for redemptions (R5).
-4. **Section G summary (R4–R6):** coupons, redemptions and discounts with the foreign tax paid, per year. Not shown anywhere yet. US tax withheld against the treaty isn't creditable (R4). A redemption at a loss counts as zero.
-5. **Currency result (R9):** foreign cash at the broker is a pool with a złoty cost. Conversions **and payments for securities** realise PIT-36 "other sources" income or loss. Coupons, redemptions and sale proceeds add currency at their NBP value. The app doesn't track this.
-6. **Bills (R6):** the discount is converted at one rate (the day before redemption), with no commission deducted, unlike coupon-bond redemptions (R5).
+Built as the **Tax** view (`core/tax/taxReport.ts`, ui.md "Tax"), for accounts set to "I declare it myself" (`AccountItem.taxMode`; IKE/IKZE by name are tax-free, the rest a Polish broker):
+
+1. **Settlement day (R2):** `TransactionItem.settleDate` when the statement has a "Settle Date" column (the IBKR import reads it); otherwise worked out (`tax/settle.ts`): USD T+1 on the US bond market's calendar, EUR T+2 on TARGET2's, PLN T+2 at KDPW. The holdings and the Sales page still use the trade date.
+2. **Redemptions (R5):** section G with the last coupon (a COUPON of the same position within 10 days), each amount at its own rate, a loss floored at 0. The Sales page's PIT-38 summary no longer counts redemptions (at a Polish broker the payer withholds the flat tax).
+3. **Accrued interest received at sale (R3):** the IBKR import now books "Sales Accrued Interest" as INTEREST with the bond's ISIN; the Tax view adds such rows (by their note, within 10 days, same account and currency) to the sale's proceeds. Rows imported before (without the ISIN) are matched by day and account.
+4. **Section G (R4–R6):** coupons, broker interest and dividends at 19 % of the gross; withholding tax matched by the ISIN on the TAX row (field, or named in its description) or else the one income of that day; credited up to 19 %, none for US interest (treaty).
+5. **Currency (R9):** a pool per currency across the accounts you declare; every outflow but a withdrawal realises its NBP value (an exchange: what came in) minus its FIFO cost.
+6. **Bills (R6):** a bond with no coupon ever paid (or a 0 % coupon in its terms) is a bill: its discount in its currency, converted once, commission not deducted.
+
+Country per instrument: `InstrumentItem.country`, else the ISIN's prefix (`tax/country.ts`); set on the instrument page.

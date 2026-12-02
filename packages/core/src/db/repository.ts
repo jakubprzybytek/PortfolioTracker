@@ -361,7 +361,7 @@ export class Repository {
   }
 
   /** Replaces the metadata of the given accounts (others are left alone). */
-  putAccounts(accounts: { account: string; baseCurrency?: string }[]): Promise<number> {
+  putAccounts(accounts: { account: string; baseCurrency?: string; taxMode?: AccountItem["taxMode"] }[]): Promise<number> {
     const updatedAt = new Date().toISOString();
     return this.batchPut(
       "transactions",
@@ -371,6 +371,7 @@ export class Repository {
         GSI1SK: a.account,
         account: a.account,
         ...(a.baseCurrency && a.baseCurrency !== "PLN" ? { baseCurrency: a.baseCurrency } : {}),
+        ...(a.taxMode ? { taxMode: a.taxMode } : {}),
         updatedAt,
       })),
     );

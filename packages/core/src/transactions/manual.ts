@@ -42,7 +42,9 @@ export const isCalendarDate = (d: string): boolean => !Number.isNaN(Date.parse(`
  */
 export function checkManualTransaction(t: ManualTransaction, knownIsins: Set<string>): string[] {
   const problems: string[] = [];
-  for (const [field, d] of [["date", t.date], ["valueDate", t.valueDate]] as const) if (d !== undefined && !isCalendarDate(d)) problems.push(`${field}: ${d} is not a date`);
+  for (const [field, d] of [["date", t.date], ["valueDate", t.valueDate], ["settleDate", t.settleDate]] as const) if (d !== undefined && !isCalendarDate(d)) problems.push(`${field}: ${d} is not a date`);
+  if (t.settleDate !== undefined && t.type !== "BUY" && t.type !== "SELL") problems.push("settleDate: only for a BUY or SELL");
+  if (t.settleDate !== undefined && t.settleDate < t.date) problems.push("settleDate: not before the trade date");
   if (INSTRUMENT_TYPES.has(t.type) && !t.isin) problems.push(`${t.type} needs an instrument`);
   if (t.isin && !knownIsins.has(t.isin)) problems.push(`Unknown instrument ${t.isin}: add it first`);
   if ((t.type === "BUY" || t.type === "SELL" || t.type === "WRITE_OFF") && !t.quantity) problems.push(`${t.type} needs a quantity`);

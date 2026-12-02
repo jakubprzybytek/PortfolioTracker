@@ -78,3 +78,28 @@ describe("statementTransactions", () => {
     expect(Object.fromEntries(cash)).toEqual({ PLN: -63.1, EUR: 1037.4, USD: 401.08 }); // 10000 − 8502.1 − 1561; 2000.5 − 3.6 − 961.5 − 3 + 5; 400 − 294 − 5 + 300 + 0.1 − 0.02
   });
 });
+
+// Trades with a "Settle Date" column, a sale with accrued interest and a coupon's withholding tax naming the bond.
+const SALE = `Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Settle Date,Quantity,T. Price,C. Price,Proceeds,Comm/Fee,Basis,Realized P/L,MTM P/L,Code
+Trades,Data,Order,Bonds,USD,T 4 1/4 05/15/35 4.1%,"2026-03-05, 15:00:00",2026-03-06,"-2,000",101,101,2020,-2,0,0,0,C
+Interest,Header,Currency,Date,Description,Amount
+Interest,Data,USD,2026-03-06,Sales Accrued Interest T 4 1/4 05/15/35,12.5
+Interest,Data,USD,2026-05-15,Bond Coupon Payment (T 4 1/4 05/15/35 - US TREASURY N/B T 4 1/4 05/15/35),42.5
+Withholding Tax,Header,Currency,Date,Description,Amount,Code
+Withholding Tax,Data,USD,2026-05-15,Bond Coupon Payment (T 4 1/4 05/15/35 - US TREASURY N/B T 4 1/4 05/15/35) - US Tax,-12.75,
+Financial Instrument Information,Header,Asset Category,Symbol,Description,Conid,Security ID,Underlying,Listing Exch,Multiplier,Type,Issuer,Maturity,Code
+Financial Instrument Information,Data,Bonds,T 4 1/4 05/15/35,T 4 1/4 05/15/35,3,US91282CMZ15,T,,1,Govt,UST,2035-05-15,
+`;
+
+describe("statementTransactions: settlement and sale interest", () => {
+  const txs = statementTransactions([SALE]);
+
+  it("keeps the settlement day a statement reports", () => {
+    expect(txs.find((t) => t.type === "SELL")).toMatchObject({ date: "2026-03-05", settleDate: "2026-03-06", isin: "US91282CMZ15", quantity: 2, amount: 2018, fee: 2 });
+  });
+
+  it("books a sale's accrued interest with the bond's ISIN, and a coupon's withholding tax with it too", () => {
+    expect(txs.find((t) => t.type === "INTEREST")).toMatchObject({ isin: "US91282CMZ15", amount: 12.5, note: "Sales Accrued Interest T 4 1/4 05/15/35" });
+    expect(txs.find((t) => t.type === "TAX")).toMatchObject({ isin: "US91282CMZ15", amount: -12.75 });
+  });
+});

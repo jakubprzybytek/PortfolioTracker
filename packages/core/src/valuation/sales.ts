@@ -1,9 +1,10 @@
 // The list of sales (road map 9): every sale, redemption and write-off with the buys FIFO matched it against, and per
-// year the PIT-38 summary (proceeds, costs, profit in PLN at NBP D-1).
+// year the PIT-38 summary of the accounts at Polish brokers (proceeds, costs, profit in PLN at NBP D-1), to check
+// against their PIT-8C. Accounts you declare yourself are worked out in the Tax view (tax/taxReport.ts).
 
 import { daysBetween, type IsoDate } from "../dates.ts";
 import type { InstrumentItem } from "../db/items.ts";
-import { isTaxFreeAccount } from "../bonds/couponPeriods.ts";
+import { taxModeOf, type TaxMode } from "../tax/taxMode.ts";
 import type { Position, Realisation } from "./positions.ts";
 
 /** The part of a sale taken from one buy: its share of the proceeds (by units) against its cost. */
@@ -52,10 +53,16 @@ export interface PitYear {
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
-/** Why a disposal stays out of PIT-38, or undefined when it's in. */
-function notPit(account: string, type: Realisation["type"], instrumentType: InstrumentItem["type"]): string | undefined {
-  if (isTaxFreeAccount(account)) return "IKE/IKZE";
+/** `notPit` of a sale in an account whose tax you declare yourself: the Tax view works it out. */
+export const SELF_DECLARED = "declared yourself (Tax)";
+
+/** Why a disposal stays out of this PIT-38 summary, or undefined when it's in. */
+function notPit(mode: TaxMode, type: Realisation["type"], instrumentType: InstrumentItem["type"]): string | undefined {
+  if (mode === "TAX_FREE") return "IKE/IKZE";
+  if (mode === "SELF") return SELF_DECLARED;
   if (type === "WRITE_OFF") return "write-off";
+  // A coupon bond's redemption is flat-taxed (art. 30a ust. 1 pkt 2a), not a sale: the broker withholds it.
+  if (type === "REDEMPTION" && instrumentType !== "BOND_RETAIL") return "redemption, taxed by the broker";
   // The interest of a retail treasury bond is taxed at source when it's redeemed (or redeemed early).
   if (instrumentType === "BOND_RETAIL") return "retail bond, taxed at source";
   return undefined;
@@ -66,7 +73,7 @@ function notPit(account: string, type: Realisation["type"], instrumentType: Inst
  * of the proceeds goes by its units, the last pair taking the rounding remainder. Foreign cash (CURRENCY) is cash, not
  * a position, so its exchanges are left out.
  */
-export function salesOf(positions: Iterable<Position>, instruments: InstrumentItem[]): Sale[] {
+export function salesOf(positions: Iterable<Position>, instruments: InstrumentItem[], accounts: { account: string; taxMode?: TaxMode }[] = []): Sale[] {
   const byIsin = new Map(instruments.map((i) => [i.isin, i]));
   const out: Sale[] = [];
   for (const p of positions) {
@@ -81,7 +88,7 @@ export function salesOf(positions: Iterable<Position>, instruments: InstrumentIt
         return { buyDate: x.buyDate, quantity: x.quantity, cost: x.cost, proceeds, gain: round2(proceeds - x.cost), days: daysBetween(x.buyDate, r.date) };
       });
       const gain = round2(r.proceeds - r.cost);
-      const why = notPit(p.account, r.type, instrumentType);
+      const why = notPit(taxModeOf(p.account, accounts), r.type, instrumentType);
       out.push({
         id: r.id,
         type: r.type,

@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type View = "dashboard" | "performance" | "holdings" | "prices" | "holdsell" | "sales" | "cashflows" | "indicators" | "transactions" | "notes" | "wiki" | "catalyst" | "catalystIssuers" | "instrument" | "status";
+export type View = "dashboard" | "performance" | "holdings" | "prices" | "holdsell" | "sales" | "tax" | "cashflows" | "indicators" | "transactions" | "notes" | "wiki" | "catalyst" | "catalystIssuers" | "instrument" | "status";
 /** `hidden`: not in the menu (opened from another view). */
 export const VIEWS: { view: View; label: string; path: string; hidden?: true }[] = [
   { view: "dashboard", label: "Dashboard", path: "#/" },
@@ -12,6 +12,7 @@ export const VIEWS: { view: View; label: string; path: string; hidden?: true }[]
   { view: "prices", label: "Prices", path: "#/prices" },
   { view: "holdsell", label: "Buy, hold or sell", path: "#/hold-sell" },
   { view: "sales", label: "Sales", path: "#/sales" },
+  { view: "tax", label: "Tax", path: "#/tax" },
   { view: "cashflows", label: "Cash flows", path: "#/cash-flows" },
   { view: "indicators", label: "Indicators", path: "#/indicators" },
   { view: "transactions", label: "Transactions", path: "#/transactions" },
