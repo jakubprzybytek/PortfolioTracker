@@ -1545,12 +1545,15 @@ test.describe("sales", () => {
     await expect(pit).toHaveCount(1);
     await expect(pit.locator("td").first()).toHaveText("2025");
     await expect(page.getByTestId("pit-gain")).toHaveText("342,00 zł");
+    await expect(page.getByTestId("pit-count")).toHaveText("1 of 2"); // in PIT-38, of the year's sales (the IKE redemption is left out)
 
     const rows = page.getByTestId("sale-row");
     await expect(rows).toHaveCount(3);
     expect(await rows.evaluateAll((rs) => rs.map((r) => r.getAttribute("data-id")))).toEqual(["s3", "s1", "s2"]);
-    await expect(page.getByTestId("filters-summary")).toHaveText("3 of 3 sales · gain 62,00 zł");
-    await expect(page.getByTestId("sale-not-pit")).toHaveText(["write-off", "IKE/IKZE"]);
+    await expect(page.getByTestId("filters-summary")).toHaveText("3 of 3 sales · 1 in PIT-38 · gain 62,00 zł");
+    await expect(page.getByTestId("sale-not-pit")).toHaveText(["not in PIT: write-off", "not in PIT: IKE/IKZE"]);
+    await expect(page.locator('[data-testid="sale-row"][data-id="s1"]').getByTestId("sale-pit")).toHaveText("PIT-38");
+    await expect(page.getByRole("columnheader", { name: "Return" })).toHaveAttribute("title", /not annualised/);
 
     // A sale across two buys folds out into them, with the days each was held.
     await expect(page.getByTestId("sale-pair")).toHaveCount(0);
@@ -1562,13 +1565,19 @@ test.describe("sales", () => {
     await expect(pairs.first()).toContainText("797 days");
     await expect(pairs.nth(1)).toContainText("4 048,00 zł");
 
-    // A year in the summary filters the list.
+    // A year in the summary shows its PIT-38 sales in the list, as many as it counts.
     await pit.click();
     await expect(page).toHaveURL(/year=2025/);
+    await expect(page).toHaveURL(/pit=in/);
+    await expect(rows).toHaveCount(1);
+    await expect(page.getByTestId("filters-summary")).toHaveText("1 of 3 sales · 1 in PIT-38 · gain 342,00 zł");
+    await page.getByTestId("filter-pit").selectOption("out");
+    await expect(rows).toHaveCount(1);
+    await page.getByTestId("filter-pit").selectOption("");
     await expect(rows).toHaveCount(2);
     await page.getByTestId("filter-account").selectOption("ike");
     await expect(rows).toHaveCount(1);
-    await expect(page.getByTestId("filters-summary")).toHaveText("1 of 3 sales · gain 20,00 zł");
+    await expect(page.getByTestId("filters-summary")).toHaveText("1 of 3 sales · 0 in PIT-38 · gain 20,00 zł");
     await page.getByTestId("filters-reset").click();
     await expect(rows).toHaveCount(3);
   });
@@ -1579,6 +1588,7 @@ test.describe("sales", () => {
     await page.goto("/#/sales");
     const pit = page.getByTestId("pit-row");
     await expect(pit).toContainText("costs");
+    await expect(pit).toContainText("1 of 2 in PIT");
     expect(await page.getByTestId("pit").evaluate((p) => p.scrollWidth <= p.clientWidth)).toBe(true); // three columns, costs under proceeds
     const row = page.locator('[data-testid="sale-row"][data-id="s1"]');
     await expect(row).toContainText("2025-05-15 · broker · sale of 100");

@@ -33,7 +33,7 @@ Hash routes, so the static site stays one page (no CloudFront rewrites) and ever
 | `#/holdings?group=instrument&account=…&type=…&chart=<ISIN>&chartAccount=…` | Holdings (`group`: absent = by account, `class`, `instrument`; `chart` = the open row chart) |
 | `#/prices?type=…&chart=<ISIN>&sort=<column>` | Prices (`sort`: `instrument`, `type`, `class`, `price`, `date`, `change`; `-` before it: descending) |
 | `#/hold-sell?row=<account>#<ISIN>` | Buy, hold or sell (`row` = the open breakdown) |
-| `#/sales?year=…&account=…&q=…&sale=<transaction id>` | Sales (`sale` = the one folded out) |
+| `#/sales?year=…&account=…&pit=in\|out&q=…&sale=<transaction id>` | Sales (`sale` = the one folded out) |
 | `#/cash-flows?year=…&account=…` | Cash flows (`year` absent = this year; `account` = the row folded out) |
 | `#/indicators?chart=<id>&range=1Y\|10Y\|ALL` | Indicators (`range` absent = 5 years) |
 | `#/transactions?account=…&tx=<type>&instrument=<ISIN or none>&type=<asset type>&q=<text>` | Transactions (`tx`: BUY, COUPON …; `q`: the search) |
@@ -132,10 +132,11 @@ One instrument's properties in one place, opened by the cog (⚙) in a chart pan
 
 Every sale, redemption and write-off (road map 9), from `GET /sales`, in PLN (another currency at NBP D-1, as for tax).
 
-- **PIT-38** panel on top: per year (newest first) the number of sales, proceeds (net of fees), costs (FIFO, the buys' fees included) and profit. It counts sales and redemptions outside IKE/IKZE; not write-offs (no disposal for tax) nor retail bonds (their interest is taxed at source when they're redeemed). Foreign cash isn't a position, so its exchanges are in neither list. Clicking a year filters the list to it. The panel is as wide as its table, the note wrapping under it.
-- **List**, newest first: instrument and account, date and kind (sale, redemption, write-off), units, proceeds, cost, gain and its %, days held (one buy) or "n buys". A disposal kept out of PIT-38 has a small tag saying why. Filters: year, account, instrument text; the count and the gain of what's shown; a total row.
+- **Intro** under the title: the list is every disposal in every account; only some go into the tax return, which the PIT-38 panel adds up and each row's tag shows.
+- **PIT-38: what you declare** panel on top: per year (newest first) "In PIT-38" as "2 of 5" (the sales in PIT-38, of all the year's disposals), proceeds (net of fees), costs (FIFO, the buys' fees included) and profit. It counts sales and redemptions outside IKE/IKZE; not write-offs (no disposal for tax) nor retail bonds (their interest is taxed at source when they're redeemed). Foreign cash isn't a position, so its exchanges are in neither list. Clicking a year filters the list to that year's PIT-38 sales (`year` and `pit=in`; again clears both), so the list matches its count. The panel is as wide as its table, the note wrapping under it.
+- **List**, newest first: instrument and account, date and kind (sale, redemption, write-off), units, proceeds, cost, gain and **Return** (gain ÷ cost: the simple return over the whole time held, not annualised; the XIRR is in Holdings), days held (one buy) or "n buys". Every row has a tag: "PIT-38" (soft accent) or "not in PIT: <why>". Filters: year, account, PIT-38 (in / not in), instrument text; the count, how many of them are in PIT-38, and the gain of what's shown; a total row.
 - **A row folds out** into the buys FIFO matched it against ("└ bought 2023-03-10"): units, their share of the proceeds (by units; the last takes the rounding remainder), their cost, gain and %, days held. The pairs add up to the sale to the grosz.
-- **Phone:** the PIT-38 table in three columns (year with the count under it, proceeds with the costs under them, profit) across the panel; two-line rows (instrument and gain; date, account, kind and units; proceeds for cost), the buys listed under the open one.
+- **Phone:** the PIT-38 table in three columns (year with "1 of 2 in PIT" under it, proceeds with the costs under them, profit) across the panel; two-line rows (instrument and gain; date, account, kind and units, "3,4% on cost"; proceeds for cost and the PIT-38 tag), the buys listed under the open one.
 
 ## Cash flows
 
