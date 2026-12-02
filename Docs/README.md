@@ -14,6 +14,7 @@ Status (2026-10-29, `v0.168`): **the whole portfolio is in production** at https
 | [backfill.md](backfill.md) | How history is loaded: triggers and order per source |
 | [ui.md](ui.md) | Visualisation: holdings table and charts |
 | [Development.md](Development.md) | Running locally, checking changes in the browser, tests, continuous delivery (every change goes to prod; when to ask first) |
+| [tax-foreign-bonds.md](tax-foreign-bonds.md) | Polish tax on foreign bonds at a foreign broker: settled rules (exchange-rate day, sale, coupon, redemption, discount, US/DE withholding) each with its source, open questions, what it means for the app |
 | [catalyst.md](catalyst.md) | Catalyst module (proposal): the whole Catalyst bond market with yields, risk premium and liquidity; issuer analysis (CV's methodology: filed reports read by code, 7-dimension scorecard) with an AI agent working through a CLI |
 | [catalyst-phase1-plan.md](catalyst-phase1-plan.md) | Catalyst phase 1 implementation plan: decisions, code layout, milestones M0–M8, tests, risks |
 | [catalyst-methodology.md](catalyst-methodology.md) | How a Catalyst bond issuer is judged: identity, reports, statement lines, rule sets, thresholds, refinancing, data confidence, the judgement (moved from CatalystViewer, v1.75) |
