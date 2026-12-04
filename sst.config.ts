@@ -78,7 +78,8 @@ export default $config({
     // alarms below when the valuation errors or times out and when the dead-letter queue holds a request. The address
     // is the `AlertEmail` secret (the repo is public); AWS e-mails it once to confirm the subscription.
     const alerts = $app.stage === "prod" ? new sst.aws.SnsTopic("Alerts") : undefined;
-    if (alerts) new aws.sns.TopicSubscription("AlertsEmail", { topic: alerts.arn, protocol: "email", endpoint: new sst.Secret("AlertEmail").value });
+    const alertEmail = alerts ? new sst.Secret("AlertEmail") : undefined;
+    if (alerts && alertEmail) new aws.sns.TopicSubscription("AlertsEmail", { topic: alerts.arn, protocol: "email", endpoint: alertEmail.value });
 
     // Each function links only the tables it needs (Docs/data-storage.md, "Access per function"); every one may alert.
     const link = alerts ? [files, alerts] : [files];
@@ -100,7 +101,7 @@ export default $config({
 
     // The Catalyst module (Docs/catalyst.md): its own table, queue and worker; its API routes come with PT's below.
     const { catalystApi, catalystModule } = await import("./infra/catalyst.ts");
-    const catalystShared = { defaults: { timeout: defaults.timeout, memory: defaults.memory, architecture: defaults.architecture, logging: defaults.logging }, link, alerts, market: { name: market.name, arn: market.arn } };
+    const catalystShared = { defaults: { timeout: defaults.timeout, memory: defaults.memory, architecture: defaults.architecture, logging: defaults.logging }, link, alerts, market: { name: market.name, arn: market.arn }, appUrl: `https://${stageDomain($app.stage)}`, reportTo: alertEmail?.value };
     const catalyst = catalystModule(catalystShared);
 
     // --- jobs ----------------------------------------------------------------------------------

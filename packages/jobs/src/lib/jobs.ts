@@ -31,6 +31,7 @@ export const JOBS = {
   "catalyst-terms": { maxAgeHours: 78, table: "catalyst" },
   "catalyst-exits": { maxAgeHours: 78, table: "catalyst" },
   "catalyst-export": { maxAgeHours: 32 * 24, table: "catalyst" },
+  "catalyst-report": { maxAgeHours: 78, table: "catalyst" },
   "catalyst-metrics": { table: "catalyst" },
   "catalyst-backfill": { table: "catalyst" },
   "catalyst-premiums": { table: "catalyst" },

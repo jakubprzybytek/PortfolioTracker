@@ -12,10 +12,17 @@ export interface CatalystShared {
   alerts?: sst.aws.SnsTopic;
   /** PT's market table: the worker reads the retail-bond series on offer (SERIES#…) and nothing else. */
   market: { name: $util.Input<string>; arn: $util.Input<string> };
+  /** The site, for the daily report's links. */
+  appUrl?: string;
+  /** Where the daily report goes (prod: the `AlertEmail` secret); none: it's logged, not sent. */
+  reportTo?: $util.Input<string>;
 }
 
+/** The daily report's sender: CatalystViewer's domain, verified in SES (eu-west-1). */
+const REPORT_FROM = "Portfolio Tracker <notifications@catalyst-sender.albedoonline.com>";
+
 /** The table, the queue and its worker; and what PT's watchdog and Status page need to read the Catalyst job runs. */
-export function catalystModule({ defaults, link, alerts, market }: CatalystShared) {
+export function catalystModule({ defaults, link, alerts, market, appUrl, reportTo }: CatalystShared) {
   const prod = $app.stage === "prod";
 
   // --- storage ---------------------------------------------------------------------------------
@@ -87,6 +94,20 @@ export function catalystModule({ defaults, link, alerts, market }: CatalystShare
 
   // GPW's suspensions and exclusions and Catalyst's markings: why bonds stop trading early (one request per page).
   new sst.aws.CronV2("CatalystExits", { function: job("packages/jobs/src/catalyst/handlers/exits.handler"), schedule: "cron(0 10 ? * MON-FRI *)", timezone: WARSAW, retries: 2 });
+
+  // The daily report of bonds that joined or left the market, after the terms (09:30) and GPW's measures (10:00). It
+  // may send e-mail only on the stage that has a recipient (prod); identity/* as CatalystViewer: while SES is in its
+  // sandbox, the recipient's verified identity is checked too.
+  new sst.aws.CronV2("CatalystReport", {
+    function: {
+      ...job("packages/jobs/src/catalyst/handlers/report.handler"),
+      environment: { APP_URL: appUrl ?? "", REPORT_FROM, ...(reportTo ? { REPORT_TO: reportTo } : {}) },
+      permissions: reportTo ? [{ actions: ["ses:SendEmail"], resources: [$interpolate`arn:aws:ses:${aws.getRegionOutput().name}:${aws.getCallerIdentityOutput().accountId}:identity/*`] }] : [],
+    },
+    schedule: "cron(30 10 ? * MON-FRI *)",
+    timezone: WARSAW,
+    retries: 2,
+  });
 
   // PT's watchdog and Status page list the Catalyst jobs too: they may read the job runs (JOB#…) of this table only.
   const seriesReader = {

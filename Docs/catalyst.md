@@ -20,6 +20,7 @@ The **methodology** ([catalyst-methodology.md](catalyst-methodology.md), moved f
 - [Jobs](#jobs)
   - [How jobs run](#how-jobs-run)
 - [Market metrics (phase 1, screen row)](#market-metrics-phase-1-screen-row)
+- [Daily report](#daily-report)
 - [Issuer analysis (phase 2)](#issuer-analysis-phase-2)
   - [Reading reports (code, ported from CV)](#reading-reports-code-ported-from-cv)
   - [Scorecard (app)](#scorecard-app)
@@ -47,7 +48,7 @@ Catalyst is a module of its own: its own table, jobs, API Lambda, view and backu
 |---|---|---|
 | Table | `catalyst` | – |
 | Files | Bucket prefix `catalyst/filings/` (originals of reports), `catalyst/uploads/` (hand downloads in transit) | Files bucket, raw S3 archive |
-| Jobs | `catalyst-daily`, `catalyst-quotes`, `catalyst-terms`, `catalyst-metrics`, `catalyst-exits`, `catalyst-export` | Scheduling (CronV2, Warsaw), `runJob` (job runs), alert e-mails |
+| Jobs | `catalyst-daily`, `catalyst-quotes`, `catalyst-terms`, `catalyst-metrics`, `catalyst-exits`, `catalyst-report`, `catalyst-export` | Scheduling (CronV2, Warsaw), `runJob` (job runs), alert e-mails |
 | API | Lambda `catalyst-api`, routes `/api/catalyst/*` | Domain, Cognito pool, access group `portfolio-tracker` |
 | UI | View "Catalyst" (bonds, issuers) | Style, components (`StickyTable`, chart panel, filters, placeholders), Recharts |
 | Code | `core/src/catalyst/`, `jobs/src/catalyst/`, `web/src/catalyst/`, `infra/catalyst.ts`, `packages/cli` | Catalyst may import PT's pure functions (bond cash flows, coupon periods, accrued interest, `settlement.ts`, `dates.ts`, the IZ index); **PT never imports Catalyst** |
@@ -185,6 +186,7 @@ Sizing: ~1,060 bonds × ~250 sessions a year ≈ 265k session items a year; back
 | `catalyst-exits` | 10:00 Mon–Fri | GPW's suspensions and exclusions (the current page and the archive since 2018: one request each, so the archive is the backfill) and Catalyst's special markings, archived raw: the measures on the bonds the table holds, the markings' history, what's in force now; then queues the metrics. First run on dev (2026-11-07): 1,859 measures on 706 bonds, 73 suspended, 1 issuer marked, 66 ISINs of bonds that ended before 2020 skipped. |
 | `catalyst-metrics` | after `catalyst-daily`; on a change of assumptions; after a write to a company | Treasury curve of the day, then a screen row per listed bond; the day's premium added to the history of each bond traded that day, and the day's market index. |
 | `catalyst-premiums` | `scripts/catalyst-premiums.ts` (a `premiums` message on the queue) | The premium history rebuilt: the curves of every session, each bond's history, the index of every session. Rewrites what it computes (a rule change is a rerun); queues the rest of the bonds again when time runs short. Dev, 2026-11-14: about 2 minutes, 752 bonds, 137–191 bonds in the index a session. |
+| `catalyst-report` | 10:30 Mon–Fri (after the terms and the exits) | The daily e-mail (below, "Daily report"): bonds first seen or ended since the last report. |
 | `catalyst-export` | 1st of the month 04:30 | Backup (above); with the settings, in M7. Bid/ask needs none: the quotes pages are archived raw (versioned bucket) and can be parsed again. |
 
 Failures alert as PT's jobs do; `catalyst-quotes` failing after its morning run means that day's bid/ask is lost.
@@ -216,6 +218,15 @@ As PT's jobs: an EventBridge Scheduler schedule (`sst.aws.CronV2`, `timezone: Eu
 - **Premium vs gov (gross):** fixed coupon: yield − treasury curve at the same maturity; floating: price-adjusted margin − WZ margin of a similar maturity. Blank for non-PLN bonds and bonds without a trade in 90 days.
 - **Liquidity (30 and 90 days):** share of sessions with trades, median turnover on traded days, number of trades, median bid/ask spread, order depth at best bid; "days to trade 10 000 zł": sessions to buy or sell that much taking at most 20 % of the average session's turnover (last 30, untraded ones count as 0). Level: high (traded ≥ 80 % of sessions and median turnover ≥ 20 000 zł), medium (≥ 40 %), low (less), none (no trade in 30 days). Thresholds to be calibrated on the backfilled history.
 - **Flags:** stale (no trade in 30 sessions: no premium), no terms yet, no periods (the page's dates don't add up), periods extended (obligacje.pl lists them only up to the current one: the rest repeat the last period's length to maturity, projected), amortising (nominal below the issue's), matures soon (under 90 days: no yield), indexed (IZ: not computed).
+
+## Daily report
+
+**Built (2026-12-04):** `core/catalyst/report.ts`, `jobs/catalyst/handlers/report.ts`, moved from CatalystViewer's "Catalyst Update Report". Every weekday at 10:30 the `catalyst-report` job e-mails the bonds that joined or left the market since its last run:
+
+- **Which:** first seen after the session the last report went up to (setting `report`, `{ through }`), and ended with their last session on that day or later; up to the latest session loaded. A missed run is caught up by the next; the first run reports the latest session. Nothing changed: no e-mail (the run says so).
+- **New bond:** code (linked to its panel), issuer (the company's short name, else obligacje.pl's) and industry, type and currency, coupon, maturity, nominal, issue size, secured, the issuer's scorecard. At 10:30 the terms job (09:30) has usually read its terms; if not, it says "terms not read yet".
+- **Ended bond:** how it ended (the track record's outcome and note: repaid, redeemed early with GPW's reason, below par with its last price, payment events, the issuer's GPW markings), red when it calls for a look.
+- **Sent** from `notifications@catalyst-sender.albedoonline.com` (CatalystViewer's domain, verified in SES eu-west-1; SES is still in its sandbox, so only verified addresses receive) to the `AlertEmail` secret, on prod only. Other stages log the e-mail's text instead. Corporate bonds first, then the other segments.
 
 ## Issuer analysis (phase 2)
 
