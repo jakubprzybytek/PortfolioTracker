@@ -15,6 +15,7 @@ const SEGMENTS: [RegExp, CatalystSegment][] = [
   [/^co-operative bonds$/i, "cooperative"],
   [/^municipal/i, "municipal"],
   [/^treasury/i, "treasury"],
+  [/^government bonds$/i, "treasury"], // the label until 2017
   [/^mortgage covered/i, "mortgage-covered"],
   [/^public covered/i, "public-covered"],
   [/^bank securities$/i, "bank"],
@@ -92,6 +93,9 @@ function date(v: Cell): IsoDate | null {
 
 const round = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
 
+/** Columns an older layout may lack. */
+const OPTIONAL: readonly string[] = ["segmentCode"];
+
 // The English labels of the columns, matched against the header rows joined per column.
 const LABELS = {
   maturity: /^maturity\b/i,
@@ -143,6 +147,11 @@ export function parseCatalystDailyFile(content: Uint8Array): CatalystDailyFile {
   const col = {} as Record<keyof typeof LABELS, number>;
   for (const [field, re] of Object.entries(LABELS) as [keyof typeof LABELS, RegExp][]) {
     const i = english.findIndex((l) => re.test(l));
+    // Files before mid-2018 have no "Segment" column (the segment comes from the section rows anyway).
+    if (i < 0 && OPTIONAL.includes(field)) {
+      col[field] = -1;
+      continue;
+    }
     if (i < 0) throw new Error(`Column "${field}" not found; header is: ${JSON.stringify(english)}`);
     col[field] = i;
   }
@@ -175,7 +184,7 @@ export function parseCatalystDailyFile(content: Uint8Array): CatalystDailyFile {
       code: text(r[col.code]),
       market: text(r[col.market]),
       tradingSystem: text(r[col.tradingSystem]),
-      segmentCode: text(r[col.segmentCode]),
+      segmentCode: col.segmentCode < 0 ? "" : text(r[col.segmentCode]),
       currency: text(r[col.currency]),
       maturity: date(r[col.maturity]),
       rate: rate === null ? null : round(rate / 100, 8),

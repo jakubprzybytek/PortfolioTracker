@@ -18,3 +18,4 @@ export * from "./identity.ts";
 export * from "./financials.ts";
 export * from "./agent.ts";
 export * from "./report.ts";
+export * from "./eventPrices.ts";

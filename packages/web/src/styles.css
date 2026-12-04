@@ -964,6 +964,7 @@ td.cat-issuer { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 /* A bond's price: the chart first, at a height of its own (the drawer's body scrolls to the figures under it). */
 .cat-price { display: flex; flex-direction: column; gap: 10px; }
 .cat-price .cat-chart { flex: none; height: clamp(220px, 42vh, 400px); min-height: 0; }
+.cat-chart-tall { height: clamp(240px, 45vh, 420px); min-height: 0; }
 .cat-price .cat-chart-empty { display: grid; place-items: center; margin: 0; border: 1px dashed var(--border); border-radius: var(--radius); }
 .cat-price-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px 16px; flex-wrap: wrap; }
 .cat-price-head .range { margin: 0; }

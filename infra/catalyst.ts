@@ -155,6 +155,7 @@ export function catalystApi(
     "PUT /catalyst/views",
     "GET /catalyst/entities",
     "GET /catalyst/entities/{id}",
+    "GET /catalyst/entities/{id}/prices",
     "PUT /catalyst/entities/{id}",
     "PUT /catalyst/entities/{id}/ai",
     "GET /catalyst/names",

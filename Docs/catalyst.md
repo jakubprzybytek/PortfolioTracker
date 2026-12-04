@@ -20,6 +20,7 @@ The **methodology** ([catalyst-methodology.md](catalyst-methodology.md), moved f
 - [Jobs](#jobs)
   - [How jobs run](#how-jobs-run)
 - [Market metrics (phase 1, screen row)](#market-metrics-phase-1-screen-row)
+- [Prices and events](#prices-and-events)
 - [Daily report](#daily-report)
 - [Issuer analysis (phase 2)](#issuer-analysis-phase-2)
   - [Reading reports (code, ported from CV)](#reading-reports-code-ported-from-cv)
@@ -218,6 +219,17 @@ As PT's jobs: an EventBridge Scheduler schedule (`sst.aws.CronV2`, `timezone: Eu
 - **Premium vs gov (gross):** fixed coupon: yield − treasury curve at the same maturity; floating: price-adjusted margin − WZ margin of a similar maturity. Blank for non-PLN bonds and bonds without a trade in 90 days.
 - **Liquidity (30 and 90 days):** share of sessions with trades, median turnover on traded days, number of trades, median bid/ask spread, order depth at best bid; "days to trade 10 000 zł": sessions to buy or sell that much taking at most 20 % of the average session's turnover (last 30, untraded ones count as 0). Level: high (traded ≥ 80 % of sessions and median turnover ≥ 20 000 zł), medium (≥ 40 %), low (less), none (no trade in 30 days). Thresholds to be calibrated on the backfilled history.
 - **Flags:** stale (no trade in 30 sessions: no premium), no terms yet, no periods (the page's dates don't add up), periods extended (obligacje.pl lists them only up to the current one: the rest repeat the last period's length to maturity, projected), amortising (nominal below the issue's), matures soon (under 90 days: no yield), indexed (IZ: not computed).
+
+## Prices and events
+
+**Built (2026-12-04):** `core/catalyst/eventPrices.ts`, `GET /catalyst/entities/{id}/prices`, the issuer dialog's *Prices & events* tab. The question it answers: on the road to a default, which news started the bonds' fall?
+
+- **Prices:** each of the company's bonds' close on every session it traded (one market: GPW's), since the archive starts (2017-01-02 since the 2017–2019 backfill, else 2020-01-02); a session without trades repeats the reference price, so it's left out. The median of the bonds that traded each session is the bold line.
+- **Events:** the issuer's events (not retracted, not the `reviewed` notes) on the day their report was **published** (the day the market could react; one recorded before `published` existed shows on its own date, starred) and GPW's measures that say something about the issuer (`distress`, `attention`; not routine suspensions, data or redemptions), one per day and reason. Coloured by weight (red flag, worth a look, information).
+- **Reaction:** per event, over the bonds it names (or all the company's), those with a trade in the 60 days before and one after: the median price before, and the median move in price points to the last trade within a week and within 30 days.
+- **Limits:** about ten defaults, thinly traded bonds: case studies, not statistics. Events recorded so far are mostly late (missed payments, insolvency); the early signs need recording as free events (above). The move isn't compared with the market's yet.
+
+**Backfill to 2017:** the daily files exist back to 2017 (checked 2026-12-04: 2017-01-02, 2017-07-03, 2018-05-02, 2019-06-24 all download). Before mid-2018 the file has no "Segment" column and calls treasury bonds "Government bonds": the parser takes both (fixture `catalyst_20170102.xls`). It adds the defaults of 2018–2019 (GetBack, Kania, Fast Finance, Braster) to the price history. The premium history still starts in 2020 (`premiums.ts`).
 
 ## Daily report
 

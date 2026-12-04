@@ -7,6 +7,7 @@
 //   GET  /catalyst/views, PUT /catalyst/views   the saved views of the screen (name + URL parameters)
 //   GET  /catalyst/entities[/{id}]        the companies (with their latest judgement's date); one company: scorecard,
 //                                         years, filings, judgements, collected figures, track record
+//   GET  /catalyst/entities/{id}/prices   its bonds' traded prices since 2017, its events and GPW's measures, the moves after
 //   GET  /catalyst/entities/{id}/years/{period}   a year's statement lines as printed
 //   GET  /catalyst/entities/{id}/filings/{sha}    a link to a report's original (15 minutes)
 //   GET  /catalyst/work                   what needs doing for the companies with AI analysis on (`catalyst work`)
@@ -27,7 +28,7 @@ import { addDays, today } from "@portfolio/core";
 import { DocumentInput, judgementGaps, MAX_UPLOAD_BYTES, PaymentEventInput, RetractInput, ScheduleInput, UploadUrlInput, type PaymentEvent } from "@portfolio/core/catalyst/index";
 import { storeDocument } from "../documents.ts";
 import { AgentEntityInput, AnalysisInput, ChecklistInput, CollectedFiguresInput, KnownInput, NameLinkInput, agentMayCall, entityIdOf, latestPeriod, KRS_REGISTER, krsExtract, leiRecords, sameName, shortName, workItems, type Fetcher } from "@portfolio/core/catalyst/index";
-import { curveAt, premiumMoves, premiumSeries } from "@portfolio/core/catalyst/index";
+import { curveAt, markedEvents, premiumMoves, premiumSeries, reactionTo, type PricedBond } from "@portfolio/core/catalyst/index";
 import { settlementDate, yearsBetween } from "@portfolio/core";
 import { CatalystAssumptionsInput, catalystAssumptions, CatalystViewsInput, codePrefix, issuerKey, reviewedTo, trackRecord, type AiSwitch, type CatalystAssumptions, type CatalystBondItem, type CatalystEntityItem, type CatalystExitsNowItem, type CatalystLinkItem, type CatalystPaymentEventItem, type CatalystScheduleItem, type CatalystViews, type TrackBond } from "@portfolio/core/catalyst/index";
 import { z } from "zod";
@@ -60,6 +61,8 @@ async function saveAgentTokens(list: AgentToken[], hadLegacy: boolean): Promise<
   if (hadLegacy) await catalystRepo.putSetting(LEGACY_AGENT_TOKEN_SETTING, null);
 }
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
+/** The oldest daily file the archive holds (the backfill reaches 2017). */
+const PRICES_FROM = "2017-01-01";
 const sqs = new SQSClient({});
 const s3 = new S3Client({});
 
@@ -217,6 +220,34 @@ const ROUTES: Record<string, Handler> = {
       events: payments.map(paymentEventView).sort((a, b) => b.date.localeCompare(a.date)),
       // What a judgement written now would miss (refused without --provisional).
       judgementGaps: await judgementGapsOf(id, { links: inputs.links, bonds: inputs.bonds, schedules: [...inputs.schedules.values()], payments }),
+    });
+  },
+
+  "GET /catalyst/entities/{id}/prices": async (event) => {
+    // The company's bonds' prices on every traded session since the archive starts, its events and GPW's measures on
+    // the day the market could react, and how its bonds moved after each (core/catalyst/eventPrices.ts).
+    const id = pathParam(event, "id");
+    const [entity, links, bonds, payments] = await Promise.all([catalystRepo.getEntity(id), catalystRepo.listLinks(), catalystRepo.listBonds(), catalystRepo.listPaymentEvents(id)]);
+    if (!entity) return json(404, { error: `No company ${id}` });
+    const own = new Set(links.filter((l) => l.entityId === id).map((l) => l.isin));
+    const theirs = bonds.filter((b) => own.has(b.isin)).sort((a, b) => (a.maturity ?? "").localeCompare(b.maturity ?? "") || a.code.localeCompare(b.code));
+    const to = today();
+    const priced: PricedBond[] = await Promise.all(
+      theirs.map(async (b) => {
+        const sessions = await catalystRepo.listSessions(b.isin, PRICES_FROM, to);
+        // One market per bond: its GPW row when it has one (as the screen).
+        const market = sessions.some((x) => x.market.startsWith("GPW")) ? (m: string) => m.startsWith("GPW") : () => true;
+        const points = sessions.filter((x) => market(x.market) && x.trades > 0 && x.close !== null).map((x) => ({ date: x.date, close: x.close! }));
+        return { isin: b.isin, code: b.code, maturity: b.maturity, status: b.status, points };
+      }),
+    );
+    const measures = (await Promise.all(theirs.map((b) => catalystRepo.listEvents(b.isin)))).flat();
+    const codeOf = new Map(theirs.map((b) => [b.isin, b.code]));
+    const marked = markedEvents(payments.map(paymentEventView), measures, (isin) => codeOf.get(isin));
+    return json(200, {
+      company: entity.shortName,
+      bonds: priced,
+      events: marked.map((e) => ({ ...e, reaction: reactionTo(e.day, priced.filter((b) => !e.codes.length || e.codes.includes(b.code))) })),
     });
   },
 

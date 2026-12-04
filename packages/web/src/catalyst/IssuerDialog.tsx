@@ -8,6 +8,7 @@ import { fmtNum } from "../format.ts";
 import { MarkdownText } from "../NotesView.tsx";
 import { useApi } from "../useApi.ts";
 import { TrackTab } from "./BondPanel.tsx";
+import { EventPricesTab } from "./EventPrices.tsx";
 import { ARROW, ARROW_LABEL, DIMENSIONS, RULE_SETS, SIGNAL_LABEL } from "./issuer.tsx";
 import { pct, pp, webHref } from "./labels.ts";
 import { LiquidityDots } from "./parts.tsx";
@@ -18,6 +19,7 @@ const TABS = [
   ["bonds", "Bonds"],
   ["financials", "Financials"],
   ["track", "Track record"],
+  ["prices", "Prices & events"],
   ["judgements", "Judgements"],
   ["documents", "Documents"],
 ] as const;
@@ -227,6 +229,7 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
           {tab === "bonds" && <BondsTab rows={own} onShowBonds={onShowBonds} onOpenBond={onOpenBond} />}
           {tab === "financials" && d && <FinancialsTab d={d} onReviewed={detail.reload} />}
           {tab === "track" && <TrackTab detail={d ? { track: d.track, events: [] } : undefined} loading={detail.loading} />}
+          {tab === "prices" && <EventPricesTab entityId={entityId} />}
           {tab === "judgements" && d && <JudgementsTab d={d} />}
           {tab === "documents" && d && <DocumentsTab d={d} />}
         </div>

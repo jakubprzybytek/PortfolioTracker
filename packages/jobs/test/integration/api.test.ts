@@ -925,6 +925,7 @@ describe(`API ${API}`, () => {
   });
 
   it("Catalyst: companies and listed names, the AI analysis switch (int holds none: the answers to unknown ones)", async () => {
+    expect((await get("/catalyst/entities/0000000000/prices")).status).toBe(404);
     const entities = await get<{ entities: unknown[] }>("/catalyst/entities");
     expect(entities.status).toBe(200);
     expect(Array.isArray(entities.body.entities)).toBe(true);

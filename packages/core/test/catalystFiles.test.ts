@@ -59,6 +59,13 @@ describe("parseCatalystDailyFile", () => {
     expect(count(f.rows, (r) => r.segment)).toEqual({ corporate: 492, cooperative: 26, municipal: 187, treasury: 100, "mortgage-covered": 102, "public-covered": 2 });
   });
 
+  it("reads the 2017 layout: no Segment column, treasury bonds under \"Government bonds\"", () => {
+    const f = parseCatalystDailyFile(fixture("catalyst_20170102.xls"));
+    expect(f.date).toBe("2017-01-02");
+    expect(count(f.rows, (r) => r.segment)).toEqual({ corporate: 545, cooperative: 37, municipal: 98, treasury: 82, "mortgage-covered": 87 });
+    expect(f.rows.every((r) => r.segmentCode === "")).toBe(true);
+  });
+
   it("keeps a row per market, zero-coupon bonds without a rate, and the indexed nominal of IZ bonds", () => {
     const f = parseCatalystDailyFile(fixture("catalyst_20261104.xlsx"));
     const ds = f.rows.filter((r) => r.code === "DS0432");

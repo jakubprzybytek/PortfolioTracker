@@ -1852,6 +1852,15 @@ test.describe("catalyst view", () => {
         return body(url.pathname.endsWith("/ai") ? { aiAnalysis: { on: data.on, by: "test", at: "2026-11-08T10:00:00Z" } } : { review: { status: data.status } });
       }
       if (url.pathname.endsWith("/catalyst/entities")) return body({ entities: [company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"), company("0000000001", "Abc", abcAi, null), { ...company("0000299407", "Fast Finance", false, null), bonds: 2, listed: 0 }] });
+      if (url.pathname.endsWith("/prices"))
+        return body({
+          company: "Kruk",
+          bonds: [
+            { isin: "PLKRK0000001", code: "KRU0829", maturity: "2029-08-12", status: "listed", points: [{ date: "2026-01-05", close: 100.5 }, { date: "2026-02-02", close: 100.2 }, { date: "2026-03-02", close: 92 }, { date: "2026-03-20", close: 85 }] },
+            { isin: "PLKRK0000002", code: "KRU0128", maturity: "2028-01-20", status: "listed", points: [{ date: "2026-02-03", close: 99.8 }, { date: "2026-03-03", close: 90 }] },
+          ],
+          events: [{ id: "pay:e1", source: "issuer", day: "2026-02-27", date: "2026-02-27", label: "auditor-opinion", weight: "flag", text: "Auditor refused an opinion", ref: "ESPI 4/2026", codes: [], tags: ["auditor-opinion"], reaction: { bonds: 2, before: 100, week: -9, month: -12.6 } }],
+        });
       if (url.pathname.includes("/years/")) return body({ period: "2025-12-31#group", currency: "PLN", presentedUnit: 1000, figures: { revenue: { value: 2_900_000_000, source: ["Revenue"] } }, lines: [{ statement: "income", order: 0, label: "Revenue", value: 2_900_000_000, page: 12 }, { statement: "income", order: 1, label: "Cost of sales", value: -900_000_000, page: 12 }, { statement: "balance", order: 0, label: "Cash", value: 400_000_000, parent: 2, item: "cash" }, { statement: "balance", order: 1, label: "Goodwill", value: 0, parent: 2 }, { statement: "balance", order: 2, label: "Total assets", value: 400_000_000, item: "totalAssets" }] });
       if (url.pathname.endsWith("/0000000001")) return body({ ...detail({ ...company("0000000001", "Abc", abcAi, null), financeRuleSet: abcKind }, { state: "no-report", ruleSet: abcKind ?? "general" }, []), names: [{ name: "ABC SPÓŁKA AKCYJNA", status: abcName }] });
       return body(
@@ -2271,6 +2280,12 @@ test.describe("catalyst view", () => {
     await expect(balance.locator("tr.cat-subtotal")).toContainText("Total assets");
     await dialog.getByTestId("issuer-lines-empty").click();
     await expect(balance.locator("tbody tr")).toHaveCount(3);
+    // Prices & events: its bonds' prices with the events marked, and how the prices moved after each.
+    await dialog.getByTestId("issuer-tab-prices").click();
+    await expect(dialog.getByTestId("issuer-prices-chart").locator(".recharts-reference-line")).not.toHaveCount(0);
+    await expect(dialog.getByTestId("issuer-prices-events").locator("tbody tr")).toHaveCount(1);
+    await expect(dialog.getByTestId("issuer-prices-events")).toContainText("Auditor refused an opinion");
+    await expect(dialog.getByTestId("issuer-prices-events")).toContainText("−12,60");
     // Judgements render as GitHub Markdown (a table); other documents are listed with the statements.
     await dialog.getByTestId("issuer-tab-judgements").click();
     await expect(dialog.getByTestId("issuer-judgements").locator("table")).toHaveCount(1);
