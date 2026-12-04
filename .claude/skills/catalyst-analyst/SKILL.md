@@ -133,8 +133,11 @@ analysis, end to end".
      `track.reviewedTo` gives (never read: the last three years, and further for a bond that ended oddly). Look for
      *niewykupienie*, *niedokonanie wykupu*, *nieterminowa wypłata odsetek*, *zgromadzenie obligatariuszy*, *zmiana
      warunków emisji*, *naruszenie kowenantów*, *wniosek o otwarcie postępowania restrukturyzacyjnego / o ogłoszenie
-     upadłości*, and for *wykup obligacji* / *terminowy wykup* confirming a payment. Each becomes one of the kinds
-     (`catalyst schema event`); the track record shows the first six as red flags:
+     upadłości*, and for *wykup obligacji* / *terminowy wykup* confirming a payment. Record also the **early signs**
+     a report shows even when no payment is at stake yet: a periodic report published late, the auditor's refusal,
+     adverse opinion or going-concern emphasis, an art. 233 KSH resolution, a profit warning, the CFO or the board
+     resigning, a maturity extension asked for, collateral released, assets sold to pay debt. Each becomes one of the
+     kinds (`catalyst schema event`); the track record shows the first six as red flags:
 
      | Kind | When |
      |---|---|
@@ -148,15 +151,23 @@ analysis, end to end".
      | `waiver` | bondholders agreed not to treat something as a breach |
      | `paid` | a maturity or call redeemed on time |
      | `reviewed` | the closing note (below) |
+     | `other` | anything else a report says that matters to a bondholder: `text` is its title, `severity` is required |
 
-     A shareholders' resolution on continued existence (art. 233 KSH, losses above half the capital) has no kind
-     yet: store the report, name it as a red flag in the judgement and in the `reviewed` event's text, and tell the
-     owner. Before recording, `catalyst events list <id>` shows what's already there (never record one twice).
+     **Severity** (`flag`, `attention`, `info`): required for `other`, allowed for `terms-changed`, `covenant-breach`,
+     `buyback-below-par`, `bondholders-meeting` and `waiver` to override their usual weight; not for the kinds the
+     code reads a meaning from (`missed-payment`, `late-payment`, `paid`, `insolvency`, `reviewed`). `flag`: it can
+     cost bondholders money (art. 233 resolution, auditor refusal or going concern, a report late beyond the terms'
+     limit); `attention`: worth watching (management change, a profit warning, collateral released); `info`: context.
+     **Tags**: lower-case slugs, the suggested ones first (`late-report`, `auditor-opinion`, `going-concern`,
+     `art-233`, `results-warning`, `management-change`, `maturity-extended`, `covenant`, `collateral`, `refinancing`,
+     `share-issue`, `asset-sale`, `rating`, `litigation`, `restructuring`, `early-redemption`); a new one only when
+     none fits. **`published`**: the day the report came out (required, all kinds but `reviewed`): the price chart
+     marks events on it. Before recording, `catalyst events list <id>` shows what's already there (never record one twice).
      For each one found:
      1. save the report (the page as `.html`, or its PDF) and store it: `catalyst documents put <id> <file> --kind
         current-report --date <its date> --title "ESPI 14/2019: …" --source <url>`;
      2. write `event.json` (`catalyst schema event`): `kind`, `date` (the payment's due date or the meeting's, not
-        the report's), `isins` (from `entity <id>`'s bonds; none when it concerns the whole company), `text` (one
+        the report's), `published` (the report's own date), `severity` and `tags` (above), `isins` (from `entity <id>`'s bonds; none when it concerns the whole company), `text` (one
         sentence, English), `source` ("ESPI 14/2019, 2019-06-03"), `sourceUrl`, `quote` (the passage as printed, in
         Polish), `amount` and `resolvedOn` when stated;
      3. `catalyst events put <id> --file event.json --document <the same file> --dry-run`, then without. A quote that

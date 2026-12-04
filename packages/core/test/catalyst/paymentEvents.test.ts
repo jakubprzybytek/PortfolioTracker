@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PaymentEventInput, workItems, type WorkInput } from "../../src/catalyst/agent.ts";
-import { plainText, quoteIn, type PaymentEvent } from "../../src/catalyst/paymentEvents.ts";
+import { eventWeight, plainText, quoteIn, type PaymentEvent } from "../../src/catalyst/paymentEvents.ts";
 import { bondHistory, trackRecord, type TrackBond } from "../../src/catalyst/trackRecord.ts";
 
 const asOf = "2026-11-09";
@@ -76,7 +76,7 @@ describe("the quote check", () => {
 });
 
 describe("the event's input", () => {
-  const base = { kind: "missed-payment", date: "2026-01-20", text: "series A not redeemed", source: "ESPI 3/2026" };
+  const base = { kind: "missed-payment", date: "2026-01-20", published: "2026-01-21", text: "series A not redeemed", source: "ESPI 3/2026" };
   it("needs the stored document and the passage, but for `reviewed`", () => {
     expect(PaymentEventInput.safeParse(base).success).toBe(false);
     expect(PaymentEventInput.safeParse({ ...base, documentSha: "a".repeat(64), quote: "nie dokonał wykupu obligacji" }).success).toBe(true);
@@ -87,6 +87,39 @@ describe("the event's input", () => {
     expect(PaymentEventInput.safeParse({ ...full, resolvedOn: "2026-02-01" }).success).toBe(true);
     expect(PaymentEventInput.safeParse({ ...full, resolvedOn: "2026-01-01" }).success).toBe(false);
     expect(PaymentEventInput.safeParse({ ...full, kind: "paid", resolvedOn: "2026-02-01" }).success).toBe(false);
+  });
+});
+
+describe("free events: severity, tags, published", () => {
+  const doc = { documentSha: "a".repeat(64), quote: "uchwała w sprawie dalszego istnienia spółki" };
+  const art233 = { kind: "other", date: "2026-06-30", published: "2026-07-01", text: "Shareholders voted to carry on (art. 233 KSH)", source: "ESPI 34/2026", severity: "flag", tags: ["art-233"], ...doc };
+
+  it("`other` needs a severity; the fixed kinds take none; tags are slugs", () => {
+    expect(PaymentEventInput.safeParse(art233).success).toBe(true);
+    expect(PaymentEventInput.safeParse({ ...art233, severity: undefined }).success).toBe(false);
+    expect(PaymentEventInput.safeParse({ ...art233, kind: "insolvency" }).success).toBe(false);
+    expect(PaymentEventInput.safeParse({ ...art233, kind: "covenant-breach", severity: "attention" }).success).toBe(true);
+    expect(PaymentEventInput.safeParse({ ...art233, tags: ["Art 233"] }).success).toBe(false);
+  });
+
+  it("every kind but `reviewed` gives the day it was published; `reviewed` takes no severity or tags", () => {
+    expect(PaymentEventInput.safeParse({ ...art233, published: undefined }).success).toBe(false);
+    const reviewed = { kind: "reviewed", date: "2026-11-21", text: "nothing else found", source: "ESPI 2024-2026" };
+    expect(PaymentEventInput.safeParse(reviewed).success).toBe(true);
+    expect(PaymentEventInput.safeParse({ ...reviewed, tags: ["art-233"] }).success).toBe(false);
+  });
+
+  it("the severity sets the weight: a flag is a red flag, info is listed but not counted", () => {
+    expect(eventWeight({ kind: "other", severity: "flag" })).toBe("flag");
+    expect(eventWeight({ kind: "covenant-breach", severity: "info" })).toBe("info");
+    expect(eventWeight({ kind: "covenant-breach" })).toBe("flag");
+    expect(eventWeight({ kind: "insolvency", severity: "info" })).toBe("flag");
+    const flagged = event({ id: "e2", kind: "other", severity: "flag", tags: ["art-233"], isins: [], text: "carry on vote", source: "ESPI 34/2026" });
+    const info = event({ id: "e3", kind: "other", severity: "info", isins: [], text: "new CFO", source: "ESPI 35/2026" });
+    const r = trackRecord([bond({ status: "listed", maturity: "2027-01-20" })], asOf, [], [flagged, info]);
+    expect(r.flags).toEqual(["2026-01-20: art-233: carry on vote (ESPI 34/2026)"]);
+    expect(r.attention).toEqual([]);
+    expect(r.reported.map((e) => e.id).sort()).toEqual(["e2", "e3"]);
   });
 });
 

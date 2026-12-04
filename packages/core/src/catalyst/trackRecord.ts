@@ -5,7 +5,7 @@
 
 import { addDays, type IsoDate } from "../dates.ts";
 import type { ExitSignal } from "./exits.ts";
-import { PAYMENT_EVENT_WEIGHT, paymentEventLine, type PaymentEvent } from "./paymentEvents.ts";
+import { eventWeight, paymentEventLine, type PaymentEvent } from "./paymentEvents.ts";
 
 /**
  * - `repaid`: ended at maturity (or excluded as redeemed);
@@ -65,8 +65,8 @@ export function bondHistory(b: TrackBond, asOf: IsoDate, events: PaymentEvent[] 
   const h = tradingHistory(b, asOf);
   const own = events.filter((e) => !e.retracted && e.isins.includes(b.isin)).sort((x, y) => x.date.localeCompare(y.date));
   if (!own.length) return h;
-  const flags = [...h.flags, ...own.filter((e) => PAYMENT_EVENT_WEIGHT[e.kind] === "flag").map(paymentEventLine)];
-  const attention = [...h.attention, ...own.filter((e) => PAYMENT_EVENT_WEIGHT[e.kind] === "attention").map(paymentEventLine)];
+  const flags = [...h.flags, ...own.filter((e) => eventWeight(e) === "flag").map(paymentEventLine)];
+  const attention = [...h.attention, ...own.filter((e) => eventWeight(e) === "attention").map(paymentEventLine)];
   const missed = own.filter((e) => e.kind === "missed-payment" && !e.resolvedOn).at(-1);
   if (missed) return { outcome: "not-paid", inferred: false, confirmed: true, note: `${missed.source}: ${missed.text}`, flags, attention };
   const late = own.filter((e) => e.kind === "late-payment" || e.kind === "missed-payment").at(-1);
@@ -128,8 +128,8 @@ export function trackRecord(bonds: TrackBond[], asOf: IsoDate, markings: string[
     since,
     counts,
     bonds: out,
-    flags: [...markings.map((m) => `GPW marking ${m}`), ...general.filter((e) => PAYMENT_EVENT_WEIGHT[e.kind] === "flag").map(paymentEventLine), ...out.flatMap((b) => b.flags.map((f) => `${b.code}: ${f}`))],
-    attention: [...general.filter((e) => PAYMENT_EVENT_WEIGHT[e.kind] === "attention").map(paymentEventLine), ...out.flatMap((b) => b.attention.map((f) => `${b.code}: ${f}`))],
+    flags: [...markings.map((m) => `GPW marking ${m}`), ...general.filter((e) => eventWeight(e) === "flag").map(paymentEventLine), ...out.flatMap((b) => b.flags.map((f) => `${b.code}: ${f}`))],
+    attention: [...general.filter((e) => eventWeight(e) === "attention").map(paymentEventLine), ...out.flatMap((b) => b.attention.map((f) => `${b.code}: ${f}`))],
     reviewedTo: reviewedTo(live),
     reported: live
       .filter((e) => e.kind !== "reviewed")

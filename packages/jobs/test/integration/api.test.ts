@@ -869,6 +869,11 @@ describe(`API ${API}`, () => {
     // Payment events: the input checked first (a missed payment needs its document and passage), then the company.
     expect((await agent("POST", "/entities/0000000000/events", t, { kind: "missed-payment", date: "2026-01-20", text: "series A not redeemed", source: "ESPI 3/2026" })).status).toBe(400);
     expect((await agent("POST", "/entities/0000000000/events", t, { kind: "reviewed", date: "2026-01-20", text: "nothing about payments", source: "ESPI reports to 2026-01", dryRun: true })).status).toBe(404);
+    // A free event needs a severity, and every kind but `reviewed` the day its report was published.
+    const free = { kind: "other", date: "2026-01-20", text: "auditor refused an opinion", source: "ESPI 4/2026", documentSha: "a".repeat(64), quote: "biegły rewident odmówił wydania opinii", tags: ["auditor-opinion"] };
+    expect((await agent("POST", "/entities/0000000000/events", t, { ...free, published: "2026-01-21" })).status).toBe(400);
+    expect((await agent("POST", "/entities/0000000000/events", t, { ...free, severity: "flag" })).status).toBe(400);
+    expect((await agent("POST", "/entities/0000000000/events", t, { ...free, severity: "flag", published: "2026-01-21", dryRun: true })).status).toBe(404);
     expect((await agent("POST", "/entities/0000000000/events/abcd1234/retract", t, { reason: "the wrong series" })).status).toBe(404);
     // A bond's amortization schedule: the input checked first (each instalment lowers the nominal), then the bond.
     const schedule = { issuedNominal: 1000, instalments: [{ date: "2027-07-30", nominalAfter: 800 }], source: "Warunki emisji, pkt 9", documentSha: "0".repeat(64), quote: "obniżenie wartości nominalnej do 800 zł", dryRun: true };

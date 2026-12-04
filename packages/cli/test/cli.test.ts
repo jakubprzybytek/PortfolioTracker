@@ -174,7 +174,7 @@ describe("catalyst CLI", () => {
       "POST /entities/0000053415/events/ab12cd34/retract": (b) => ({ body: { stored: true, retracted: b } }),
     });
     writeFileSync(join(dir, "espi.html"), "<html><body><p>Zarząd informuje, że Emitent nie dokonał\n wykupu obligacji serii F w&nbsp;terminie.</p></body></html>");
-    const event = { kind: "missed-payment", date: "2019-06-24", isins: ["PLZPMHK00044"], text: "series F not redeemed at maturity", source: "ESPI 31/2019" };
+    const event = { kind: "missed-payment", date: "2019-06-24", published: "2019-06-25", isins: ["PLZPMHK00044"], text: "series F not redeemed at maturity", source: "ESPI 31/2019" };
     writeFileSync(join(dir, "wrong.json"), JSON.stringify({ ...event, quote: "Emitent dokonał wykupu obligacji serii F" }));
     const bad = await cli("events", "put", "0000053415", "--file", join(dir, "wrong.json"), "--document", join(dir, "espi.html"));
     expect(bad.code).toBe(1);

@@ -1020,6 +1020,8 @@ tr.neg td { color: var(--neg); }
 .cat-outcome.out-listed { color: var(--muted); border-color: var(--border); }
 .cat-outcome.out-below-par, .cat-outcome.out-past-maturity, .cat-outcome.out-not-paid, .cat-outcome.out-paid-late { color: var(--neg); background: color-mix(in srgb, var(--neg) 12%, transparent); font-weight: 600; }
 .cat-outcome.out-unknown { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.cat-outcome.out-zero { color: var(--muted); border-color: var(--border); }
+.cat-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; font-size: var(--fs-12); color: var(--muted); }
 tr.cat-flagged td { background: color-mix(in srgb, var(--neg) 7%, transparent); }
 .cat-stats .cat-stat-big { font-size: var(--fs-18); font-weight: 600; line-height: 1.2; }
 .cat-stats .out-zero .cat-stat-big { color: var(--muted); font-weight: 400; }

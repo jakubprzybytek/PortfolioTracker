@@ -143,10 +143,13 @@ export type BondOutcome = "repaid" | "early" | "below-par" | "past-maturity" | "
 /** What the issuer's own report says about a payment (recorded by the AI agent, with the passage that says it). */
 export interface ReportedEvent {
   id: string;
-  kind: "missed-payment" | "late-payment" | "terms-changed" | "bondholders-meeting" | "covenant-breach" | "waiver" | "insolvency" | "buyback-below-par" | "paid" | "reviewed";
+  kind: "missed-payment" | "late-payment" | "terms-changed" | "bondholders-meeting" | "covenant-breach" | "waiver" | "insolvency" | "buyback-below-par" | "paid" | "reviewed" | "other";
   date: string;
   codes: string[];
   text: string;
+  severity?: "flag" | "attention" | "info";
+  tags?: string[];
+  published?: string;
   resolvedOn?: string;
   source: string;
   quote?: string;

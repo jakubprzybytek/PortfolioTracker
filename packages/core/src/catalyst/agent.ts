@@ -6,7 +6,7 @@ import { z } from "zod";
 import { INDUSTRIES } from "./issuers/scope.ts";
 import type { CatalystChecklistItem, CatalystEntityItem, CatalystEventItem, CatalystNameItem } from "./items.ts";
 import type { FinancialYear } from "./financials.ts";
-import { PAYMENT_EVENT_KINDS } from "./paymentEvents.ts";
+import { EVENT_SEVERITIES, FIXED_WEIGHT_KINDS, PAYMENT_EVENT_KINDS } from "./paymentEvents.ts";
 
 // ─── Inputs ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -128,7 +128,14 @@ export const PaymentEventInput = z
     date: day,
     /** The bonds it concerns (ISINs); none: the company as a whole. */
     isins: z.array(z.string().regex(/^[A-Z]{2}[A-Z0-9]{9}\d$/, "an ISIN")).max(60).default([]),
+    /** What happened, in a sentence; for kind `other`, its title ("Auditor refused an opinion on FY2018"). */
     text: z.string().trim().min(5).max(500),
+    /** For kind `other` (required) and the kinds without a fixed weight: a red flag, worth a look, or information. */
+    severity: z.enum(EVENT_SEVERITIES).optional(),
+    /** Lower-case slugs (SUGGESTED_EVENT_TAGS first: "late-report", "auditor-opinion", "art-233" …). */
+    tags: z.array(z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "a lower-case slug")).max(8).optional(),
+    /** When the report was published (the day the market could react); every kind but `reviewed`. */
+    published: day.optional(),
     amount: z.object({ value: z.number().positive(), currency: z.string().regex(/^[A-Z]{3}$/) }).strict().optional(),
     /** A missed payment made after all: when. */
     resolvedOn: day.optional(),
@@ -143,6 +150,10 @@ export const PaymentEventInput = z
   .superRefine((e, ctx) => {
     if (e.kind !== "reviewed" && !e.documentSha) ctx.addIssue({ code: "custom", path: ["documentSha"], message: "the stored document that says it (catalyst documents put first)" });
     if (e.kind !== "reviewed" && !e.quote) ctx.addIssue({ code: "custom", path: ["quote"], message: "the passage that says it, as printed" });
+    if (e.kind === "other" && !e.severity) ctx.addIssue({ code: "custom", path: ["severity"], message: "an `other` event needs a severity (flag, attention, info)" });
+    if (e.severity && FIXED_WEIGHT_KINDS.includes(e.kind)) ctx.addIssue({ code: "custom", path: ["severity"], message: `${e.kind} has a fixed weight` });
+    if (e.kind !== "reviewed" && !e.published) ctx.addIssue({ code: "custom", path: ["published"], message: "the day the report was published" });
+    if (e.kind === "reviewed" && (e.severity || e.tags?.length)) ctx.addIssue({ code: "custom", path: ["kind"], message: "`reviewed` takes no severity or tags" });
     if (e.resolvedOn && e.kind !== "missed-payment") ctx.addIssue({ code: "custom", path: ["resolvedOn"], message: "only for a missed payment" });
     if (e.resolvedOn && e.resolvedOn < e.date) ctx.addIssue({ code: "custom", path: ["resolvedOn"], message: "before the payment's date" });
   });

@@ -48,7 +48,8 @@ Documents (what a judgement rests on beside the statements; never stored twice):
   documents put <id> <file> --kind <audit|management|interim|annual|current-report|terms|other> --date <yyyy-mm-dd>
                 [--title "…"] [--source <url>] [--dry-run]
 
-Payments (what the company's own reports say: missed or late payments, changed terms, meetings, breaches; or paid):
+Events (what the company's own reports say: missed or late payments, changed terms, meetings, breaches, paid; or
+any other event as kind "other" with a severity and tags; every kind but "reviewed" gives the day it was published):
   events list <id>                      the recorded events, the retracted ones too
   events put <id> --file event.json --document <file> [--dry-run]
                                         the document is one stored with documents put; the event's quote must stand in it

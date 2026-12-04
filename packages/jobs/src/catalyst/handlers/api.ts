@@ -469,21 +469,23 @@ const ROUTES: Record<string, Handler> = {
   },
 
   "POST /catalyst/entities/{id}/events": async (event) => {
-    // What a report says about the company's payments: its bonds must be the company's, its document stored; one
-    // already recorded (same kind, date and bonds) isn't stored again. A dry run returns it without storing.
+    // What a report says about the company: its bonds must be the company's, its document stored; one already
+    // recorded (same kind, date and bonds; for a free `other` event, also the same text) isn't stored again. A dry run
+    // returns it without storing.
     const id = pathParam(event, "id");
     const body = PaymentEventInput.safeParse(parseBody(event));
     if (!body.success) return json(400, { error: `body: ${body.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}` });
     if (!(await catalystRepo.getEntity(id))) return json(404, { error: `No company ${id}` });
     const { dryRun, ...b } = body.data;
     if (b.date > today()) return json(422, { error: `date: ${b.date} is in the future` });
+    if (b.published && b.published > today()) return json(422, { error: `published: ${b.published} is in the future` });
     const [links, documents, held] = await Promise.all([catalystRepo.listLinks(), catalystRepo.listDocuments(id), catalystRepo.listPaymentEvents(id)]);
     const own = new Set(links.filter((l) => l.entityId === id).map((l) => l.isin));
     const foreign = b.isins.filter((i) => !own.has(i));
     if (foreign.length) return json(422, { error: `isins: not this company's bonds: ${foreign.join(", ")}` });
     if (b.documentSha && !documents.some((d) => d.sha256 === b.documentSha)) return json(422, { error: `documentSha: no stored document ${b.documentSha.slice(0, 12)}… of ${id} (catalyst documents put first)` });
     const isins = [...new Set(b.isins)].sort();
-    const same = held.find((e) => !e.retracted && e.kind === b.kind && e.date === b.date && e.isins.join() === isins.join());
+    const same = held.find((e) => !e.retracted && e.kind === b.kind && e.date === b.date && e.isins.join() === isins.join() && (b.kind !== "other" || e.text === b.text));
     if (same) return json(200, { ...paymentEventView(same), stored: false, duplicate: true });
     const item = { entityId: id, id: randomUUID().slice(0, 8), ...b, isins, by: userOf(event), at: new Date().toISOString() };
     if (!dryRun) await catalystRepo.putPaymentEvents([item]);

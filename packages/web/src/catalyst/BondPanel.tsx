@@ -307,6 +307,7 @@ const REPORTED: Record<ReportedEvent["kind"], string> = {
   "buyback-below-par": "Buy-back below par",
   paid: "Paid",
   reviewed: "Reports read",
+  other: "Event",
 };
 const REPORTED_TONE: Record<ReportedEvent["kind"], string> = {
   "missed-payment": "out-not-paid",
@@ -319,7 +320,11 @@ const REPORTED_TONE: Record<ReportedEvent["kind"], string> = {
   waiver: "out-unknown",
   paid: "out-repaid",
   reviewed: "out-unknown",
+  other: "out-unknown",
 };
+/** A severity given to an event outweighs its kind's colour (fixed kinds have none). */
+const SEVERITY_TONE: Record<NonNullable<ReportedEvent["severity"]>, string> = { flag: "out-below-par", attention: "out-unknown", info: "out-zero" };
+const reportedTone = (e: ReportedEvent) => (e.severity ? SEVERITY_TONE[e.severity] : REPORTED_TONE[e.kind]);
 const ACTION: Record<string, string> = { suspension: "suspended", lifting: "suspension lifted", exclusion: "excluded", other: "measure" };
 
 /** How the issuer's past bonds ended (the daily-file archive and GPW's measures), and this bond's measures. */
@@ -381,8 +386,14 @@ export function TrackTab({ detail, loading }: { detail: Pick<BondDetail, "track"
           <ul>
             {reported.map((e) => (
               <li key={e.id}>
-                <span className={`cat-outcome ${REPORTED_TONE[e.kind]}`}>{REPORTED[e.kind]}</span>{" "}
+                <span className={`cat-outcome ${reportedTone(e)}`}>{e.kind === "other" ? (e.severity === "flag" ? "Red flag" : e.severity === "attention" ? "Worth a look" : "Event") : REPORTED[e.kind]}</span>{" "}
                 <span className="num">{e.date}</span>
+                {e.published && e.published !== e.date && <span className="muted"> · published {e.published}</span>}
+                {e.tags?.map((t) => (
+                  <span key={t} className="cat-tag">
+                    {t}
+                  </span>
+                ))}
                 {e.codes.length > 0 && <span className="muted"> · {e.codes.join(", ")}</span>}
                 {e.resolvedOn && <span className="muted"> · paid {e.resolvedOn}</span>}
                 <span> · {e.text}</span>{" "}

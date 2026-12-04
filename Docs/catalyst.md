@@ -163,7 +163,7 @@ Bonds are joined to reports **through the company's identity, never by matching 
 | Filing | `ENTITY#<entityId>` / `FILING#<sha256>` | – | Original document: format, fiscal year, scope, source URL, S3 key, import result |
 | Analysis | `ENTITY#<entityId>` / `ANALYSIS#<ts>`, mirror `ANALYSIS#LATEST` | – | The agent's written judgement (§13, §14 layout), red flags with source and quote, what to watch, sources read, model, and the scorecard version it saw |
 | Document | `ENTITY#<entityId>` / `DOC#<sha256>` | – | Another document a judgement rests on (auditor's report, management report, interim or current report, bond terms): kind, its date, title, where it came from, who stored it; the original at `catalyst/documents/<entity>/<date>-<kind>-<sha12>.<ext>`, once per SHA-256 (N8) |
-| Payment event | `ENTITY#<entityId>` / `PAY#<date>#<id>` | – | What the company's own report says about its bonds' payments ("Payment events" below): kind, date, the bonds (none: the company), text, amount, the report, the stored document's SHA-256 and the passage; who and when; `retracted` (who, when, why) instead of deletion |
+| Issuer event (payment event) | `ENTITY#<entityId>` / `PAY#<date>#<id>` | – | What the company's own report says ("Issuer events" below): kind, date, published, severity, tags, the bonds (none: the company), text, amount, the report, the stored document's SHA-256 and the passage; who and when; `retracted` (who, when, why) instead of deletion |
 | Checklist entry | `CHECK#<entityId>` / `<year>#<scope>` | `CHECK` / `<status>` | A report to fetch: company, KRS, year, group/single/any, where it can be found, status (`missing`, `downloaded`, `imported`, `not available`) |
 | Known answer | `KNOWN#<entityId>` / `<period end>#<scope>` | – | Figures read by hand from printed statements (CV's `expected.json`, 40 reports), for `check-filings` |
 | Setting | `SETTING#<name>` / `META` | – | `assumptions` (WIBOR, WIRON, commission, tax, alternative), `views` (saved filters), `agentToken` (hash) |
@@ -287,7 +287,9 @@ Every line keeps its source and gets a **standard item** from one vocabulary (§
 
 Planned in CV (§11); here the data is at hand from the start: the daily-file archive since 2020 gives every bond's last session and last price, `catalyst-exits` gives GPW's reason (back to 2018) and markings. Per company: bonds repaid at maturity, redeemed early, ended below par, still listed past maturity, unknown; the period covered ("since 2020-01"), so a short record isn't read as a clean one; red flags (a missed payment, a marking, an extension, a buy-back below par). Inferred facts are labelled as inferred; confirmation of payment comes from issuers' current reports, read by the agent. Shown next to the scorecard, not as an eighth colour.
 
-#### Payment events (from the issuer's reports)
+#### Issuer events (from the issuer's reports)
+
+Named payment events until 2026-12-04, and still in the code (`paymentEvents.ts`, `PAY#` items).
 
 **Built (2026-11-09):** `core/catalyst/paymentEvents.ts`. Trading shows *that* a bond left and at what price; only the issuer's own reports say whether it was paid. The agent reads the company's current reports (ESPI/EBI) and records what they say, each event resting on a stored document and the passage that says it:
 
@@ -298,6 +300,16 @@ Planned in CV (§11); here the data is at hand from the start: the daily-file ar
 | `bondholders-meeting`, `waiver` | worth a look |
 | `paid` | confirms the outcome trading suggested: "inferred" becomes "report" |
 | `reviewed` | no document: the current reports were read up to its date and nothing else was found |
+| `other` | **free text** (2026-12-04): `text` is its title, its weight the `severity` given |
+
+**Free events, severity, tags, published (2026-12-04).** The fixed kinds were too narrow: the defaults study kept finding things a report said that had no kind (the art. 233 KSH resolution, an auditor's refusal, a late report). Now:
+
+- **Kinds the code reads a meaning from keep a fixed weight:** `missed-payment`, `late-payment`, `paid` (the bond's outcome), `insolvency` (always a red flag), `reviewed` (how far the reports were read). They take no severity.
+- **Everything else is free:** kind `other` with `text` as its title and a required `severity`: `flag` (a red flag), `attention` (worth a look) or `info` (shown, not counted). The other kinds (`terms-changed`, `covenant-breach`, `waiver`, `bondholders-meeting`, `buyback-below-par`) stay as ready-made titles and may take a severity too, overriding their usual weight.
+- **Tags** (lower-case slugs, up to 8) group events across companies: a suggested list (`SUGGESTED_EVENT_TAGS`: `late-report`, `auditor-opinion`, `going-concern`, `art-233`, `results-warning`, `management-change`, `maturity-extended` …), new ones allowed.
+- **`published`**: the day the report came out, required for every new event but `reviewed`: the day the market could react, which the price chart's events need (`date` stays when it happened: the payment's due date, the meeting's). Events recorded before have none.
+- The quote from a stored document stays required: a free event is still checked evidence. Two `other` events on the same day and bonds are told apart by their text.
+- Shown in the Track record tab with their tags and publication date; a severity colours the label (Red flag, Worth a look, Event).
 
 - An event names its bonds (ISINs, which must be the company's) or none: then it's the company's and stands at the record's level.
 - **Checks:** the CLI reads the document's text (PDF or web page) and refuses a quote that isn't in it, whatever the line breaks and hyphenation; the API refuses a document that isn't stored for the company, bonds that aren't its own, a date in the future, and stores an event already recorded (same kind, date and bonds) only once. The API doesn't read files, so the quote check is the CLI's.
@@ -344,7 +356,7 @@ Rules:
 - **From the defaults study** (Docs/catalyst-default-calibration.md, concluded 2026-11-29):
   - **Lender trend:** score the change between years for lenders, as for other rule sets (Medius: net debt 1.9× → 3.2× equity, interest cover 4.1× → 1.6× the year before its default). One case so far: wait for more lender defaults.
   - **Assets held for sale** in a developer's debt burden: Ghelamco's 294m EUR of property held for sale is left out of "inventory + investment property".
-  - **An event kind for the art. 233 KSH resolution** (losses above half the capital: the shareholders vote on carrying on), or record it as `insolvency`; Ghelamco's (ESPI 34/2026) is a document named in a `reviewed` event.
+  - **The art. 233 KSH resolution** (losses above half the capital): since 2026-12-04 an `other` event with severity `flag` and tag `art-233`; Ghelamco's (ESPI 34/2026) is still to be recorded so.
   - **Revenue lines with no total:** sum them, as for debt lines (Fast Finance stores 18.4m of 27.6m zł). No scorecard is affected yet.
   - **Records left:** payment events for Vivid Games, Braster, Fast Finance and EuCO; Kania's missed payments on series F (June 2019); Medius's EBI 24/2019 (no date on the page); the bond terms and schedules of Ghelamco and Kemberton; Gant made a company and its FY2012 and FY2011 imported.
 - CV's §18 list: notes read with checked quotes (debt schedule, covenants, collateral, auditor's opinion), more lender metrics, developers' escrow and land bank, undrawn credit lines, holding-company flag (trailing 12 months: above, Interim reports).
@@ -387,7 +399,7 @@ The app has no AI. It stores, parses, checks, computes and shows. Finding and re
 | `catalyst figures put <id> --file fig.json` | Fallback figures from the web (operating companies only), marked as collected |
 | `catalyst bonds schedule <code> --file schedule.json --document <terms>` | A bond's amortization schedule from its terms of issue (the nominal per bond after each instalment; `instalments: []` for a bullet bond): Refinancing counts instalments on their dates. The terms are stored with `documents put` first; the quote is checked against their text unless they're scanned |
 | `catalyst analysis put <id> --file judgement.md --meta meta.json [--provisional]` | Store a judgement (layout below). Refused while a listed bond has no schedule (its terms unread) or the current reports weren't read within 45 days (`entity <id>` shows `judgementGaps`); `--provisional` stores it marked so, with the gaps, shown in the app |
-| `catalyst events list <id>`, `catalyst events put <id> --file event.json --document <file>`, `catalyst events retract <id> <event id> --reason "…"` | What the company's reports say about payments ("Payment events"): the document is one stored with `documents put`, and the event's quote must stand in it; kind `reviewed` goes without a document |
+| `catalyst events list <id>`, `catalyst events put <id> --file event.json --document <file>`, `catalyst events retract <id> <event id> --reason "…"` | What the company's reports say ("Issuer events"): the document is one stored with `documents put`, and the event's quote must stand in it; kind `reviewed` goes without a document |
 | `catalyst schema <kind>` | JSON Schema of an input |
 
 **Agent skill** `catalyst-analyst` (`.claude/skills/` in this repo), built on the methodology document:
