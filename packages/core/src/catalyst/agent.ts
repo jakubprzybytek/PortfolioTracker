@@ -246,11 +246,27 @@ export const REPORTS_READ_WITHIN_DAYS = 45;
 
 /**
  * What a judgement written today would miss (an empty list: nothing): the terms of each listed bond, shown by its
- * stored amortization schedule (amortization, covenants, collateral and call options are all in the terms), and the
- * company's current reports read recently (its latest `reviewed` event).
+ * stored amortization schedule (amortization, covenants, collateral and call options are all in the terms), the
+ * company's current reports read recently (its latest `reviewed` event), and the reports `catalyst work` lists as
+ * due: the annual report, and the half-year report when the company needs one (`needsInterim`, its reason).
+ * `years` (the stored years of the company whose reports count) is absent when it has no scorecard of its own (out of
+ * scope, or a financing vehicle): no report is then required.
  */
-export function judgementGaps(input: { listed: { isin: string; code: string }[]; schedules: Set<string>; reviewedTo: string | null; today: string }): string[] {
+export function judgementGaps(input: {
+  listed: { isin: string; code: string }[];
+  schedules: Set<string>;
+  reviewedTo: string | null;
+  today: string;
+  years?: { periodEnd: string; months: number }[];
+  needsInterim?: string;
+}): string[] {
   const gaps: string[] = [];
+  if (input.years) {
+    const annual = annualDue(input.years, input.today);
+    const half = !annual && input.needsInterim ? halfYearDue(input.years, input.today) : null;
+    if (annual) gaps.push(`annual report FY${annual.periodEnd.slice(0, 4)} (year end ${annual.periodEnd}) due since ${annual.dueOn}, not stored: import it (catalyst filings import)`);
+    if (half) gaps.push(`half-year report H1 ${half.periodEnd.slice(0, 4)} (to ${half.periodEnd}) due since ${half.dueOn}, not stored (${input.needsInterim}): import it (catalyst filings import)`);
+  }
   const unread = input.listed.filter((b) => !input.schedules.has(b.isin)).map((b) => b.code).sort();
   if (unread.length) gaps.push(`terms of issue not read for ${unread.join(", ")}: read each bond's terms (amortization, covenants, collateral, call) and store its schedule (catalyst bonds schedule <code>)`);
   const since = new Date(Date.parse(`${input.today}T00:00:00Z`) - REPORTS_READ_WITHIN_DAYS * 86_400_000).toISOString().slice(0, 10);

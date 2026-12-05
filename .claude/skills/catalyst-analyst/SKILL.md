@@ -180,9 +180,11 @@ analysis, end to end".
 
 8. **Judgement (§14):** `judgement.md` in this layout, then
    `catalyst analysis put <id> --file judgement.md --meta meta.json --dry-run`, then without `--dry-run`. The app
-   refuses it while a listed bond has no schedule or the current reports weren't read within 45 days (`entity
-   <id>`'s `judgementGaps` lists them): close the gaps. Only when they can't be closed (the terms aren't published),
-   add `--provisional` and say why in the judgement; it's stored marked provisional.
+   refuses it while a listed bond has no schedule, the current reports weren't read within 45 days, or a report
+   `catalyst work` lists as due (annual, or half-year for a company that needs one) isn't stored (`entity <id>`'s
+   `judgementGaps` lists them): close the gaps. Only when they can't be closed (the terms or the report aren't
+   published), add `--provisional` and say why in the judgement; it's stored marked provisional. Never write
+   "not imported" in place of importing a report that is out.
 
    ```
    # <Company>

@@ -195,6 +195,24 @@ describe("judgementGaps", () => {
     expect(judgementGaps({ listed, schedules: new Set(listed.map((b) => b.isin)), reviewedTo: "2026-09-27", today: "2026-11-11" })).toEqual([]);
     expect(judgementGaps({ listed: [], schedules: new Set(), reviewedTo: "2026-11-01", today: "2026-11-11" })).toEqual([]);
   });
+  const read = { listed: [], schedules: new Set<string>(), reviewedTo: "2026-12-01", today: "2026-12-05" };
+  const fy2025 = { periodEnd: "2025-12-31", months: 12 };
+  it("lists a half-year report that is due and not stored, for a company that needs one", () => {
+    const gaps = judgementGaps({ ...read, years: [fy2025], needsInterim: "debt service red" });
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]).toContain("half-year report H1 2026 (to 2026-06-30) due since 2026-09-30, not stored (debt service red)");
+  });
+  it("doesn't ask for a half-year report a company doesn't need, nor one already stored", () => {
+    expect(judgementGaps({ ...read, years: [fy2025] })).toEqual([]);
+    expect(judgementGaps({ ...read, years: [fy2025, { periodEnd: "2026-06-30", months: 6 }], needsInterim: "liquidity yellow" })).toEqual([]);
+  });
+  it("lists an annual report that is due, before any half-year", () => {
+    const gaps = judgementGaps({ ...read, today: "2026-06-15", years: [{ periodEnd: "2024-12-31", months: 12 }], needsInterim: "liquidity yellow" });
+    expect(gaps).toEqual([expect.stringContaining("annual report FY2025 (year end 2025-12-31) due since 2026-05-31, not stored")]);
+  });
+  it("asks for no report without the company's years (no scorecard of its own)", () => {
+    expect(judgementGaps({ ...read, needsInterim: "debt service red" })).toEqual([]);
+  });
 });
 
 describe("ScheduleInput", () => {

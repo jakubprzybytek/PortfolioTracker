@@ -64,7 +64,8 @@ Bond terms (read each listed bond's terms of issue before a judgement):
 Judgement:
   analysis put <id> --file judgement.md --meta meta.json [--dry-run] [--provisional]
                                         refused while a listed bond's terms or the last ${REPORTS_READ_WITHIN_DAYS} days of current reports
-                                        are unread (entity <id> shows judgementGaps); --provisional stores it marked so
+                                        are unread, or a report that is due (annual; half-year when needed) isn't stored
+                                        (entity <id> shows judgementGaps); --provisional stores it marked so
 
 Other:
   schema <entity|name|analysis|figures|known|checklist|document|event|schedule|transcript>   an input as JSON Schema
