@@ -66,4 +66,25 @@ export class JobRunStore {
     );
     return res.Items?.[0] as JobRunItem | undefined;
   }
+
+  /**
+   * When the watchdog first found `job` without a single run (JOB#watchdog / SEEN#<job>, next to the watchdog's own
+   * runs): a job just added gets its schedule's time to run before it counts as never run. Records `now` the first
+   * time. Kept 90 days, like the runs: by then the job has run, or has long been reported.
+   */
+  async firstSeen(job: string, now = Date.now()): Promise<string> {
+    const res = await this.doc.send(
+      new QueryCommand({
+        TableName: this.table(),
+        KeyConditionExpression: "PK = :pk AND SK = :sk",
+        ExpressionAttributeValues: { ":pk": "JOB#watchdog", ":sk": `SEEN#${job}` },
+      }),
+    );
+    const seen = res.Items?.[0]?.["seenAt"];
+    if (typeof seen === "string") return seen;
+    const seenAt = new Date(now).toISOString();
+    const ttl = Math.floor(now / 1000) + JOB_RUN_TTL_DAYS * 86_400;
+    await this.doc.send(new PutCommand({ TableName: this.table(), Item: { PK: "JOB#watchdog", SK: `SEEN#${job}`, job, seenAt, ttl } }));
+    return seenAt;
+  }
 }

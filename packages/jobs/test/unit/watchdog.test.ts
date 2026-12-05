@@ -8,11 +8,11 @@ const ago = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString()
 const run = (job: string, h: number, r: Partial<JobRunItem> = {}): JobRunItem => ({ PK: `JOB#${job}`, SK: `RUN#${ago(h)}`, job, startedAt: ago(h), finishedAt: ago(h), status: "ok", itemsWritten: 3, ttl: 0, ...r });
 
 /** Every job ran fine an hour ago, wrote something; then `change` applied. */
-function check(change: (runs: Map<JobName, JobRunItem[]>) => void) {
+function check(change: (runs: Map<JobName, JobRunItem[]>) => void, firstSeen = new Map<JobName, string>()) {
   const runs = new Map(JOB_NAMES.map((j) => [j, [run(j, 1)]] as [JobName, JobRunItem[]]));
   change(runs);
   const latest = new Map(JOB_NAMES.map((j) => [j, runs.get(j)![0]] as [JobName, JobRunItem | undefined]));
-  return watchdogIssues(runs, latest, NOW);
+  return watchdogIssues(runs, latest, NOW, firstSeen);
 }
 
 describe("watchdog", () => {
@@ -33,6 +33,12 @@ describe("watchdog", () => {
   it("a job that never ran, except an optional one (IBKR, only where its token is)", () => {
     expect(check((r) => r.set("coupons", []))).toEqual(["coupons: has never run"]);
     expect(check((r) => r.set("eod-ibkr", []))).toEqual([]);
+  });
+
+  it("a job just added gets its schedule's time to run: never run only once its max age has passed since first seen", () => {
+    // catalyst-report (weekdays, max 78 h) deployed Friday after its slot: Saturday's watchdog keeps quiet.
+    expect(check((r) => r.set("catalyst-report", []), new Map([["catalyst-report", ago(21)]]))).toEqual([]);
+    expect(check((r) => r.set("catalyst-report", []), new Map([["catalyst-report", ago(79)]]))).toEqual([`catalyst-report: has never run (added by ${ago(79)})`]);
   });
 
   it("a price job whose runs all wrote nothing", () => {

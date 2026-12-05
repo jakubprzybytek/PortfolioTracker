@@ -38,4 +38,17 @@ describe("JobRunStore", () => {
     expect((await new JobRunStore(doc, () => "t").latest("a"))?.startedAt).toBe("9");
     expect(sent[0]!.input).toMatchObject({ Limit: 1, ScanIndexForward: false });
   });
+
+  it("records when the watchdog first saw a job without runs, once", async () => {
+    const now = Date.UTC(2026, 11, 5, 7, 45);
+    const first = fake([{ Items: [] }]);
+    expect(await new JobRunStore(first.doc, () => "t").firstSeen("catalyst-report", now)).toBe("2026-12-05T07:45:00.000Z");
+    expect(first.sent[1]!.input).toEqual({
+      TableName: "t",
+      Item: { PK: "JOB#watchdog", SK: "SEEN#catalyst-report", job: "catalyst-report", seenAt: "2026-12-05T07:45:00.000Z", ttl: now / 1000 + 90 * 86_400 },
+    });
+    const later = fake([{ Items: [{ seenAt: "2026-12-05T07:45:00.000Z" }] }]);
+    expect(await new JobRunStore(later.doc, () => "t").firstSeen("catalyst-report", now + 86_400_000)).toBe("2026-12-05T07:45:00.000Z");
+    expect(later.sent).toHaveLength(1); // read only
+  });
 });
