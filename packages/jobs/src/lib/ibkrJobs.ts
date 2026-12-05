@@ -1,6 +1,7 @@
 // IBKR's mark prices (Flex Web Service), shared by the daily job and the backfill. Instruments priced from IBKR have
 // venue IBKR and their conid in sourceIds.ibkr (US T-bills: no quote anywhere else). The statement also checks the
-// bonds priced elsewhere (onvista): IBKR's mark against the stored close of the same day.
+// bonds priced elsewhere (onvista): IBKR's mark against the stored close of the same day, and IBKR's marks fill the
+// days those bonds have no close (onvista down or refusing, e.g. HTTP 429 from 2026-12-04).
 
 import {
   addDays,
@@ -11,9 +12,11 @@ import {
   type FlexStatement,
   type InstrumentItem,
   type IsoDate,
+  type PriceItem,
 } from "@portfolio/core";
 import { archiveRaw, repo } from "./context.ts";
 import { fetchFlexStatement, flexToken } from "./ibkrFlex.ts";
+import { ONVISTA_SOURCE_ID } from "./onvistaJobs.ts";
 
 export { IBKR_SOURCE_ID };
 export const IBKR_VENUE = "IBKR";
@@ -82,4 +85,34 @@ export async function checkAgainstIbkr(instruments: InstrumentItem[], statement:
     if (diff > CHECK_TOLERANCE) notes.push(`${inst.code}: ${inst.venue} close ${stored.close} vs IBKR mark ${p.markPrice} on ${p.reportDate}`);
   }
   return notes;
+}
+
+/** Bonds held at IBKR and priced from onvista (venue XSTU): IBKR's marks can stand in for their closes. Not calculated ones. */
+export function fallbackInstruments(instruments: InstrumentItem[]): InstrumentItem[] {
+  return instruments.filter((i) => i.active && i.type === "BOND_IBKR" && i.sourceIds[ONVISTA_SOURCE_ID] && i.venue !== IBKR_VENUE);
+}
+
+/**
+ * IBKR's marks for the days the bond has no final close of its own venue (a provisional quote doesn't count), under that
+ * venue with source `ibkr`: the bond's history stays in one place, and the venue's close replaces the mark when the
+ * source works again (eod-bonds rewrites the last two weeks).
+ */
+export function ibkrFallbackPrices(inst: InstrumentItem, statement: FlexStatement, stored: PriceItem[], fetchedAt: string): PriceItem[] {
+  const final = new Set(stored.filter((p) => p.status === "final").map((p) => p.date));
+  return ibkrPrices(inst, statement, fetchedAt).filter((p) => !final.has(p.date));
+}
+
+/** Writes IBKR's marks for the days without a close (ibkrFallbackPrices). Returns the rows written and one note per bond. */
+export async function fillFromIbkr(instruments: InstrumentItem[], statement: FlexStatement): Promise<{ written: number; notes: string[] }> {
+  const fetchedAt = new Date().toISOString();
+  let written = 0;
+  const notes: string[] = [];
+  for (const inst of instruments) {
+    const stored = await repo.queryPrices(inst.isin, inst.venue, statement.from, statement.to);
+    const items = ibkrFallbackPrices(inst, statement, stored, fetchedAt);
+    if (items.length === 0) continue;
+    written += await repo.putPrices(items);
+    notes.push(`${inst.code}: no ${inst.venue} close for ${items.length} days (${items[0]!.date} – ${items.at(-1)!.date}), IBKR's marks used`);
+  }
+  return { written, notes };
 }
