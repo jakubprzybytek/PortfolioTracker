@@ -2495,7 +2495,7 @@ const taxYear = {
         { label: "Repaid", value: usd(3000, 3.6, "2026-11-13") },
         { label: "Last coupon (2026-11-15)", value: usd(63.75, 3.6, "2026-11-13") },
       ],
-      lots: [{ buyDate: "2026-01-06", settleDate: "2026-01-07", quantity: 3, fee: 3, cost: usd(3033, 4.1, "2026-01-06") }],
+      lots: [{ buyDate: "2026-01-06", settleDate: "2026-01-07", quantity: 3, fee: 3, accrued: 12, price: 100.5, cost: usd(3033, 4.1, "2026-01-06") }],
       income: 0,
       loss: -1405.8,
       tax: 0,
@@ -2543,12 +2543,10 @@ test.describe("tax", () => {
     const g = page.getByTestId("tax-section-g");
     await expect(g.locator('[data-kind="REDEMPTION"]')).toContainText("Last coupon (2026-11-15)");
     await expect(g.locator('[data-kind="REDEMPTION"]')).toContainText("counts as 0");
-    const steps = g.getByTestId("tax-g-steps");
-    await expect(steps).toContainText("last coupon (2026-11-15)");
-    await expect(steps).toContainText("purchases");
-    await expect(steps).toContainText("a loss counts as 0");
-    await expect(steps).toContainText("poz. 49 Difference");
-    await expect(steps).toContainText("To pay");
+    const r = g.locator('[data-kind="REDEMPTION"]');
+    await expect(r).toContainText("Cost: bought 2026-01-06 (settled 2026-01-07), 3 at 100,5%");
+    await expect(r.locator("tr", { hasText: "accrued interest paid" })).toContainText("12,00");
+    await expect(r.locator("tr", { hasText: "Received" })).toContainText(/11\s029,50/); // 10 800 + 229,50, each at its own rate
     await expect(page.getByTestId("tax-currency")).toContainText("505,50 zł");
     await page.getByRole("link", { name: "Tax on foreign bonds" }).first().click();
     await expect(page.getByTestId("wiki-title")).toHaveText("Tax on foreign bonds");

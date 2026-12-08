@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { InstrumentItem, TransactionItem } from "../src/db/items.ts";
 import { countryFromIsin, countryOf } from "../src/tax/country.ts";
 import { settleDateOf, usualSettlement } from "../src/tax/settle.ts";
-import { sectionGSteps, taxReport } from "../src/tax/taxReport.ts";
+import { taxReport } from "../src/tax/taxReport.ts";
 import { taxModeOf } from "../src/tax/taxMode.ts";
 import type { FxHistory } from "../src/valuation/fx.ts";
 
@@ -33,7 +33,7 @@ const fx: FxHistory = new Map([
 const txs = [
   tx({ date: "2026-01-05", type: "DEPOSIT", amount: 10000 }),
   // Coupon bond: 5 bought (T+1 → settles 7 Jan), 2 sold with accrued interest, 3 redeemed with their last coupon.
-  tx({ date: "2026-01-06", type: "BUY", isin: BOND, quantity: 5, amount: -5050, fee: 5 }),
+  tx({ date: "2026-01-06", type: "BUY", isin: BOND, quantity: 5, price: 99.76, amount: -5050, fee: 5, note: "incl. 12.00 USD accrued interest" }),
   tx({ date: "2026-03-05", settleDate: "2026-03-06", type: "SELL", isin: BOND, quantity: 2, amount: 2018, fee: 2 }),
   tx({ date: "2026-03-06", type: "INTEREST", isin: BOND, amount: 12.5, note: "Sales Accrued Interest T 4 1/4 05/15/35" }),
   tx({ date: "2026-05-15", type: "COUPON", isin: BOND, amount: 42.5 }),
@@ -68,6 +68,7 @@ describe("taxReport", () => {
     expect(s).toMatchObject({ settleDate: "2026-03-06", accruedInterest: 12.5, country: "US" });
     expect(s.proceeds).toMatchObject({ amount: 2032.5, rate: 3.9, rateDate: "2026-03-05", pln: 7926.75 });
     expect(s.lots).toMatchObject([{ settleDate: "2026-01-07", quantity: 2, cost: { amount: 2022, rate: 4.1, pln: 8290.2 } }]);
+    expect(s.lots[0]).toMatchObject({ price: 99.76, accrued: 4.8, fee: 2 }); // 2 of 5 units: their share of the accrued interest and commission
     expect(s.cost).toBe(8298); // 8290.20 + the sale's 2 USD commission × 3.90
     expect(s.income).toBe(-371.25);
     expect(y.sectionC).toEqual({ proceeds: 7926.75, costs: 8298, income: 0, loss: 371.25, base: 0, tax: 0 });
@@ -78,6 +79,7 @@ describe("taxReport", () => {
     const byKind = Object.fromEntries(y.income.map((i) => [i.kind, i]));
     expect(byKind["COUPON"]).toMatchObject({ date: "2026-05-15", income: 157.25, tax: 29.88, foreignTax: 47.36, credit: 0 });
     expect(byKind["COUPON"]!.problems[0]).toMatch(/treaty/);
+    expect(byKind["COUPON"]!.withheld).toEqual([{ amount: 12.8, currency: "USD", rate: 3.7, rateDate: "2026-05-14", pln: 47.36 }]);
     expect(byKind["DISCOUNT"]).toMatchObject({ income: 76, tax: 14.44, discount: { amount: 20, rate: 3.8, pln: 76 } });
     const r = byKind["REDEMPTION"]!;
     expect(r.parts.map((p) => [p.label, p.value.pln])).toEqual([
@@ -87,20 +89,6 @@ describe("taxReport", () => {
     expect(r).toMatchObject({ income: 0, loss: -1405.8, tax: 0 });
     expect(y.income.filter((i) => i.kind === "COUPON")).toHaveLength(1); // the last coupon is the redemption's
     expect(y.sectionG).toEqual({ abroad: { income: 233.25, tax: 44.32, credit: 0, due: 44.32 }, poland: { income: 0, tax: 0 } });
-  });
-
-  it("section G step by step: each income, their sum, 19 % up to the grosz, the credit, the difference, to pay in full złoty", () => {
-    const s = sectionGSteps(y);
-    expect(s.abroad.items.map((i) => [i.kind, i.income])).toEqual([
-      ["DISCOUNT", 76],
-      ["COUPON", 157.25],
-      ["REDEMPTION", 0],
-    ]);
-    expect(s.abroad).toMatchObject({ income: 233.25, exactTax: 44.3175, tax: 44.32, credit: 0, due: 44.32 });
-    expect(s.abroad.credits.map((c) => [c.withheld, c.cap, c.credited, c.none])).toEqual([[47.36, 29.88, 0, "the treaty exempts US interest: reclaim it from the IRS"]]);
-    expect([s.abroad.income, s.abroad.tax, s.abroad.credit, s.abroad.due]).toEqual([y.sectionG.abroad.income, y.sectionG.abroad.tax, y.sectionG.abroad.credit, y.sectionG.abroad.due]);
-    expect(s.poland).toMatchObject({ items: [], income: 0, tax: 0, due: 0 });
-    expect(s.toPay).toEqual({ sectionC: 0, sectionG: 44.32, total: 44 });
   });
 
   it("PIT-36: dollars paid out for bonds, tax and pesos… realise their NBP value minus their FIFO cost", () => {

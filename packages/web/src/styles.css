@@ -1307,11 +1307,13 @@ tr.outside:hover td { opacity: 0.85; }
 .tax-zg { width: auto; margin: 10px 0; }
 .tax-section .table-wrap { margin-top: 10px; }
 .tax-detail { margin: 2px 0; padding-left: 18px; font-size: var(--fs-14); }
-.tax-steps { margin: 10px 0 4px; font-size: var(--fs-14); max-width: 60rem; }
-.tax-steps summary { cursor: pointer; font-weight: 600; }
-.tax-steps h4 { font-size: var(--fs-14); font-weight: 600; margin: 10px 0 4px; }
-.tax-steps ol { margin: 0; padding-left: 22px; }
-.tax-steps ol > li { margin: 3px 0; }
-.tax-steps p { margin: 0; }
-.tax-steps b { font-variant-numeric: tabular-nums; }
+.tax-item { margin: 14px 0 0; }
+.tax-item h4 { font-size: var(--fs-14); font-weight: 600; margin: 0 0 4px; }
+.tax-breakdown { width: auto; min-width: 34rem; }
+.tax-breakdown td.wrap { white-space: normal; min-width: 14rem; max-width: 26rem; }
+.tax-breakdown tr.sub-row td:first-child { padding-left: 24px; color: var(--muted); }
+.tax-breakdown tr.total td { font-weight: 600; border-top: 1px solid var(--fg); }
+.tax-item .table-wrap { width: fit-content; max-width: 100%; margin-top: 0; }
+.tax-breakdown td, .tax-breakdown th { padding-top: 4px; padding-bottom: 4px; }
+@media (max-width: 720px) { .tax-breakdown { min-width: 0; font-size: var(--fs-13); } .tax-breakdown td.wrap { min-width: 7.5rem; } .tax-breakdown td, .tax-breakdown th { padding-left: 4px; padding-right: 4px; } .tax-breakdown tr.sub-row td:first-child { padding-left: 12px; } }
 @media (max-width: 720px) { .tax-accounts, .tax-section { padding: 10px 12px; width: auto; } }

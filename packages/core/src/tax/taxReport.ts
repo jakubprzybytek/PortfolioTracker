@@ -52,6 +52,10 @@ export interface TaxLot {
   cost: Converted;
   /** Of which the commission, in the currency paid. */
   fee: number;
+  /** Of which accrued interest paid to the seller (from the purchase's note), in the currency paid. */
+  accrued: number;
+  /** The clean price paid, % of nominal (bonds) or per unit, when the purchase has one. */
+  price?: number;
 }
 
 /** A sale (PIT-38 section C). */
@@ -97,6 +101,10 @@ export interface IncomeTax {
   lots?: TaxLot[];
   /** Bills: the discount in the bill's currency, converted once. */
   discount?: Converted;
+  /** Redemptions: the redemption's own commission, deducted. */
+  fee?: Converted;
+  /** Tax withheld abroad, each at the rate before it was paid (a refund negative). */
+  withheld?: Converted[];
   /** PLN; never below 0 (a redemption at a loss is no income, R5). */
   income: number;
   /** The result before the zero floor, when it was a loss. */
@@ -157,9 +165,11 @@ interface Lot {
   buyDate: IsoDate;
   settleDate: IsoDate;
   quantity: number;
-  /** Paid in `currency`, commission included, and the commission alone. */
+  /** Paid in `currency`, commission included, and the commission and the accrued interest alone. */
   paid: number;
   fee: number;
+  accrued: number;
+  price?: number;
   currency: string;
   rate: number;
   rateDate: IsoDate | null;
@@ -174,6 +184,9 @@ interface CashLot {
 const isIncome = (t: TransactionItem) => t.type === "COUPON" || t.type === "DIVIDEND" || (t.type === "INTEREST" && t.amount > 0);
 const isSaleAccrued = (t: TransactionItem) => t.type === "INTEREST" && /^Sales Accrued Interest/i.test(t.note ?? "");
 const ISIN_IN_TEXT = /\b([A-Z]{2}[A-Z0-9]{9}\d)\b/;
+/** The accrued interest a purchase paid, as the IBKR import notes it: "incl. 2.21 EUR accrued interest". */
+const ACCRUED_IN_NOTE = /incl\. (-?[\d.]+) [A-Z]{3} accrued interest/;
+export const accruedOfPurchase = (t: Pick<TransactionItem, "note">): number => Number(ACCRUED_IN_NOTE.exec(t.note ?? "")?.[1] ?? 0);
 
 /** Whether a bond pays no coupons (a bill or zero-coupon bond): its terms say 0 %, or without terms, no coupon was ever paid on it. */
 export function isZeroCoupon(inst: InstrumentItem | undefined, transactions: TransactionItem[]): boolean {
@@ -260,7 +273,8 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
   /** Foreign tax of an income row, in its currency (positive): the `tax` field plus matched TAX rows (a refund lowers it). */
   const withheld = (t: TransactionItem) => (t.tax ?? 0) - (taxOf.get(t.id) ?? []).reduce((s, x) => s + x.amount, 0);
   /** Withholding tax rows are dated when paid; the tax field with the income. Sum of their PLN values. */
-  const withheldPln = (t: TransactionItem) => round2(convert(t.tax ?? 0, t.currency, t.date).pln - (taxOf.get(t.id) ?? []).reduce((s, x) => s + convert(x.amount, x.currency, x.date).pln, 0));
+  const withheldParts = (t: TransactionItem): Converted[] => [...(t.tax ? [convert(t.tax, t.currency, t.date)] : []), ...(taxOf.get(t.id) ?? []).map((x) => convert(-x.amount, x.currency, x.date))];
+  const withheldPln = (t: TransactionItem) => round2(withheldParts(t).reduce((s, c) => s + c.pln, 0));
   /** The treaty exempts US interest (art. 12): US tax withheld on it can't be credited (KIS 0115-KDIT2.4011.484.2026.1.ENB). */
   const creditOf = (kind: IncomeKind, country: string | null, foreignTax: number, income: number, problemsOf: string[]) => {
     if (foreignTax <= 0) return 0;
@@ -288,10 +302,20 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
       const share = q / l.quantity;
       const paid = l.paid * share;
       const fee = l.fee * share;
-      taken.push({ buyDate: l.buyDate, settleDate: l.settleDate, quantity: round6(q), fee: round2(fee), cost: { amount: round2(paid), currency: l.currency, rate: l.rate, rateDate: l.rateDate, pln: round2(paid * l.rate) } });
+      const accrued = l.accrued * share;
+      taken.push({
+        buyDate: l.buyDate,
+        settleDate: l.settleDate,
+        quantity: round6(q),
+        fee: round2(fee),
+        accrued: round2(accrued),
+        ...(l.price !== undefined ? { price: l.price } : {}),
+        cost: { amount: round2(paid), currency: l.currency, rate: l.rate, rateDate: l.rateDate, pln: round2(paid * l.rate) },
+      });
       paidNoFee += paid - fee;
       l.paid -= paid;
       l.fee -= fee;
+      l.accrued -= accrued;
       l.quantity -= q;
       left -= q;
       if (l.quantity <= EPS) open.shift();
@@ -307,7 +331,7 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
     if (t.type === "BUY" && (t.quantity ?? 0) > 0) {
       const paid = -t.amount + (t.fee ?? 0);
       const c = convert(paid, t.currency, day);
-      lots.set(key, [...(lots.get(key) ?? []), { buyDate: t.date, settleDate: day, quantity: t.quantity!, paid, fee: t.fee ?? 0, currency: t.currency, rate: c.rate, rateDate: c.rateDate }]);
+      lots.set(key, [...(lots.get(key) ?? []), { buyDate: t.date, settleDate: day, quantity: t.quantity!, paid, fee: t.fee ?? 0, accrued: accruedOfPurchase(t), ...(t.price !== undefined ? { price: t.price } : {}), currency: t.currency, rate: c.rate, rateDate: c.rateDate }]);
     } else if (t.type === "SPLIT") {
       for (const l of lots.get(key) ?? []) l.quantity *= t.ratio ?? 1;
     } else if (t.type === "SELL") {
@@ -355,8 +379,8 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
         const parts = [{ label: "Repaid", value: convert(t.amount + (t.fee ?? 0), t.currency, t.date) }];
         if (last) parts.push({ label: `Last coupon (${last.date})`, value: convert(last.amount + (last.tax ?? 0), last.currency, last.date) });
         else p.push("No coupon found within 10 days of the redemption: if the last coupon was paid, it belongs here.");
-        const fee = t.fee ? convert(t.fee, t.currency, t.date).pln : 0;
-        const value = round2(parts.reduce((s, x) => s + x.value.pln, 0) - taken.reduce((s, l) => s + l.cost.pln, 0) - fee);
+        const feeC = t.fee ? convert(t.fee, t.currency, t.date) : undefined;
+        const value = round2(parts.reduce((s, x) => s + x.value.pln, 0) - taken.reduce((s, l) => s + l.cost.pln, 0) - (feeC?.pln ?? 0));
         const foreignTax = last ? withheldPln(last) : 0;
         const inc = Math.max(0, value);
         income.push({
@@ -368,6 +392,8 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
           quantity: t.quantity ?? 0,
           parts,
           lots: taken,
+          ...(feeC ? { fee: feeC } : {}),
+          ...(last && withheldParts(last).length ? { withheld: withheldParts(last) } : {}),
           income: inc,
           ...(value < 0 ? { loss: value } : {}),
           tax: round2(inc * TAX_RATE),
@@ -399,6 +425,7 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
       ...(t.isin ? {} : { code: "Interest", name: t.note ?? "broker interest", country: null }),
       date: t.date,
       parts: [{ label: withheld(t) > 0 ? "Gross (before tax withheld)" : "Received", value: gross }],
+      ...(withheldParts(t).length ? { withheld: withheldParts(t) } : {}),
       income: inc,
       tax: round2(inc * TAX_RATE),
       foreignTax,
@@ -513,68 +540,6 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
       };
     });
   return { accounts, years: out, problems };
-}
-
-/** How one income's foreign tax is credited: what was withheld, the cap (19 % of the income) and what counts. */
-export interface CreditStep {
-  item: IncomeTax;
-  withheld: number;
-  cap: number;
-  credited: number;
-  /** Why nothing is credited although tax was withheld (the treaty, or Polish income). */
-  none?: string;
-}
-
-/** One group of section G (abroad: poz. 47–49; Poland, no payer: poz. 46), step by step. */
-export interface SectionGGroup {
-  /** Every income of the group, oldest first, with what it adds (its `income`, a loss as 0). */
-  items: IncomeTax[];
-  income: number;
-  /** 19 % of the income before rounding, and after: up to the full grosz. */
-  exactTax: number;
-  tax: number;
-  credits: CreditStep[];
-  credit: number;
-  due: number;
-}
-
-export interface SectionGSteps {
-  abroad: SectionGGroup;
-  poland: SectionGGroup;
-  /** Section C's tax + section G's, to the full złoty: what the year's PIT-38 leaves to pay (losses of past years aside). */
-  toPay: { sectionC: number; sectionG: number; total: number };
-}
-
-/**
- * Section G step by step, for the Tax view: each income, their sum, 19 % rounded up to the grosz, the foreign tax
- * credited, the difference, and what is left to pay with section C. The same arithmetic as `taxReport`'s totals.
- */
-export function sectionGSteps(y: Pick<TaxYear, "income" | "sectionC" | "sectionG">): SectionGSteps {
-  const group = (items: IncomeTax[], polish: boolean): SectionGGroup => {
-    const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
-    const income = round2(sorted.reduce((s, i) => s + i.income, 0));
-    const exactTax = Math.round(income * TAX_RATE * 1e6) / 1e6;
-    const tax = ceilGrosz(income * TAX_RATE);
-    const credits = sorted
-      .filter((i) => i.foreignTax > 0)
-      .map((item): CreditStep => {
-        const cap = round2(item.income * TAX_RATE);
-        const none = item.credit > 0 ? undefined : polish ? "Polish income: no foreign tax to credit" : item.country === "US" && item.kind !== "DIVIDEND" ? "the treaty exempts US interest: reclaim it from the IRS" : undefined;
-        return { item, withheld: item.foreignTax, cap, credited: item.credit, ...(none ? { none } : {}) };
-      });
-    const credit = polish ? 0 : round2(Math.min(tax, credits.reduce((s, c) => s + c.credited, 0)));
-    return { items: sorted, income, exactTax, tax, credits, credit, due: polish ? tax : ceilGrosz(tax - credit) };
-  };
-  const abroad = group(
-    y.income.filter((i) => i.country !== "PL"),
-    false,
-  );
-  const poland = group(
-    y.income.filter((i) => i.country === "PL"),
-    true,
-  );
-  const g = round2(abroad.due + poland.due);
-  return { abroad, poland, toPay: { sectionC: y.sectionC.tax, sectionG: g, total: roundZl(y.sectionC.tax + g) } };
 }
 
 const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
