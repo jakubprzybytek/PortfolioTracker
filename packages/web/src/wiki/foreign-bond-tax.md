@@ -99,7 +99,7 @@ On the [Tax page](#/tax):
 
 1. Set your foreign broker's account to **I declare it myself**. Accounts with IKE or IKZE in their name are tax-free; the rest count as at a Polish broker, whose PIT-8C the [Sales page](#/sales) checks.
 2. Check each bond's **country** on its instrument page (Prices → the cog). It's taken from the ISIN; Eurobonds (XS…) need it chosen.
-3. Pick the year: the page shows section C with PIT/ZG per country, section G with foreign tax credited, and the PIT-36 currency result, each figure folding out into its transactions and rates.
+3. Pick the year: the page shows section C with PIT/ZG per country, section G with foreign tax credited (and worked out step by step: each income, the sum, 19% rounded up to the grosz, the credit, the difference, the year's tax to pay in full złoty), and the PIT-36 currency result, each figure folding out into its transactions and rates.
 
 What the app works out by itself:
 

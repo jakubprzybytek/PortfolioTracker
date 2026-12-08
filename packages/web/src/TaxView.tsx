@@ -1,5 +1,5 @@
-import { Fragment, useState } from "react";
-import type { Converted, IncomeTax, SaleTax, TaxMode, TaxReport, TaxYear } from "@portfolio/core";
+import { Fragment, type ReactNode, useState } from "react";
+import { sectionGSteps, type Converted, type IncomeTax, type SaleTax, type SectionGGroup, type TaxMode, type TaxReport, type TaxYear } from "@portfolio/core";
 import { countryName } from "@portfolio/core/tax/country";
 import { defaultTaxMode, TAX_MODE_LABELS, TAX_MODES } from "@portfolio/core/tax/taxMode";
 import { apiSend } from "./api.ts";
@@ -232,9 +232,10 @@ function YearReport({ y }: { y: TaxYear }) {
               <Field no="poz. 49" label="Różnica (to pay)" value={fmtPln(g.abroad.due)} />
               {g.poland.income > 0 && <Field no="poz. 46" label="Podatek od dochodów w Polsce bez płatnika (Polish income, no payer)" value={fmtPln(g.poland.tax)} />}
             </dl>
+            <SectionGWorkings y={y} />
             <p className="muted pit-note">
-              19% of {fmtPln(g.abroad.income)} of income abroad, rounded up to the grosz. Foreign tax is credited up to 19% of each income, and only where it was withheld in line
-              with the treaty. A year with this income but no sales goes on PIT-36 instead (the same amounts).
+              Foreign tax is credited up to 19% of each income, and only where it was withheld in line with the treaty. A year with this income but no sales goes on PIT-36
+              instead (the same amounts).
             </p>
             <div className="table-wrap">
               <table className="static" data-testid="tax-income">
@@ -308,6 +309,156 @@ function YearReport({ y }: { y: TaxYear }) {
         )}
       </section>
     </>
+  );
+}
+
+const plus = (vs: number[]) => (vs.length ? vs.map((v) => fmtPln(v)).join(" + ") : fmtPln(0));
+
+/** "DE Govt 0.5 Feb15'25", or the code when there's no name. */
+const ItemName = ({ i }: { i: IncomeTax }) => <b title={i.isin ?? undefined}>{i.name && i.name !== i.isin ? i.name : i.code}</b>;
+
+/** One income's arithmetic on one line: what it adds to section G. */
+function ItemCalc({ i }: { i: IncomeTax }) {
+  const result = i.loss ?? i.income;
+  const floored = i.loss !== undefined && <span className="neg"> → a loss counts as 0</span>;
+  let calc: ReactNode;
+  if (i.kind === "DISCOUNT" && i.discount) {
+    const repaid = i.parts[0]?.value.amount ?? 0;
+    const fees = (i.lots ?? []).reduce((s, l) => s + l.fee, 0);
+    calc = (
+      <>
+        {fmtMoney(repaid, i.discount.currency)} redeemed − {fmtMoney(repaid - i.discount.amount, i.discount.currency)} paid = <Conv c={i.discount} />
+        {floored}
+        {fees > 0 && <span className="muted"> · the {fmtMoney(fees, i.discount.currency)} commission isn't deducted</span>}
+      </>
+    );
+  } else if (i.kind === "REDEMPTION") {
+    const parts = i.parts.reduce((s, p) => s + p.value.pln, 0);
+    const lots = (i.lots ?? []).reduce((s, l) => s + l.cost.pln, 0);
+    const fee = Math.round((parts - lots - result) * 100) / 100;
+    calc = (
+      <>
+        {i.parts.map((p, k) => (
+          <Fragment key={p.label}>
+            {k > 0 && " + "}
+            <span className="muted">{p.label.toLowerCase()}</span> <Conv c={p.value} />
+          </Fragment>
+        ))}{" "}
+        − <span className="muted">purchases</span> {fmtPln(lots)}
+        {fee > 0.005 && (
+          <>
+            {" "}
+            − <span className="muted">commission</span> {fmtPln(fee)}
+          </>
+        )}{" "}
+        = <span className={signClass(result)}>{fmtPln(result)}</span>
+        {floored}
+      </>
+    );
+  } else {
+    calc = (
+      <>
+        <span className="muted">{i.foreignTax ? "gross" : "received"}</span> {i.parts[0] ? <Conv c={i.parts[0].value} /> : fmtPln(i.income)}
+      </>
+    );
+  }
+  return (
+    <li>
+      <ItemName i={i} />{" "}
+      <span className="muted">
+        ({KIND_LABELS[i.kind]}, {i.date})
+      </span>
+      : {calc}
+    </li>
+  );
+}
+
+function GroupSteps({ s, fields }: { s: SectionGGroup; fields: { tax: string; credit?: string; due?: string } }) {
+  return (
+    <>
+      <li>
+        Each income in złoty, at the NBP rate of the working day before it:
+        <ul className="tax-detail">
+          {s.items.map((i) => (
+            <ItemCalc key={i.id} i={i} />
+          ))}
+        </ul>
+      </li>
+      <li>
+        Income: {plus(s.items.map((i) => i.income))} = <b>{fmtPln(s.income)}</b>
+      </li>
+      <li>
+        <span className="faint">{fields.tax}</span> Tax: {fmtPln(s.income)} × 19% = {fmtNum(s.exactTax, 4)} zł, rounded up to the grosz: <b>{fmtPln(s.tax)}</b>
+      </li>
+      {fields.credit && (
+        <li>
+          <span className="faint">{fields.credit}</span> Foreign tax credited:{" "}
+          {s.credits.length === 0 ? (
+            <>
+              none withheld: <b>{fmtPln(0)}</b>
+            </>
+          ) : (
+            <>
+              <ul className="tax-detail">
+                {s.credits.map((c) => (
+                  <li key={c.item.id}>
+                    <ItemName i={c.item} /> <span className="muted">({c.item.date})</span>: withheld {fmtPln(c.withheld)}, at most 19% × {fmtPln(c.item.income)} = {fmtPln(c.cap)} →
+                    credited {fmtPln(c.credited)}
+                    {c.none && <span className="muted"> ({c.none})</span>}
+                  </li>
+                ))}
+              </ul>
+              {s.credits.length > 1 || s.credits[0]!.credited > s.tax + 0.005 ? (
+                <>
+                  {plus(s.credits.map((c) => c.credited))}
+                  {s.credits.reduce((a, c) => a + c.credited, 0) > s.tax + 0.005 ? `, at most the tax ${fmtPln(s.tax)}` : ""} = <b>{fmtPln(s.credit)}</b>
+                </>
+              ) : (
+                <>
+                  Credited: <b>{fmtPln(s.credit)}</b>
+                </>
+              )}
+            </>
+          )}
+        </li>
+      )}
+      {fields.due && (
+        <li>
+          <span className="faint">{fields.due}</span> Difference: {fmtPln(s.tax)} − {fmtPln(s.credit)} = <b>{fmtPln(s.due)}</b>
+        </li>
+      )}
+    </>
+  );
+}
+
+/** Section G worked out step by step: each income, the sum, 19 %, the credit, the difference, the year's tax to pay. */
+function SectionGWorkings({ y }: { y: TaxYear }) {
+  const s = sectionGSteps(y);
+  return (
+    <details className="tax-steps" open data-testid="tax-g-steps">
+      <summary>How it's calculated, step by step</summary>
+      {s.abroad.items.length > 0 && (
+        <>
+          <h4>Income abroad (poz. 47–49)</h4>
+          <ol>
+            <GroupSteps s={s.abroad} fields={{ tax: "poz. 47", credit: "poz. 48", due: "poz. 49" }} />
+          </ol>
+        </>
+      )}
+      {s.poland.items.length > 0 && (
+        <>
+          <h4>Polish income with no payer (poz. 46)</h4>
+          <ol>
+            <GroupSteps s={s.poland} fields={{ tax: "poz. 46" }} />
+          </ol>
+        </>
+      )}
+      <h4>To pay</h4>
+      <p>
+        Section C {fmtPln(s.toPay.sectionC)} + section G {fmtPln(s.toPay.sectionG)} = {fmtPln(s.toPay.sectionC + s.toPay.sectionG)}, to the full złoty: <b>{fmtPln(s.toPay.total)}</b>
+        <span className="muted"> (losses of past years, which lower section C, aren't counted here)</span>
+      </p>
+    </details>
   );
 }
 

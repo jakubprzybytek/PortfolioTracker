@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { InstrumentItem, TransactionItem } from "../src/db/items.ts";
 import { countryFromIsin, countryOf } from "../src/tax/country.ts";
 import { settleDateOf, usualSettlement } from "../src/tax/settle.ts";
-import { taxReport } from "../src/tax/taxReport.ts";
+import { sectionGSteps, taxReport } from "../src/tax/taxReport.ts";
 import { taxModeOf } from "../src/tax/taxMode.ts";
 import type { FxHistory } from "../src/valuation/fx.ts";
 
@@ -87,6 +87,20 @@ describe("taxReport", () => {
     expect(r).toMatchObject({ income: 0, loss: -1405.8, tax: 0 });
     expect(y.income.filter((i) => i.kind === "COUPON")).toHaveLength(1); // the last coupon is the redemption's
     expect(y.sectionG).toEqual({ abroad: { income: 233.25, tax: 44.32, credit: 0, due: 44.32 }, poland: { income: 0, tax: 0 } });
+  });
+
+  it("section G step by step: each income, their sum, 19 % up to the grosz, the credit, the difference, to pay in full złoty", () => {
+    const s = sectionGSteps(y);
+    expect(s.abroad.items.map((i) => [i.kind, i.income])).toEqual([
+      ["DISCOUNT", 76],
+      ["COUPON", 157.25],
+      ["REDEMPTION", 0],
+    ]);
+    expect(s.abroad).toMatchObject({ income: 233.25, exactTax: 44.3175, tax: 44.32, credit: 0, due: 44.32 });
+    expect(s.abroad.credits.map((c) => [c.withheld, c.cap, c.credited, c.none])).toEqual([[47.36, 29.88, 0, "the treaty exempts US interest: reclaim it from the IRS"]]);
+    expect([s.abroad.income, s.abroad.tax, s.abroad.credit, s.abroad.due]).toEqual([y.sectionG.abroad.income, y.sectionG.abroad.tax, y.sectionG.abroad.credit, y.sectionG.abroad.due]);
+    expect(s.poland).toMatchObject({ items: [], income: 0, tax: 0, due: 0 });
+    expect(s.toPay).toEqual({ sectionC: 0, sectionG: 44.32, total: 44 });
   });
 
   it("PIT-36: dollars paid out for bonds, tax and pesos… realise their NBP value minus their FIFO cost", () => {

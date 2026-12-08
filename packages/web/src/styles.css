@@ -1307,4 +1307,11 @@ tr.outside:hover td { opacity: 0.85; }
 .tax-zg { width: auto; margin: 10px 0; }
 .tax-section .table-wrap { margin-top: 10px; }
 .tax-detail { margin: 2px 0; padding-left: 18px; font-size: var(--fs-14); }
+.tax-steps { margin: 10px 0 4px; font-size: var(--fs-14); max-width: 60rem; }
+.tax-steps summary { cursor: pointer; font-weight: 600; }
+.tax-steps h4 { font-size: var(--fs-14); font-weight: 600; margin: 10px 0 4px; }
+.tax-steps ol { margin: 0; padding-left: 22px; }
+.tax-steps ol > li { margin: 3px 0; }
+.tax-steps p { margin: 0; }
+.tax-steps b { font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) { .tax-accounts, .tax-section { padding: 10px 12px; width: auto; } }

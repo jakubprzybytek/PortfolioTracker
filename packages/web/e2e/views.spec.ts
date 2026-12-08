@@ -2543,6 +2543,12 @@ test.describe("tax", () => {
     const g = page.getByTestId("tax-section-g");
     await expect(g.locator('[data-kind="REDEMPTION"]')).toContainText("Last coupon (2026-11-15)");
     await expect(g.locator('[data-kind="REDEMPTION"]')).toContainText("counts as 0");
+    const steps = g.getByTestId("tax-g-steps");
+    await expect(steps).toContainText("last coupon (2026-11-15)");
+    await expect(steps).toContainText("purchases");
+    await expect(steps).toContainText("a loss counts as 0");
+    await expect(steps).toContainText("poz. 49 Difference");
+    await expect(steps).toContainText("To pay");
     await expect(page.getByTestId("tax-currency")).toContainText("505,50 zł");
     await page.getByRole("link", { name: "Tax on foreign bonds" }).first().click();
     await expect(page.getByTestId("wiki-title")).toHaveText("Tax on foreign bonds");

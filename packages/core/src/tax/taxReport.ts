@@ -515,6 +515,68 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
   return { accounts, years: out, problems };
 }
 
+/** How one income's foreign tax is credited: what was withheld, the cap (19 % of the income) and what counts. */
+export interface CreditStep {
+  item: IncomeTax;
+  withheld: number;
+  cap: number;
+  credited: number;
+  /** Why nothing is credited although tax was withheld (the treaty, or Polish income). */
+  none?: string;
+}
+
+/** One group of section G (abroad: poz. 47–49; Poland, no payer: poz. 46), step by step. */
+export interface SectionGGroup {
+  /** Every income of the group, oldest first, with what it adds (its `income`, a loss as 0). */
+  items: IncomeTax[];
+  income: number;
+  /** 19 % of the income before rounding, and after: up to the full grosz. */
+  exactTax: number;
+  tax: number;
+  credits: CreditStep[];
+  credit: number;
+  due: number;
+}
+
+export interface SectionGSteps {
+  abroad: SectionGGroup;
+  poland: SectionGGroup;
+  /** Section C's tax + section G's, to the full złoty: what the year's PIT-38 leaves to pay (losses of past years aside). */
+  toPay: { sectionC: number; sectionG: number; total: number };
+}
+
+/**
+ * Section G step by step, for the Tax view: each income, their sum, 19 % rounded up to the grosz, the foreign tax
+ * credited, the difference, and what is left to pay with section C. The same arithmetic as `taxReport`'s totals.
+ */
+export function sectionGSteps(y: Pick<TaxYear, "income" | "sectionC" | "sectionG">): SectionGSteps {
+  const group = (items: IncomeTax[], polish: boolean): SectionGGroup => {
+    const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
+    const income = round2(sorted.reduce((s, i) => s + i.income, 0));
+    const exactTax = Math.round(income * TAX_RATE * 1e6) / 1e6;
+    const tax = ceilGrosz(income * TAX_RATE);
+    const credits = sorted
+      .filter((i) => i.foreignTax > 0)
+      .map((item): CreditStep => {
+        const cap = round2(item.income * TAX_RATE);
+        const none = item.credit > 0 ? undefined : polish ? "Polish income: no foreign tax to credit" : item.country === "US" && item.kind !== "DIVIDEND" ? "the treaty exempts US interest: reclaim it from the IRS" : undefined;
+        return { item, withheld: item.foreignTax, cap, credited: item.credit, ...(none ? { none } : {}) };
+      });
+    const credit = polish ? 0 : round2(Math.min(tax, credits.reduce((s, c) => s + c.credited, 0)));
+    return { items: sorted, income, exactTax, tax, credits, credit, due: polish ? tax : ceilGrosz(tax - credit) };
+  };
+  const abroad = group(
+    y.income.filter((i) => i.country !== "PL"),
+    false,
+  );
+  const poland = group(
+    y.income.filter((i) => i.country === "PL"),
+    true,
+  );
+  const g = round2(abroad.due + poland.due);
+  return { abroad, poland, toPay: { sectionC: y.sectionC.tax, sectionG: g, total: roundZl(y.sectionC.tax + g) } };
+}
+
 const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
 // Within a day: buys first, then income, sales and redemptions last.
 const rank = (t: TransactionItem) => (t.type === "BUY" || t.type === "DEPOSIT" || t.type === "EXCHANGE" ? 0 : t.type === "SELL" || t.type === "REDEMPTION" || t.type === "WRITE_OFF" ? 2 : 1);
