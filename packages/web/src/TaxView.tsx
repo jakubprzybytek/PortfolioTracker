@@ -262,7 +262,7 @@ function YearReport({ y }: { y: TaxYear }) {
               <table className="static compact tax-cur" data-testid="tax-currency-table">
                 <thead>
                   <tr>
-                    <th className="left ph-hide">Date</th>
+                    <th className="left md-hide">Date</th>
                     <th className="left">What</th>
                     <th>Amount</th>
                     <th className="ph-hide">Value</th>
@@ -534,7 +534,7 @@ function IncomeTable({ y, open, toggle }: { y: TaxYear; open: string | null; tog
   const total = (label: ReactNode, items: IncomeTax[], tax: number, credit: number | null) => (
     <tr className="total">
       <td className="left">{label}</td>
-      <td className="ph-hide" />
+      <td className="md-hide" />
       <td className="ph-hide">{fmtPln(sum(items.map((i) => i.proceeds)))}</td>
       <td className="ph-hide">{fmtPln(sum(items.map((i) => i.costs)))}</td>
       <td>{fmtPln(sum(items.map((i) => i.income)))}</td>
@@ -548,7 +548,7 @@ function IncomeTable({ y, open, toggle }: { y: TaxYear; open: string | null; tog
         <thead>
           <tr>
             <th className="left">Bond</th>
-            <th className="left ph-hide">Date</th>
+            <th className="left md-hide">Date</th>
             <th className="ph-hide">Proceeds</th>
             <th className="ph-hide">Costs</th>
             <th>Income</th>
@@ -570,17 +570,21 @@ function IncomeTable({ y, open, toggle }: { y: TaxYear; open: string | null; tog
                     <InstrumentLabel code={i.code} name={i.name} />
                     <div className="sub muted">
                       {KIND_LABELS[i.kind]}
-                      <span className="ph-only"> · {i.date}</span>
+                      <span className="md-only"> · {i.date}</span>
                       {i.country ? ` · ${i.country}` : ""} · {i.account}
                       {i.problems.length > 0 && <span className="flag">check</span>}
                     </div>
                   </td>
-                  <td className="left ph-hide">{i.date}</td>
+                  <td className="left md-hide">{i.date}</td>
                   <td className="ph-hide">{fmtPln(i.proceeds)}</td>
                   <td className="ph-hide">{i.costs ? fmtPln(i.costs) : "–"}</td>
                   <td className={signClass(i.income)}>
                     {fmtPln(i.income)}
-                    {i.loss !== undefined && <div className="sub muted">loss {fmtPln(i.loss)} counts as 0</div>}
+                    {i.loss !== undefined && (
+                      <div className="sub muted" title="a loss counts as 0">
+                        loss {fmtPln(i.loss)}
+                      </div>
+                    )}
                   </td>
                   <td>{fmtPln(i.tax)}</td>
                   {credits && <td className="ph-hide">{i.foreignTax ? fmtPln(i.credit) : "–"}</td>}
@@ -629,14 +633,14 @@ function CurrencyRows({ x, open, toggle }: { x: CurrencyDisposal; open: boolean;
   return (
     <>
       <tr className={`clickable${open ? " selected" : ""}`} onClick={toggle} aria-expanded={open} data-testid="tax-currency-row">
-        <td className="left ph-hide">{x.date}</td>
+        <td className="left md-hide">{x.date}</td>
         <td className="left what">
           <span className="caret" aria-hidden>
             {open ? "▾" : "▸"}
           </span>{" "}
           {x.what}
           <div className="sub muted">
-            <span className="ph-only">{x.date} · </span>
+            <span className="md-only">{x.date} · </span>
             {x.account}
           </div>
         </td>

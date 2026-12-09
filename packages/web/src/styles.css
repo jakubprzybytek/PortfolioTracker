@@ -1307,39 +1307,48 @@ tr.outside:hover td { opacity: 0.85; }
 .tax-zg { width: auto; margin: 10px 0; }
 .tax-section .table-wrap { margin-top: 10px; }
 .tax-detail { margin: 2px 0; padding-left: 18px; font-size: var(--fs-14); }
-.tax-section .ph-only { display: none; }
-.tax-g { width: auto; }
+/* The tables follow the panel's width, not the screen's (a sidebar or a larger font narrows it too): medium (md)
+   moves the date under the name, narrow (ph) moves proceeds, costs, value and the rates into the details. */
+.tax-section { container-type: inline-size; }
+.tax-section .ph-only, .tax-section .md-only { display: none; }
+.tax-g, .tax-cur { width: 100%; }
 .tax-g tfoot td { vertical-align: top; }
-.tax-g td.instrument, .tax-cur td.what { white-space: normal; min-width: 12rem; }
-.tax-g td.instrument .sub, .tax-cur td .sub, .tax-g tfoot td:first-child { white-space: normal; }
+.tax-g td.instrument, .tax-cur td.what { white-space: normal; min-width: 12rem; overflow-wrap: anywhere; }
+.tax-g td.instrument .sub, .tax-cur td .sub, .tax-g tfoot td:first-child, .tax-g td .sub { white-space: normal; }
 .tax-g tfoot .sub { font-weight: 400; }
-.tax-breakdown { width: auto; min-width: 30rem; margin: 4px 0; }
-.tax-section .sale-pair .table-wrap { width: fit-content; max-width: 100%; margin: 0; }
-tr.sale-pair .tax-breakdown td, tr.sale-pair .tax-breakdown th { background: var(--panel); color: var(--fg); padding: 4px 8px; }
-tr.sale-pair .tax-breakdown td:first-child { padding-left: 8px; }
+.tax-g > tbody > tr > td:not(.instrument) > .sub { white-space: nowrap; }
+/* An open row's details continue it: the same tint and accent edge, no box of their own, rows without lines. */
+.tax-section tr.selected + tr.sale-pair > td { background: color-mix(in srgb, var(--accent) 4%, transparent); box-shadow: inset 3px 0 0 var(--accent); padding: 0 12px 10px 1.6rem; color: var(--fg); }
+.tax-section tr.sale-pair .table-wrap { width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; overflow: visible; }
+.tax-breakdown { width: 100%; margin: 0; font-size: var(--fs-13); }
+tr.sale-pair .tax-breakdown td, tr.sale-pair .tax-breakdown th { background: transparent; color: var(--fg); padding: 3px 8px; border: 0; }
+tr.sale-pair .tax-breakdown th { color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); }
+tr.sale-pair .tax-breakdown td:first-child, tr.sale-pair .tax-breakdown th:first-child { padding-left: 0; width: 100%; }
 tr.sale-pair .tax-breakdown td.pos { color: var(--pos); }
 tr.sale-pair .tax-breakdown td.neg { color: var(--neg); }
-tr.sale-pair .tax-breakdown tr.sub-row td:first-child { padding-left: 22px; color: var(--muted); }
-.tax-breakdown td.wrap { white-space: normal; min-width: 14rem; max-width: 26rem; }
+tr.sale-pair .tax-breakdown tr.sub-row td:first-child { padding-left: 16px; color: var(--muted); }
+.tax-breakdown td.wrap { white-space: normal; min-width: 12rem; overflow-wrap: anywhere; }
 .tax-breakdown tr.head td { font-weight: 600; }
 .tax-breakdown tr.head:not(:first-child) td { padding-top: 10px; }
-.tax-breakdown tr.result td { font-weight: 600; border-top: 3px double var(--fg); }
+tr.sale-pair .tax-breakdown tr.result td { font-weight: 600; border-top: 3px double var(--fg); padding-top: 5px; }
 .tax-breakdown td .sub { font-weight: 400; }
 .tax-breakdown td:nth-child(3) .sub { white-space: nowrap; }
-@media (max-width: 720px) {
+@container (max-width: 56rem) {
+  .tax-section .md-hide { display: none; }
+  .tax-section .md-only { display: inline; }
+}
+@container (max-width: 40rem) {
   .tax-section .ph-hide { display: none; }
   .tax-section .ph-only { display: inline; }
   .tax-section .rate-under.ph-only { display: block; white-space: nowrap; }
   .tax-cur .cur-code { display: block; font-size: var(--fs-12); color: var(--muted); }
-  .tax-cur td.what, .tax-g td.instrument { overflow-wrap: anywhere; }
-  .tax-g, .tax-cur { width: 100%; }
   .tax-g td.instrument, .tax-cur td.what { min-width: 0; }
-  .tax-g td .sub { white-space: normal; }
-  tr.sale-pair:has(.tax-breakdown) > td { padding-left: 4px; padding-right: 4px; }
-  .tax-breakdown { min-width: 0; font-size: var(--fs-12); }
+  .tax-g td, .tax-g th, .tax-cur td, .tax-cur th { padding-left: 4px; padding-right: 4px; }
+  .tax-section tr.selected + tr.sale-pair > td { padding: 0 4px 8px 8px; }
+  .tax-breakdown { font-size: var(--fs-12); }
   .tax-breakdown td.wrap { min-width: 5.5rem; }
-  .tax-section tr.sale-pair > td { padding-left: 2px; padding-right: 2px; }
-  tr.sale-pair .tax-breakdown td, tr.sale-pair .tax-breakdown th { padding: 3px 4px; }
-  tr.sale-pair .tax-breakdown tr.sub-row td:first-child { padding-left: 10px; }
+  tr.sale-pair .tax-breakdown td, tr.sale-pair .tax-breakdown th { padding: 3px 3px; }
+  tr.sale-pair .tax-breakdown tr.sub-row td:first-child { padding-left: 8px; }
+  .tax-breakdown td.wrap { min-width: 4.5rem; }
 }
 @media (max-width: 720px) { .tax-accounts, .tax-section { padding: 10px 12px; width: auto; } }

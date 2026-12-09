@@ -2581,7 +2581,7 @@ test.describe("tax", () => {
     const g = page.getByTestId("tax-section-g");
     const r = g.locator('[data-kind="REDEMPTION"]');
     await expect(r).toContainText(/11\s029,50/); // proceeds: 10 800 + 229,50, each at its own rate
-    await expect(r).toContainText("counts as 0");
+    await expect(r).toContainText(/loss -1\s405,80/);
     await r.click();
     const details = g.locator("tr.sale-pair");
     await expect(details).toContainText("Last coupon (2026-11-15)");
@@ -2591,6 +2591,7 @@ test.describe("tax", () => {
     await expect(lot).toContainText(/3\s033,00/);
     await expect(details.locator("tr.head", { hasText: "Cost" })).toContainText(/12\s435,30/);
     await expect(details.locator("tr.result")).toContainText("30,75"); // in USD: 3 063,75 − 3 033,00
+    await expect(details.locator("tr.result")).toContainText("a loss counts as 0");
     const bill = g.locator('[data-kind="DISCOUNT"]');
     await expect(bill).toContainText("72,20 zł");
     await bill.click();
