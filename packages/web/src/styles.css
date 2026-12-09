@@ -1317,9 +1317,14 @@ tr.outside:hover td { opacity: 0.85; }
 .tax-section .sale-pair .table-wrap { width: fit-content; max-width: 100%; margin: 0; }
 tr.sale-pair .tax-breakdown td, tr.sale-pair .tax-breakdown th { background: var(--panel); color: var(--fg); padding: 4px 8px; }
 tr.sale-pair .tax-breakdown td:first-child { padding-left: 8px; }
+tr.sale-pair .tax-breakdown td.pos { color: var(--pos); }
+tr.sale-pair .tax-breakdown td.neg { color: var(--neg); }
 tr.sale-pair .tax-breakdown tr.sub-row td:first-child { padding-left: 22px; color: var(--muted); }
 .tax-breakdown td.wrap { white-space: normal; min-width: 14rem; max-width: 26rem; }
-.tax-breakdown tr.total td { font-weight: 600; border-top: 1px solid var(--fg); }
+.tax-breakdown tr.head td { font-weight: 600; }
+.tax-breakdown tr.head:not(:first-child) td { padding-top: 10px; }
+.tax-breakdown tr.result td { font-weight: 600; border-top: 3px double var(--fg); }
+.tax-breakdown td .sub { font-weight: 400; }
 .tax-breakdown td:nth-child(3) .sub { white-space: nowrap; }
 @media (max-width: 720px) {
   .tax-section .ph-hide { display: none; }

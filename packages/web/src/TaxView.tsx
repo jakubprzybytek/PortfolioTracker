@@ -361,12 +361,26 @@ function BRow({
   rateNote,
   pln,
   cls = "",
-  strong = false,
+  head = false,
+  sep = false,
   indent = false,
   note,
-}: { label: ReactNode; amount?: number | null; rate?: number | null; rateNote?: string | null; pln?: number | null; cls?: string; strong?: boolean; indent?: boolean; note?: ReactNode }) {
+}: {
+  label: ReactNode;
+  amount?: number | null;
+  rate?: number | null;
+  rateNote?: string | null;
+  pln?: number | null;
+  cls?: string;
+  /** A block's heading, carrying its total: bold, its items indented under it. */
+  head?: boolean;
+  /** The result, under a double line. */
+  sep?: boolean;
+  indent?: boolean;
+  note?: ReactNode;
+}) {
   return (
-    <tr className={`${strong ? "total" : ""}${indent ? " sub-row" : ""}`}>
+    <tr className={[head ? "head" : "", sep ? "result" : "", indent ? "sub-row" : ""].filter(Boolean).join(" ")}>
       <td className="left wrap">
         {label}
         {note && <div className="sub muted">{note}</div>}
@@ -416,20 +430,27 @@ function Breakdown({ currency, children }: { currency: string; children: ReactNo
   );
 }
 
-/** A purchase as the cost of a redemption: clean price, accrued interest paid, commission, and their total at the purchase's rate (a bill's: in its currency only). */
+/**
+ * A purchase as one row of a redemption's cost: its total in the amount column, what it is made of (price, accrued
+ * interest, commission: only the parts it has) under the label; converted at its own rate for a coupon bond (with
+ * the settlement day the rate comes from), not at all for a bill.
+ */
 function LotCost({ l, converted }: { l: TaxLot; converted: boolean }) {
   const clean = l.cost.amount - l.fee - l.accrued;
-  const parts = [l.accrued !== 0, l.fee !== 0].filter(Boolean).length;
-  const head = `Bought ${l.buyDate}${l.settleDate !== l.buyDate ? ` (settled ${l.settleDate})` : ""}, ${qty(l.quantity)}${priceOf(l)}`;
-  if (parts === 0) return <BRow indent label={head} amount={l.cost.amount} {...(converted ? { rate: l.cost.rate, rateNote: l.cost.rateDate, pln: l.cost.pln } : {})} />;
+  const parts = [
+    l.accrued !== 0 || l.fee !== 0 ? `price ${fmtNum(clean, 2)}` : "",
+    l.accrued !== 0 ? `+ accrued interest ${fmtNum(l.accrued, 2)}` : "",
+    l.fee !== 0 ? `+ commission ${fmtNum(l.fee, 2)}` : "",
+  ].filter(Boolean);
+  const note = [converted && l.settleDate !== l.buyDate ? `settled ${l.settleDate}` : "", parts.join(" ")].filter(Boolean).join(" · ");
   return (
-    <>
-      <BRow indent label={head} />
-      <BRow indent label="· price" amount={clean} />
-      {l.accrued !== 0 && <BRow indent label="· accrued interest paid" amount={l.accrued} />}
-      {l.fee !== 0 && <BRow indent label="· commission" amount={l.fee} />}
-      <BRow indent label="· together" amount={l.cost.amount} {...(converted ? { rate: l.cost.rate, rateNote: l.cost.rateDate, pln: l.cost.pln } : {})} />
-    </>
+    <BRow
+      indent
+      label={`Bought ${l.buyDate}, ${qty(l.quantity)}${priceOf(l)}`}
+      note={note || undefined}
+      amount={l.cost.amount}
+      {...(converted ? { rate: l.cost.rate, rateNote: l.cost.rateDate, pln: l.cost.pln } : {})}
+    />
   );
 }
 
@@ -438,52 +459,63 @@ function IncomeDetails({ i }: { i: IncomeTax }) {
   const cur = i.discount?.currency ?? i.parts[0]?.value.currency ?? "PLN";
   const lots = i.lots ?? [];
   const each = (label: string) => (label === "Redeemed" ? `Redeemed, ${qty(i.quantity ?? 0)} × ${fmtNum((i.parts[0]?.value.amount ?? 0) / (i.quantity || 1), 2)}` : label);
+  const lossNote = i.loss !== undefined ? "a loss counts as 0" : "";
   let rows: ReactNode;
   if (i.kind === "DISCOUNT" && i.discount) {
-    // R6: one rate, the redemption's, for the amount redeemed, the cost and the discount.
+    // R6: one rate, the redemption's, for proceeds, cost and the discount: it sits on the headings.
     const d = i.discount;
     const paid = sum([...lots.map((l) => l.cost.amount), i.fee?.amount ?? 0]);
+    const at = { rate: d.rate, rateNote: d.rateDate };
     rows = (
       <>
+        <BRow head label="Proceeds" amount={sum(i.parts.map((p) => p.value.amount))} {...at} pln={i.proceeds} />
         {i.parts.map((p) => (
-          <BRow key={p.label} label={each(p.label)} {...conv(p.value)} />
+          <BRow key={p.label} indent label={each(p.label)} amount={p.value.amount} />
         ))}
+        <BRow head label="Cost" amount={paid} {...at} pln={i.costs} />
         {lots.map((l, k) => (
           <LotCost key={k} l={l} converted={false} />
         ))}
         {i.fee && <BRow indent label="Redemption's commission" amount={i.fee.amount} />}
-        <BRow strong label="Cost" amount={paid} rate={d.rate} rateNote={d.rateDate} pln={i.costs} />
-        <BRow strong label="Discount" amount={d.amount} rate={d.rate} rateNote={d.rateDate} pln={d.pln} cls={signClass(d.pln)} note="a bill's discount is converted once, at the rate before its redemption" />
+        <BRow sep label="Discount" amount={d.amount} {...at} pln={d.pln} cls={signClass(d.pln)} note={["converted once, at the rate before redemption", lossNote].filter(Boolean).join("; ")} />
       </>
     );
   } else if (i.kind === "REDEMPTION") {
-    // R5: each amount at its own day's rate.
+    // R5: each amount at its own day's rate: the rates sit on the items.
     const same = lots.every((l) => l.cost.currency === cur) && i.parts.every((p) => p.value.currency === cur);
-    const inCur = same ? sum(i.parts.map((p) => p.value.amount)) - sum([...lots.map((l) => l.cost.amount), i.fee?.amount ?? 0]) : null;
+    const received = sum(i.parts.map((p) => p.value.amount));
+    const paid = sum([...lots.map((l) => l.cost.amount), i.fee?.amount ?? 0]);
     rows = (
       <>
+        <BRow head label="Proceeds" amount={same ? received : null} pln={i.proceeds} />
         {i.parts.map((p) => (
-          <BRow key={p.label} label={each(p.label)} {...conv(p.value)} />
+          <BRow key={p.label} indent label={each(p.label)} {...conv(p.value)} />
         ))}
-        {i.parts.length > 1 && <BRow strong label="Proceeds" amount={same ? sum(i.parts.map((p) => p.value.amount)) : null} pln={i.proceeds} />}
+        <BRow head label="Cost" amount={same ? paid : null} pln={i.costs} />
         {lots.map((l, k) => (
           <LotCost key={k} l={l} converted />
         ))}
         {i.fee && <BRow indent label="Redemption's commission" {...conv(i.fee)} />}
-        <BRow strong label="Cost" amount={same ? sum([...lots.map((l) => l.cost.amount), i.fee?.amount ?? 0]) : null} pln={i.costs} />
-        {inCur !== null && <BRow label={`Result in ${cur}`} amount={Math.round(inCur * 100) / 100} note="for comparison: the złoty result takes each amount at its own day's rate" />}
+        <BRow
+          sep
+          label="Result"
+          amount={same ? Math.round((received - paid) * 100) / 100 : null}
+          pln={i.loss ?? i.income}
+          cls={signClass(i.loss ?? i.income)}
+          note={[same ? `in ${cur} for comparison` : "", lossNote].filter(Boolean).join("; ") || undefined}
+        />
       </>
     );
   } else {
     const what = i.kind === "COUPON" ? "Coupon" : i.kind === "DIVIDEND" ? "Dividend" : "Interest";
-    rows = i.parts[0] && <BRow label={`${what}${i.withheld?.length ? ", gross" : ""}`} {...conv(i.parts[0].value)} />;
+    rows = i.parts[0] && <BRow head label={`${what}${i.withheld?.length ? ", gross" : ""}`} {...conv(i.parts[0].value)} />;
   }
   return (
     <>
       <Breakdown currency={cur}>
         {rows}
         {(i.withheld ?? []).map((w, k) => (
-          <BRow key={`w${k}`} label="Tax withheld abroad" {...conv(w)} />
+          <BRow key={`w${k}`} sep={k === 0} label="Tax withheld abroad" {...conv(w)} />
         ))}
         {i.foreignTax > 0 && <BRow label="Credited" pln={i.credit} note={`up to 19% of the income (${fmtPln(i.tax)})`} />}
       </Breakdown>
@@ -621,18 +653,17 @@ function CurrencyRows({ x, open, toggle }: { x: CurrencyDisposal; open: boolean;
           <td className="left" colSpan={6}>
             <Breakdown currency={x.currency}>
               {v.received && v.received.currency === "PLN" ? (
-                <BRow strong label={`Value: received ${fmtMoney(v.received.amount, "PLN")}`} amount={x.amount} rate={x.amount ? x.proceeds / x.amount : null} rateNote="paid" pln={x.proceeds} />
+                <BRow head label={`Value: received ${fmtMoney(v.received.amount, "PLN")}`} amount={x.amount} rate={x.amount ? x.proceeds / x.amount : null} rateNote="paid" pln={x.proceeds} />
               ) : v.received ? (
-                <BRow strong label={`Value: received ${fmtMoney(v.received.amount, v.received.currency)}, at its NBP rate ${fmtNum(v.rate ?? Number.NaN, 4)} (${v.rateDate ?? "?"})`} amount={x.amount} pln={x.proceeds} />
+                <BRow head label="Value" note={`received ${fmtMoney(v.received.amount, v.received.currency)} × ${fmtNum(v.rate ?? Number.NaN, 4)} (NBP ${v.rateDate ?? "?"})`} amount={x.amount} pln={x.proceeds} />
               ) : (
-                <BRow strong label="Value" amount={x.amount} rate={v.rate} rateNote={v.rateDate} pln={x.proceeds} />
+                <BRow head label="Value" amount={x.amount} rate={v.rate} rateNote={v.rateDate} pln={x.proceeds} />
               )}
-              <BRow label={`Cost: where the ${x.currency} came from (oldest first)`} />
+              <BRow head label="Cost" note={`where the ${x.currency} came from, oldest first`} amount={x.amount} pln={x.cost} />
               {x.sources.map((src, k) => (
                 <BRow key={k} indent label={src.date ? `${src.what}, ${src.date}` : src.what} amount={src.amount} rate={src.rate} rateNote={src.rateDate ?? "paid"} pln={src.cost} />
               ))}
-              <BRow strong label="Cost" amount={x.amount} pln={x.cost} />
-              <BRow strong label="Result" pln={x.result} cls={signClass(x.result)} />
+              <BRow sep label="Result" pln={x.result} cls={signClass(x.result)} />
             </Breakdown>
           </td>
         </tr>

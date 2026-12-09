@@ -2585,14 +2585,19 @@ test.describe("tax", () => {
     await r.click();
     const details = g.locator("tr.sale-pair");
     await expect(details).toContainText("Last coupon (2026-11-15)");
-    await expect(details).toContainText("Bought 2026-01-06 (settled 2026-01-07), 3 at 100,5%");
-    await expect(details.locator("tr", { hasText: "accrued interest paid" })).toContainText("12,00");
-    await expect(details.locator("tr", { hasText: "Result in USD" })).toContainText("30,75"); // 3 063,75 − 3 033,00
+    // One row per purchase: its total, what it is made of under it, at its own rate.
+    const lot = details.locator("tr", { hasText: "Bought 2026-01-06, 3 at 100,5%" });
+    await expect(lot).toContainText(/settled 2026-01-07 · price 3\s018,00 \+ accrued interest 12,00 \+ commission 3,00/);
+    await expect(lot).toContainText(/3\s033,00/);
+    await expect(details.locator("tr.head", { hasText: "Cost" })).toContainText(/12\s435,30/);
+    await expect(details.locator("tr.result")).toContainText("30,75"); // in USD: 3 063,75 − 3 033,00
     const bill = g.locator('[data-kind="DISCOUNT"]');
     await expect(bill).toContainText("72,20 zł");
     await bill.click();
-    await expect(details.locator("tr", { hasText: /^Cost/ })).toContainText("981,00"); // price and commission: both deducted
-    await expect(details.locator("tr", { hasText: "Discount" })).toContainText("3,8000");
+    await expect(details.locator("tr.head", { hasText: "Cost" })).toContainText("981,00"); // price and commission: both deducted
+    await expect(details.locator("tr", { hasText: "Bought 2026-02-02" })).toContainText("price 980,00 + commission 1,00");
+    await expect(details.locator("tr.result")).toContainText("Discount");
+    await expect(details.locator("tr.result")).toContainText("3,8000");
     await expect(g.locator("tfoot")).toContainText("13,72 zł");
     // PIT-36: how the value was set and where the dollars came from.
     const cur = page.getByTestId("tax-currency");
