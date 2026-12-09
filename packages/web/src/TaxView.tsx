@@ -371,8 +371,16 @@ function BRow({
         {label}
         {note && <div className="sub muted">{note}</div>}
       </td>
-      <td>{amount === undefined || amount === null ? "" : fmtNum(amount, 2)}</td>
       <td>
+        {amount === undefined || amount === null ? "" : fmtNum(amount, 2)}
+        {rate !== undefined && rate !== null && (
+          <div className="sub muted ph-only rate-under">
+            × {Number.isNaN(rate) ? "?" : fmtNum(rate, 4)}
+            {rateNote && <div>{rateNote}</div>}
+          </div>
+        )}
+      </td>
+      <td className="ph-hide">
         {rate === undefined || rate === null ? (
           ""
         ) : (
@@ -398,7 +406,7 @@ function Breakdown({ currency, children }: { currency: string; children: ReactNo
           <tr>
             <th className="left" />
             <th>{currency}</th>
-            <th>{currency === "PLN" ? "" : "Rate"}</th>
+            <th className="ph-hide">{currency === "PLN" ? "" : "Rate"}</th>
             <th>PLN</th>
           </tr>
         </thead>
@@ -600,7 +608,10 @@ function CurrencyRows({ x, open, toggle }: { x: CurrencyDisposal; open: boolean;
             {x.account}
           </div>
         </td>
-        <td>{fmtMoney(x.amount, x.currency)}</td>
+        <td>
+          {fmtNum(x.amount, 2)}
+          <span className="cur-code"> {x.currency}</span>
+        </td>
         <td className="ph-hide">{fmtPln(x.proceeds)}</td>
         <td className="ph-hide">{fmtPln(x.cost)}</td>
         <td className={signClass(x.result)}>{fmtPln(x.result)}</td>

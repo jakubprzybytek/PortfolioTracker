@@ -1324,6 +1324,9 @@ tr.sale-pair .tax-breakdown tr.sub-row td:first-child { padding-left: 22px; colo
 @media (max-width: 720px) {
   .tax-section .ph-hide { display: none; }
   .tax-section .ph-only { display: inline; }
+  .tax-section .rate-under.ph-only { display: block; white-space: nowrap; }
+  .tax-cur .cur-code { display: block; font-size: var(--fs-12); color: var(--muted); }
+  .tax-cur td.what, .tax-g td.instrument { overflow-wrap: anywhere; }
   .tax-g, .tax-cur { width: 100%; }
   .tax-g td.instrument, .tax-cur td.what { min-width: 0; }
   .tax-g td .sub { white-space: normal; }
