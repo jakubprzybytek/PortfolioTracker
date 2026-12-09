@@ -1,5 +1,5 @@
-import { type ReactNode, useState } from "react";
-import type { Converted, IncomeTax, SaleTax, TaxLot, TaxMode, TaxReport, TaxYear } from "@portfolio/core";
+import { Fragment, type ReactNode, useState } from "react";
+import type { Converted, CurrencyDisposal, IncomeTax, SaleTax, TaxLot, TaxMode, TaxReport, TaxYear } from "@portfolio/core";
 import { countryName } from "@portfolio/core/tax/country";
 import { defaultTaxMode, TAX_MODE_LABELS, TAX_MODES } from "@portfolio/core/tax/taxMode";
 import { apiSend } from "./api.ts";
@@ -227,19 +227,17 @@ function YearReport({ y }: { y: TaxYear }) {
         ) : (
           <>
             <dl className="facts tax-fields">
-              <Field no="" label="Dochód za granicą (income abroad)" value={fmtPln(g.abroad.income)} />
               <Field no="poz. 47" label="Podatek 19% od dochodów za granicą (tax on income abroad, up to the grosz)" value={fmtPln(g.abroad.tax)} />
               <Field no="poz. 48" label="Podatek zapłacony za granicą (foreign tax credited)" value={fmtPln(g.abroad.credit)} />
               <Field no="poz. 49" label="Różnica (to pay)" value={fmtPln(g.abroad.due)} />
               {g.poland.income > 0 && <Field no="poz. 46" label="Podatek od dochodów w Polsce bez płatnika (Polish income, no payer)" value={fmtPln(g.poland.tax)} />}
             </dl>
             <p className="muted pit-note">
-              Each income below in its own currency; the NBP rate (of the working day before) and złoty only where the amount is converted. Foreign tax is credited up to 19% of
-              each income, and only where it was withheld in line with the treaty. A year with this income but no sales goes on PIT-36 instead (the same amounts).
+              All in złoty, each amount at the NBP rate of the working day before it; a bill's discount is converted once, at the rate before its redemption. Click a row for its
+              amounts in their own currency. Foreign tax is credited up to 19% of each income, and only where it was withheld in line with the treaty. A year with this income but no
+              sales goes on PIT-36 instead (the same amounts).
             </p>
-            {y.income.map((i) => (
-              <IncomeBreakdown key={i.id} i={i} />
-            ))}
+            <IncomeTable y={y} open={open} toggle={toggle} />
           </>
         )}
       </section>
@@ -261,30 +259,20 @@ function YearReport({ y }: { y: TaxYear }) {
               your own account elsewhere doesn't. A deposit counts at the NBP rate: if you bought the currency in a bank, its real cost is what you paid.
             </p>
             <div className="table-wrap">
-              <table className="static compact" data-testid="tax-currency-table">
+              <table className="static compact tax-cur" data-testid="tax-currency-table">
                 <thead>
                   <tr>
-                    <th className="left">Date</th>
+                    <th className="left ph-hide">Date</th>
                     <th className="left">What</th>
                     <th>Amount</th>
-                    <th>Value</th>
-                    <th>Cost</th>
+                    <th className="ph-hide">Value</th>
+                    <th className="ph-hide">Cost</th>
                     <th>Result</th>
                   </tr>
                 </thead>
                 <tbody>
                   {y.currency.map((x) => (
-                    <tr key={`${x.id}|${x.currency}`}>
-                      <td className="left">{x.date}</td>
-                      <td className="left">
-                        {x.what}
-                        <div className="sub muted">{x.account}</div>
-                      </td>
-                      <td>{fmtMoney(x.amount, x.currency)}</td>
-                      <td>{fmtPln(x.proceeds)}</td>
-                      <td>{fmtPln(x.cost)}</td>
-                      <td className={signClass(x.result)}>{fmtPln(x.result)}</td>
-                    </tr>
+                    <CurrencyRows key={`${x.id}|${x.currency}`} x={x} open={open === `cur|${x.id}|${x.currency}`} toggle={() => toggle(`cur|${x.id}|${x.currency}`)} />
                   ))}
                 </tbody>
               </table>
@@ -358,12 +346,25 @@ function SaleRows({ s, open, toggle }: { s: SaleTax; open: boolean; toggle: () =
   );
 }
 
-/** "97.823%", "1 000,00 USD": a purchase's clean price. */
+/** " at 97.823%": a purchase's clean price, % of nominal. */
 const priceOf = (l: TaxLot) => (l.price === undefined ? "" : ` at ${fmtNum(l.price, l.price % 1 === 0 ? 0 : Math.min(4, String(l.price).split(".")[1]?.length ?? 0))}%`);
+const sum = (vs: number[]) => Math.round(vs.reduce((a, b) => a + b, 0) * 100) / 100;
 
-/** One row of a breakdown: what it is, the amount in its currency, and the NBP rate and złoty only where it is converted. */
-function BRow({ label, amount, c, pln, cls = "", strong = false, indent = false, note }: { label: ReactNode; amount?: number | null; c?: Converted; pln?: number | null; cls?: string; strong?: boolean; indent?: boolean; note?: ReactNode }) {
-  const value = pln ?? c?.pln;
+/**
+ * One row of a breakdown: what it is, the amount in its currency, and the rate and złoty only where it is converted.
+ * The rate's note: the NBP table's day, or "paid" for what was actually paid.
+ */
+function BRow({
+  label,
+  amount,
+  rate,
+  rateNote,
+  pln,
+  cls = "",
+  strong = false,
+  indent = false,
+  note,
+}: { label: ReactNode; amount?: number | null; rate?: number | null; rateNote?: string | null; pln?: number | null; cls?: string; strong?: boolean; indent?: boolean; note?: ReactNode }) {
   return (
     <tr className={`${strong ? "total" : ""}${indent ? " sub-row" : ""}`}>
       <td className="left wrap">
@@ -372,117 +373,259 @@ function BRow({ label, amount, c, pln, cls = "", strong = false, indent = false,
       </td>
       <td>{amount === undefined || amount === null ? "" : fmtNum(amount, 2)}</td>
       <td>
-        {c && c.currency !== "PLN" ? (
-          <span title={`NBP table A mid rate of ${c.rateDate ?? "?"}, the working day before`}>
-            {Number.isNaN(c.rate) ? "?" : fmtNum(c.rate, 4)}
-            <div className="sub muted">{c.rateDate}</div>
-          </span>
-        ) : (
+        {rate === undefined || rate === null ? (
           ""
+        ) : (
+          <span title={rateNote && rateNote !== "paid" ? `NBP table A mid rate of ${rateNote}, the working day before` : "what was actually paid per unit"}>
+            {Number.isNaN(rate) ? "?" : fmtNum(rate, 4)}
+            {rateNote && <div className="sub muted">{rateNote}</div>}
+          </span>
         )}
       </td>
-      <td className={cls}>{value === undefined || value === null ? "" : fmtPln(value)}</td>
+      <td className={cls}>{pln === undefined || pln === null ? "" : fmtPln(pln)}</td>
     </tr>
   );
 }
+/** A converted amount's columns. */
+const conv = (c: Converted) => (c.currency === "PLN" ? { amount: c.amount, pln: c.pln } : { amount: c.amount, rate: c.rate, rateNote: c.rateDate, pln: c.pln });
 
-/** A purchase as the cost of a redemption: clean price, accrued interest paid, commission, and their total at the purchase's rate. */
-function LotCost({ l, withFee, only }: { l: TaxLot; withFee: boolean; only: boolean }) {
+/** The breakdown table: a label column, the currency's, the rate's and złoty's. */
+function Breakdown({ currency, children }: { currency: string; children: ReactNode }) {
+  return (
+    <div className="table-wrap">
+      <table className="static compact tax-breakdown">
+        <thead>
+          <tr>
+            <th className="left" />
+            <th>{currency}</th>
+            <th>{currency === "PLN" ? "" : "Rate"}</th>
+            <th>PLN</th>
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A purchase as the cost of a redemption: clean price, accrued interest paid, commission, and their total at the purchase's rate (a bill's: in its currency only). */
+function LotCost({ l, converted }: { l: TaxLot; converted: boolean }) {
   const clean = l.cost.amount - l.fee - l.accrued;
+  const parts = [l.accrued !== 0, l.fee !== 0].filter(Boolean).length;
+  const head = `Bought ${l.buyDate}${l.settleDate !== l.buyDate ? ` (settled ${l.settleDate})` : ""}, ${qty(l.quantity)}${priceOf(l)}`;
+  if (parts === 0) return <BRow indent label={head} amount={l.cost.amount} {...(converted ? { rate: l.cost.rate, rateNote: l.cost.rateDate, pln: l.cost.pln } : {})} />;
   return (
     <>
-      <BRow label={`${only ? "Cost: bought" : "Bought"} ${l.buyDate}${l.settleDate !== l.buyDate ? ` (settled ${l.settleDate})` : ""}, ${qty(l.quantity)}${priceOf(l)}`} />
-      <BRow indent label="price" amount={clean} />
-      {l.accrued !== 0 && <BRow indent label="accrued interest paid" amount={l.accrued} />}
-      {withFee && l.fee !== 0 && <BRow indent label="commission" amount={l.fee} />}
-      <BRow indent={!only} strong={only} label={only ? "Cost" : "cost"} amount={withFee ? l.cost.amount : clean + l.accrued} c={withFee ? l.cost : undefined} />
+      <BRow indent label={head} />
+      <BRow indent label="· price" amount={clean} />
+      {l.accrued !== 0 && <BRow indent label="· accrued interest paid" amount={l.accrued} />}
+      {l.fee !== 0 && <BRow indent label="· commission" amount={l.fee} />}
+      <BRow indent label="· together" amount={l.cost.amount} {...(converted ? { rate: l.cost.rate, rateNote: l.cost.rateDate, pln: l.cost.pln } : {})} />
     </>
   );
 }
 
-/** One income of section G, broken down: what came in, what it cost, the result and its tax. */
-function IncomeBreakdown({ i }: { i: IncomeTax }) {
+/** What a section G row is made of, in its own currency: what came in, what it cost, the tax withheld abroad. */
+function IncomeDetails({ i }: { i: IncomeTax }) {
   const cur = i.discount?.currency ?? i.parts[0]?.value.currency ?? "PLN";
   const lots = i.lots ?? [];
-  const result = i.loss ?? i.income;
-  const floored = i.loss !== undefined ? "a loss counts as 0" : undefined;
-  let body: ReactNode;
+  const each = (label: string) => (label === "Redeemed" ? `Redeemed, ${qty(i.quantity ?? 0)} × ${fmtNum((i.parts[0]?.value.amount ?? 0) / (i.quantity || 1), 2)}` : label);
+  let rows: ReactNode;
   if (i.kind === "DISCOUNT" && i.discount) {
-    const repaid = i.parts[0]?.value.amount ?? 0;
-    const fees = lots.reduce((s, l) => s + l.fee, 0);
-    body = (
+    // R6: one rate, the redemption's, for the amount redeemed, the cost and the discount.
+    const d = i.discount;
+    const paid = sum([...lots.map((l) => l.cost.amount), i.fee?.amount ?? 0]);
+    rows = (
       <>
-        <BRow label={`Redeemed, ${qty(i.quantity ?? 0)} × ${fmtNum(repaid / (i.quantity || 1), 2)}`} amount={repaid} />
-        {lots.map((l, k) => (
-          <BRow key={k} indent label={`Bought ${l.buyDate}, ${qty(l.quantity)}${priceOf(l)}`} amount={l.cost.amount - l.fee} />
+        {i.parts.map((p) => (
+          <BRow key={p.label} label={each(p.label)} {...conv(p.value)} />
         ))}
-        <BRow strong label="Cost: the price paid" amount={repaid - i.discount.amount} note={fees ? `the commissions (${fmtMoney(fees, cur)}) don't count for a discount` : undefined} />
-        <BRow strong label="Discount, converted once" amount={i.discount.amount} c={i.discount} cls={signClass(result)} note={floored} />
+        {lots.map((l, k) => (
+          <LotCost key={k} l={l} converted={false} />
+        ))}
+        {i.fee && <BRow indent label="Redemption's commission" amount={i.fee.amount} />}
+        <BRow strong label="Cost" amount={paid} rate={d.rate} rateNote={d.rateDate} pln={i.costs} />
+        <BRow strong label="Discount" amount={d.amount} rate={d.rate} rateNote={d.rateDate} pln={d.pln} cls={signClass(d.pln)} note="a bill's discount is converted once, at the rate before its redemption" />
       </>
     );
   } else if (i.kind === "REDEMPTION") {
-    const received = i.parts.reduce((s, p) => s + p.value.amount, 0);
-    const receivedPln = i.parts.reduce((s, p) => s + p.value.pln, 0);
-    const costs = lots.reduce((s, l) => s + l.cost.amount, 0) + (i.fee?.amount ?? 0);
-    const costsPln = lots.reduce((s, l) => s + l.cost.pln, 0) + (i.fee?.pln ?? 0);
-    const sameCurrency = lots.every((l) => l.cost.currency === cur);
-    body = (
+    // R5: each amount at its own day's rate.
+    const same = lots.every((l) => l.cost.currency === cur) && i.parts.every((p) => p.value.currency === cur);
+    const inCur = same ? sum(i.parts.map((p) => p.value.amount)) - sum([...lots.map((l) => l.cost.amount), i.fee?.amount ?? 0]) : null;
+    rows = (
       <>
         {i.parts.map((p) => (
-          <BRow key={p.label} label={p.label === "Repaid" ? `Repaid, ${qty(i.quantity ?? 0)} × ${fmtNum(p.value.amount / (i.quantity || 1), 2)}` : p.label} amount={p.value.amount} c={p.value} />
+          <BRow key={p.label} label={each(p.label)} {...conv(p.value)} />
         ))}
-        <BRow strong label="Received" amount={received} pln={receivedPln} />
+        {i.parts.length > 1 && <BRow strong label="Proceeds" amount={same ? sum(i.parts.map((p) => p.value.amount)) : null} pln={i.proceeds} />}
         {lots.map((l, k) => (
-          <LotCost key={k} l={l} withFee only={lots.length === 1 && !i.fee} />
+          <LotCost key={k} l={l} converted />
         ))}
-        {i.fee && <BRow label="Redemption's commission" amount={i.fee.amount} c={i.fee} />}
-        {(lots.length > 1 || i.fee) && <BRow strong label="Cost" amount={sameCurrency ? costs : null} pln={costsPln} />}
-        <BRow
-          strong
-          label="Result"
-          amount={sameCurrency ? received - costs : null}
-          pln={result}
-          cls={signClass(result)}
-          note={[sameCurrency ? `in ${cur} for comparison; the złoty result takes each amount at its own day's rate` : "", floored].filter(Boolean).join(" · ") || undefined}
-        />
+        {i.fee && <BRow indent label="Redemption's commission" {...conv(i.fee)} />}
+        <BRow strong label="Cost" amount={same ? sum([...lots.map((l) => l.cost.amount), i.fee?.amount ?? 0]) : null} pln={i.costs} />
+        {inCur !== null && <BRow label={`Result in ${cur}`} amount={Math.round(inCur * 100) / 100} note="for comparison: the złoty result takes each amount at its own day's rate" />}
       </>
     );
   } else {
     const what = i.kind === "COUPON" ? "Coupon" : i.kind === "DIVIDEND" ? "Dividend" : "Interest";
-    body = i.parts[0] && <BRow strong label={`${what}${i.withheld?.length ? " (gross, before tax withheld)" : ""}`} amount={i.parts[0].value.amount} c={i.parts[0].value} />;
+    rows = i.parts[0] && <BRow label={`${what}${i.withheld?.length ? ", gross" : ""}`} {...conv(i.parts[0].value)} />;
   }
   return (
-    <div className="tax-item" data-testid="tax-income-row" data-kind={i.kind}>
-      <h4>
-        <InstrumentLabel code={i.code} name={i.name} />{" "}
-        <span className="muted">
-          · {KIND_LABELS[i.kind]} · {i.date}
-          {i.country ? ` · ${i.country}` : ""} · {i.account}
-        </span>
-        {i.problems.length > 0 && <span className="flag">check</span>}
-      </h4>
-      <div className="table-wrap">
-        <table className="static compact tax-breakdown">
-          <thead>
-            <tr>
-              <th className="left" />
-              <th>{cur}</th>
-              <th>NBP rate</th>
-              <th>PLN</th>
-            </tr>
-          </thead>
-          <tbody>
-            {body}
-            <BRow strong label="Income" pln={i.income} cls={signClass(i.income)} />
-            <BRow label="Tax 19%" pln={i.tax} />
-            {(i.withheld ?? []).map((w, k) => (
-              <BRow key={k} label="Tax withheld abroad" amount={w.amount} c={w} />
-            ))}
-            {i.foreignTax > 0 && <BRow label="Credited (up to 19% of the income)" pln={i.credit} />}
-          </tbody>
-        </table>
-      </div>
+    <>
+      <Breakdown currency={cur}>
+        {rows}
+        {(i.withheld ?? []).map((w, k) => (
+          <BRow key={`w${k}`} label="Tax withheld abroad" {...conv(w)} />
+        ))}
+        {i.foreignTax > 0 && <BRow label="Credited" pln={i.credit} note={`up to 19% of the income (${fmtPln(i.tax)})`} />}
+      </Breakdown>
       <Problems list={i.problems} />
+    </>
+  );
+}
+
+/** Section G: one row per income (PLN), folding out into its amounts in their own currency; totals per poz. */
+function IncomeTable({ y, open, toggle }: { y: TaxYear; open: string | null; toggle: (id: string) => void }) {
+  const credits = y.income.some((i) => i.foreignTax > 0);
+  const cols = credits ? 7 : 6;
+  const abroad = y.income.filter((i) => i.country !== "PL");
+  const poland = y.income.filter((i) => i.country === "PL");
+  const g = y.sectionG;
+  const total = (label: ReactNode, items: IncomeTax[], tax: number, credit: number | null) => (
+    <tr className="total">
+      <td className="left">{label}</td>
+      <td className="ph-hide" />
+      <td className="ph-hide">{fmtPln(sum(items.map((i) => i.proceeds)))}</td>
+      <td className="ph-hide">{fmtPln(sum(items.map((i) => i.costs)))}</td>
+      <td>{fmtPln(sum(items.map((i) => i.income)))}</td>
+      <td>{fmtPln(tax)}</td>
+      {credits && <td className="ph-hide">{credit === null ? "" : fmtPln(credit)}</td>}
+    </tr>
+  );
+  return (
+    <div className="table-wrap">
+      <table className="static tax-g" data-testid="tax-income">
+        <thead>
+          <tr>
+            <th className="left">Bond</th>
+            <th className="left ph-hide">Date</th>
+            <th className="ph-hide">Proceeds</th>
+            <th className="ph-hide">Costs</th>
+            <th>Income</th>
+            <th>Tax 19%</th>
+            {credits && <th className="ph-hide">Credited</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {y.income.map((i) => {
+            const id = `g|${i.id}`;
+            const isOpen = open === id;
+            return (
+              <Fragment key={i.id}>
+                <tr className={`clickable${isOpen ? " selected" : ""}`} onClick={() => toggle(id)} aria-expanded={isOpen} data-testid="tax-income-row" data-kind={i.kind}>
+                  <td className="left instrument">
+                    <span className="caret" aria-hidden>
+                      {isOpen ? "▾" : "▸"}
+                    </span>{" "}
+                    <InstrumentLabel code={i.code} name={i.name} />
+                    <div className="sub muted">
+                      {KIND_LABELS[i.kind]}
+                      <span className="ph-only"> · {i.date}</span>
+                      {i.country ? ` · ${i.country}` : ""} · {i.account}
+                      {i.problems.length > 0 && <span className="flag">check</span>}
+                    </div>
+                  </td>
+                  <td className="left ph-hide">{i.date}</td>
+                  <td className="ph-hide">{fmtPln(i.proceeds)}</td>
+                  <td className="ph-hide">{i.costs ? fmtPln(i.costs) : "–"}</td>
+                  <td className={signClass(i.income)}>
+                    {fmtPln(i.income)}
+                    {i.loss !== undefined && <div className="sub muted">loss {fmtPln(i.loss)} counts as 0</div>}
+                  </td>
+                  <td>{fmtPln(i.tax)}</td>
+                  {credits && <td className="ph-hide">{i.foreignTax ? fmtPln(i.credit) : "–"}</td>}
+                </tr>
+                {isOpen && (
+                  <tr className="sale-pair">
+                    <td className="left" colSpan={cols}>
+                      <IncomeDetails i={i} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          {abroad.length > 0 &&
+            total(
+              <>
+                {poland.length > 0 ? "Abroad" : "Total"}
+                <div className="sub muted">tax: 19% of the total, rounded up to the grosz (poz. 47){credits ? "; credited: poz. 48" : ""}</div>
+              </>,
+              abroad,
+              g.abroad.tax,
+              g.abroad.credit,
+            )}
+          {poland.length > 0 &&
+            total(
+              <>
+                Poland, no payer
+                <div className="sub muted">poz. 46</div>
+              </>,
+              poland,
+              g.poland.tax,
+              null,
+            )}
+        </tfoot>
+      </table>
     </div>
+  );
+}
+
+/** A PIT-36 row: the foreign cash that left, folding out into how its value was set and the inflows its cost came from. */
+function CurrencyRows({ x, open, toggle }: { x: CurrencyDisposal; open: boolean; toggle: () => void }) {
+  const v = x.value;
+  return (
+    <>
+      <tr className={`clickable${open ? " selected" : ""}`} onClick={toggle} aria-expanded={open} data-testid="tax-currency-row">
+        <td className="left ph-hide">{x.date}</td>
+        <td className="left what">
+          <span className="caret" aria-hidden>
+            {open ? "▾" : "▸"}
+          </span>{" "}
+          {x.what}
+          <div className="sub muted">
+            <span className="ph-only">{x.date} · </span>
+            {x.account}
+          </div>
+        </td>
+        <td>{fmtMoney(x.amount, x.currency)}</td>
+        <td className="ph-hide">{fmtPln(x.proceeds)}</td>
+        <td className="ph-hide">{fmtPln(x.cost)}</td>
+        <td className={signClass(x.result)}>{fmtPln(x.result)}</td>
+      </tr>
+      {open && (
+        <tr className="sale-pair">
+          <td className="left" colSpan={6}>
+            <Breakdown currency={x.currency}>
+              {v.received && v.received.currency === "PLN" ? (
+                <BRow strong label={`Value: received ${fmtMoney(v.received.amount, "PLN")}`} amount={x.amount} rate={x.amount ? x.proceeds / x.amount : null} rateNote="paid" pln={x.proceeds} />
+              ) : v.received ? (
+                <BRow strong label={`Value: received ${fmtMoney(v.received.amount, v.received.currency)}, at its NBP rate ${fmtNum(v.rate ?? Number.NaN, 4)} (${v.rateDate ?? "?"})`} amount={x.amount} pln={x.proceeds} />
+              ) : (
+                <BRow strong label="Value" amount={x.amount} rate={v.rate} rateNote={v.rateDate} pln={x.proceeds} />
+              )}
+              <BRow label={`Cost: where the ${x.currency} came from (oldest first)`} />
+              {x.sources.map((src, k) => (
+                <BRow key={k} indent label={src.date ? `${src.what}, ${src.date}` : src.what} amount={src.amount} rate={src.rate} rateNote={src.rateDate ?? "paid"} pln={src.cost} />
+              ))}
+              <BRow strong label="Cost" amount={x.amount} pln={x.cost} />
+              <BRow strong label="Result" pln={x.result} cls={signClass(x.result)} />
+            </Breakdown>
+          </td>
+        </tr>
+      )}
+    </>
   );
 }

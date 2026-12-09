@@ -95,17 +95,21 @@ export interface IncomeTax {
   country: string | null;
   date: IsoDate;
   quantity?: number;
-  /** What came in, each on its own day: the coupon (gross), or the redemption and its last coupon. */
+  /** What came in, each on its own day: the coupon (gross), or the redemption (before its commission and tax) and its last coupon. */
   parts: { label: string; value: Converted }[];
+  /** PLN: what came in (the parts); a bill's at the rate before its redemption. */
+  proceeds: number;
+  /** PLN: what is deducted (the purchases with accrued interest and commissions, the redemption's commission); 0 for a coupon, interest or dividend. A bill's at the rate before its redemption. */
+  costs: number;
   /** Redemptions: the purchases (FIFO). */
   lots?: TaxLot[];
-  /** Bills: the discount in the bill's currency, converted once. */
+  /** Bills: the discount in the bill's currency (redeemed − purchases and commissions), converted once. */
   discount?: Converted;
   /** Redemptions: the redemption's own commission, deducted. */
   fee?: Converted;
   /** Tax withheld abroad, each at the rate before it was paid (a refund negative). */
   withheld?: Converted[];
-  /** PLN; never below 0 (a redemption at a loss is no income, R5). */
+  /** PLN, `proceeds − costs`; never below 0 (a redemption at a loss is no income, R5). */
   income: number;
   /** The result before the zero floor, when it was a loss. */
   loss?: number;
@@ -116,6 +120,18 @@ export interface IncomeTax {
   /** What of it is credited: up to 19 % of the income, none where the treaty exempts the income. */
   credit: number;
   problems: string[];
+}
+
+/** Where some of the foreign cash that left came from (FIFO): an inflow's part and its PLN cost. */
+export interface CashSource {
+  /** The day it came in; null for currency missing from the accounts (counted at its own value). */
+  date: IsoDate | null;
+  what: string;
+  amount: number;
+  cost: number;
+  /** PLN per unit: the NBP rate of `rateDate`, or (no `rateDate`) what was actually paid for it. */
+  rate: number;
+  rateDate: IsoDate | null;
 }
 
 /** Foreign cash leaving the pool (PIT-36, "other sources"). */
@@ -129,6 +145,10 @@ export interface CurrencyDisposal {
   what: string;
   /** Its PLN value: what was received for it, or the NBP rate of the day before. */
   proceeds: number;
+  /** How `proceeds` was set: the NBP rate (and its day) applied, and for an exchange what came in for it. */
+  value: { rate: number | null; rateDate: IsoDate | null; received?: { amount: number; currency: string } };
+  /** The inflows its units came from (FIFO), whose costs add up to `cost`. */
+  sources: CashSource[];
   /** FIFO cost of those units, PLN. */
   cost: number;
   result: number;
@@ -175,10 +195,14 @@ interface Lot {
   rateDate: IsoDate | null;
 }
 
-/** Pool lot of foreign cash: units and their PLN cost. */
+/** Pool lot of foreign cash: units, their PLN cost, and where they came from. */
 interface CashLot {
   amount: number;
   cost: number;
+  date: IsoDate;
+  what: string;
+  /** The NBP rate's day when the cost is an NBP value; null when it is what was paid. */
+  rateDate: IsoDate | null;
 }
 
 const isIncome = (t: TransactionItem) => t.type === "COUPON" || t.type === "DIVIDEND" || (t.type === "INTEREST" && t.amount > 0);
@@ -253,10 +277,11 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
   }
   // Withholding tax: by its ISIN (field or note), else the one income of that account, day and currency.
   const incomeRows = txs.filter((t) => isIncome(t) && !isSaleAccrued(t));
-  const taxOf = new Map<string, TransactionItem[]>(); // income row id → TAX rows
+  const taxTargets = [...incomeRows, ...txs.filter((t) => t.type === "REDEMPTION" && t.isin)];
+  const taxOf = new Map<string, TransactionItem[]>(); // income or redemption row id → TAX rows
   for (const t of txs.filter((x) => x.type === "TAX")) {
     const isin = t.isin ?? ISIN_IN_TEXT.exec(t.note ?? "")?.[1];
-    const pool = incomeRows.filter((i) => i.account === t.account && i.currency === t.currency);
+    const pool = taxTargets.filter((i) => i.account === t.account && i.currency === t.currency);
     const target = isin
       ? pool.filter((i) => i.isin === isin && Math.abs(daysBetween(i.date, t.date)) <= MATCH_DAYS).sort((a, b) => Math.abs(daysBetween(a.date, t.date)) - Math.abs(daysBetween(b.date, t.date)))[0]
       : (() => {
@@ -291,11 +316,10 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
   const lots = new Map<string, Lot[]>();
   const sales: SaleTax[] = [];
   const income: IncomeTax[] = [];
-  const take = (key: string, quantity: number): { taken: TaxLot[]; short: number; paidNoFee: number } => {
+  const take = (key: string, quantity: number): { taken: TaxLot[]; short: number } => {
     const open = lots.get(key) ?? [];
     let left = quantity;
     const taken: TaxLot[] = [];
-    let paidNoFee = 0;
     while (left > EPS && open.length) {
       const l = open[0]!;
       const q = Math.min(left, l.quantity);
@@ -312,7 +336,6 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
         ...(l.price !== undefined ? { price: l.price } : {}),
         cost: { amount: round2(paid), currency: l.currency, rate: l.rate, rateDate: l.rateDate, pln: round2(paid * l.rate) },
       });
-      paidNoFee += paid - fee;
       l.paid -= paid;
       l.fee -= fee;
       l.accrued -= accrued;
@@ -320,7 +343,7 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
       left -= q;
       if (l.quantity <= EPS) open.shift();
     }
-    return { taken, short: left > EPS ? round6(left) : 0, paidNoFee };
+    return { taken, short: left > EPS ? round6(left) : 0 };
   };
 
   for (const t of order) {
@@ -345,63 +368,55 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
       const cost = round2(taken.reduce((s, l) => s + l.cost.pln, 0) + feeC.pln);
       sales.push({ id: t.id, account: t.account, ...who, isin: t.isin, tradeDate: t.date, settleDate: day, quantity: t.quantity ?? 0, proceeds, accruedInterest: round2(accrued), fee: feeC, lots: taken, cost, income: round2(proceeds.pln - cost), problems: p });
     } else if (t.type === "REDEMPTION") {
+      // Both kinds: what came in (before the redemption's commission and tax), minus the purchases (price, accrued
+      // interest, commissions) and the redemption's commission; a loss counts as zero; tax withheld credited.
+      // They differ only where the law does: a coupon bond adds its last coupon and converts each amount on its own
+      // day (R5); a bill's discount is worked out in its currency and converted once (R6).
       const p: string[] = [];
-      const inst = instOf(t.isin);
-      const { taken, short, paidNoFee } = take(key, t.quantity ?? 0);
+      const bill = isZeroCoupon(instOf(t.isin), transactions);
+      const { taken, short } = take(key, t.quantity ?? 0);
       if (short) p.push(`${short} units redeemed weren't bought in this account: their cost is missing.`);
-      if (isZeroCoupon(inst, transactions)) {
-        // R6: the discount in the bill's currency, one rate (the day before redemption), no costs.
-        const repaid = t.amount + (t.fee ?? 0);
-        const native = repaid - paidNoFee;
-        const discount = convert(native, t.currency, t.date);
-        const value = discount.pln;
+      const last = bill ? undefined : lastCouponOf.get(t.id);
+      if (!bill && !last) p.push("No coupon found within 10 days of the redemption: if the last coupon was paid, it belongs here.");
+      const parts = [{ label: "Redeemed", value: convert(t.amount + (t.fee ?? 0) + (t.tax ?? 0), t.currency, t.date) }];
+      if (last) parts.push({ label: `Last coupon (${last.date})`, value: convert(last.amount + (last.tax ?? 0), last.currency, last.date) });
+      const fee = t.fee ? convert(t.fee, t.currency, t.date) : undefined;
+      let proceeds = round2(parts.reduce((s, x) => s + x.value.pln, 0));
+      let costs = round2(taken.reduce((s, l) => s + l.cost.pln, 0) + (fee?.pln ?? 0));
+      let discount: Converted | undefined;
+      if (bill) {
         if (taken.some((l) => l.cost.currency !== t.currency)) p.push(`Bought in another currency than it was redeemed in: the discount needs both in ${t.currency}.`);
-        income.push({
-          id: t.id,
-          kind: "DISCOUNT",
-          account: t.account,
-          ...who,
-          date: t.date,
-          quantity: t.quantity ?? 0,
-          parts: [{ label: "Redeemed", value: convert(repaid, t.currency, t.date) }],
-          lots: taken,
-          discount,
-          income: Math.max(0, value),
-          ...(value < 0 ? { loss: value } : {}),
-          tax: round2(Math.max(0, value) * TAX_RATE),
-          foreignTax: 0,
-          credit: 0,
-          problems: p,
-        });
-      } else {
-        // R5: the amount repaid and the last coupon, each at its own rate, minus the purchases (accrued interest and commissions in).
-        const last = lastCouponOf.get(t.id);
-        const parts = [{ label: "Repaid", value: convert(t.amount + (t.fee ?? 0), t.currency, t.date) }];
-        if (last) parts.push({ label: `Last coupon (${last.date})`, value: convert(last.amount + (last.tax ?? 0), last.currency, last.date) });
-        else p.push("No coupon found within 10 days of the redemption: if the last coupon was paid, it belongs here.");
-        const feeC = t.fee ? convert(t.fee, t.currency, t.date) : undefined;
-        const value = round2(parts.reduce((s, x) => s + x.value.pln, 0) - taken.reduce((s, l) => s + l.cost.pln, 0) - (feeC?.pln ?? 0));
-        const foreignTax = last ? withheldPln(last) : 0;
-        const inc = Math.max(0, value);
-        income.push({
-          id: t.id,
-          kind: "REDEMPTION",
-          account: t.account,
-          ...who,
-          date: t.date,
-          quantity: t.quantity ?? 0,
-          parts,
-          lots: taken,
-          ...(feeC ? { fee: feeC } : {}),
-          ...(last && withheldParts(last).length ? { withheld: withheldParts(last) } : {}),
-          income: inc,
-          ...(value < 0 ? { loss: value } : {}),
-          tax: round2(inc * TAX_RATE),
-          foreignTax,
-          credit: creditOf("REDEMPTION", who.country, foreignTax, inc, p),
-          problems: p,
-        });
+        const paid = taken.reduce((s, l) => s + l.cost.amount, 0) + (fee?.amount ?? 0);
+        discount = convert(parts[0]!.value.amount - paid, t.currency, t.date);
+        proceeds = parts[0]!.value.pln;
+        costs = round2(proceeds - discount.pln); // at the same rate, so that proceeds − costs is the discount converted
       }
+      const value = round2(proceeds - costs);
+      const withheld = [...withheldParts(t), ...(last ? withheldParts(last) : [])];
+      const foreignTax = round2(withheld.reduce((s, c) => s + c.pln, 0));
+      const inc = Math.max(0, value);
+      const kind: IncomeKind = bill ? "DISCOUNT" : "REDEMPTION";
+      income.push({
+        id: t.id,
+        kind,
+        account: t.account,
+        ...who,
+        date: t.date,
+        quantity: t.quantity ?? 0,
+        parts,
+        proceeds,
+        costs,
+        lots: taken,
+        ...(discount ? { discount } : {}),
+        ...(fee ? { fee } : {}),
+        ...(withheld.length ? { withheld } : {}),
+        income: inc,
+        ...(value < 0 ? { loss: value } : {}),
+        tax: round2(inc * TAX_RATE),
+        foreignTax,
+        credit: creditOf(kind, who.country, foreignTax, inc, p),
+        problems: p,
+      });
     } else if (t.type === "WRITE_OFF") {
       take(key, t.quantity ?? 0);
       problems.push(`${t.date} ${t.account}: write-off of ${who.code} left out (not a sale or redemption).`);
@@ -426,6 +441,8 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
       date: t.date,
       parts: [{ label: withheld(t) > 0 ? "Gross (before tax withheld)" : "Received", value: gross }],
       ...(withheldParts(t).length ? { withheld: withheldParts(t) } : {}),
+      proceeds: inc,
+      costs: 0,
       income: inc,
       tax: round2(inc * TAX_RATE),
       foreignTax,
@@ -438,16 +455,41 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
   const pool = new Map<string, CashLot[]>();
   const currency: CurrencyDisposal[] = [];
   const shortOf = new Set<string>();
-  const inflow = (c: string, amount: number, cost: number) => pool.set(c, [...(pool.get(c) ?? []), { amount, cost }]);
-  /** Takes `amount` of `c` from the pool (FIFO): the cost of what was there, and how much was missing. */
-  const outflow = (c: string, amount: number): { cost: number; short: number } => {
+  /** Where an inflow came from, for the sources of what later leaves. */
+  const inflowWhat = (t: TransactionItem): string => {
+    const code = t.isin ? label(t.isin).code : "";
+    switch (t.type) {
+      case "DEPOSIT":
+        return "deposit";
+      case "EXCHANGE":
+        return `exchanged from ${t.currency}`;
+      case "SELL":
+        return `sale of ${code}`;
+      case "REDEMPTION":
+        return `redemption of ${code}`;
+      case "COUPON":
+        return `coupon of ${code}`;
+      case "DIVIDEND":
+        return `dividend of ${code}`;
+      case "INTEREST":
+        return t.note ?? "interest";
+      default:
+        return t.note ?? t.type.toLowerCase();
+    }
+  };
+  const inflow = (c: string, amount: number, cost: number, date: IsoDate, what: string, rateDate: IsoDate | null) =>
+    pool.set(c, [...(pool.get(c) ?? []), { amount, cost, date, what, rateDate }]);
+  /** Takes `amount` of `c` from the pool (FIFO): the parts taken, their cost, and how much was missing. */
+  const outflow = (c: string, amount: number): { cost: number; short: number; sources: CashSource[] } => {
     const open = pool.get(c) ?? [];
     let left = amount;
     let cost = 0;
+    const sources: CashSource[] = [];
     while (left > EPS && open.length) {
       const l = open[0]!;
       const q = Math.min(left, l.amount);
       const part = l.cost * (q / l.amount);
+      sources.push({ date: l.date, what: l.what, amount: round2(q), cost: round2(part), rate: round6(part / q), rateDate: l.rateDate });
       cost += part;
       l.cost -= part;
       l.amount -= q;
@@ -455,12 +497,15 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
       if (l.amount <= EPS) open.shift();
     }
     if (left > 1e-6) shortOf.add(c);
-    return { cost, short: left > 1e-6 ? left : 0 };
+    return { cost, short: left > 1e-6 ? left : 0, sources };
   };
-  /** The PLN cost of `amount` leaving: the pool's FIFO cost, a missing part at its own value (no result on it). */
-  const costOut = (c: string, amount: number, proceeds: number) => {
-    const { cost, short } = outflow(c, amount);
-    return round2(cost + (amount > 0 ? (proceeds * short) / amount : 0));
+  /** Foreign cash leaving: its PLN value (as set), its FIFO cost and sources; a missing part counts at its own value (no result on it). */
+  const dispose = (t: TransactionItem, day: IsoDate, c: string, amount: number, what: string, proceeds: number, value: CurrencyDisposal["value"]) => {
+    const { cost, short, sources } = outflow(c, amount);
+    const shortCost = amount > 0 ? (proceeds * short) / amount : 0;
+    if (short) sources.push({ date: null, what: "not found in the accounts: counted at its own value", amount: round2(short), cost: round2(shortCost), rate: round6(shortCost / short), rateDate: null });
+    const total = round2(cost + shortCost);
+    currency.push({ id: t.id, account: t.account, date: day, currency: c, amount: round2(amount), what, proceeds, value, sources, cost: total, result: round2(proceeds - total) });
   };
   for (const t of order) {
     const day = effDate(t);
@@ -468,22 +513,28 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
     // Currency held as an instrument (bought for PLN at the broker's rate): its units are the cash.
     if (inst?.type === "CURRENCY" && inst.currency !== "PLN" && (t.type === "BUY" || t.type === "SELL")) {
       const q = t.quantity ?? 0;
-      if (t.type === "BUY") inflow(inst.currency, q, round2(t.currency === "PLN" ? -t.amount + (t.fee ?? 0) : convert(q, inst.currency, day).pln));
-      else {
-        const proceeds = round2(t.currency === "PLN" ? t.amount : convert(q, inst.currency, day).pln);
-        const cost = costOut(inst.currency, q, proceeds);
-        currency.push({ id: t.id, account: t.account, date: day, currency: inst.currency, amount: round2(q), what: t.note ?? "sold", proceeds, cost: round2(cost), result: round2(proceeds - cost) });
-      }
+      const nbp = convert(q, inst.currency, day);
+      if (t.type === "BUY") {
+        if (t.currency === "PLN") inflow(inst.currency, q, round2(-t.amount + (t.fee ?? 0)), day, "bought for PLN", null);
+        else inflow(inst.currency, q, nbp.pln, day, `bought for ${t.currency}`, nbp.rateDate);
+      } else if (t.currency === "PLN") dispose(t, day, inst.currency, q, t.note ?? "sold", round2(t.amount), { rate: null, rateDate: null, received: { amount: round2(t.amount), currency: "PLN" } });
+      else dispose(t, day, inst.currency, q, t.note ?? "sold", nbp.pln, { rate: nbp.rate, rateDate: nbp.rateDate });
       continue;
     }
     const effects: [string, number][] =
       t.type === "BUY" ? [[t.currency, t.amount - (t.fee ?? 0)]] : t.type === "EXCHANGE" ? [[t.currency, t.amount - (t.fee ?? 0)], [t.toCurrency ?? t.currency, t.toAmount ?? 0]] : [[t.currency, t.amount]];
     // An exchange's value: what came in (PLN as received; another currency at NBP), the same for both sides.
-    const exchangeValue = t.type === "EXCHANGE" ? (t.toCurrency === "PLN" ? (t.toAmount ?? 0) : convert(t.toAmount ?? 0, t.toCurrency ?? "PLN", day).pln) : 0;
+    const toPln = t.type === "EXCHANGE" && t.toCurrency !== "PLN" ? convert(t.toAmount ?? 0, t.toCurrency ?? "PLN", day) : undefined;
+    const exchangeValue = t.type === "EXCHANGE" ? (toPln ? toPln.pln : (t.toAmount ?? 0)) : 0;
     for (const [c, delta] of effects) {
       if (!c || c === "PLN" || Math.abs(delta) < EPS) continue;
       if (delta > 0) {
-        inflow(c, delta, t.type === "EXCHANGE" ? (t.currency === "PLN" ? -t.amount + (t.fee ?? 0) : exchangeValue) : convert(delta, c, day).pln);
+        if (t.type === "EXCHANGE" && t.currency === "PLN") inflow(c, delta, -t.amount + (t.fee ?? 0), day, inflowWhat(t), null);
+        else if (t.type === "EXCHANGE") inflow(c, delta, exchangeValue, day, inflowWhat(t), toPln?.rateDate ?? null);
+        else {
+          const v = convert(delta, c, day);
+          inflow(c, delta, v.pln, day, inflowWhat(t), v.rateDate);
+        }
         continue;
       }
       const out = -delta;
@@ -491,10 +542,13 @@ export function taxReport(input: { transactions: TransactionItem[]; instruments:
         outflow(c, out); // to your own account elsewhere: the currency stays yours, nothing is realised
         continue;
       }
-      const proceeds = round2(t.type === "EXCHANGE" ? exchangeValue : convert(out, c, day).pln);
-      const cost = costOut(c, out, proceeds);
       const what = t.type === "EXCHANGE" ? `exchanged for ${t.toCurrency}` : t.type === "BUY" ? `paid for ${label(t.isin).code}` : t.type === "FEE" ? `fee${t.note ? ` (${t.note})` : ""}` : t.type === "TAX" ? "tax withheld" : t.type.toLowerCase();
-      currency.push({ id: t.id, account: t.account, date: day, currency: c, amount: round2(out), what, proceeds, cost: round2(cost), result: round2(proceeds - cost) });
+      if (t.type === "EXCHANGE")
+        dispose(t, day, c, out, what, round2(exchangeValue), { rate: toPln ? toPln.rate : null, rateDate: toPln?.rateDate ?? null, received: { amount: round2(t.toAmount ?? 0), currency: t.toCurrency ?? "PLN" } });
+      else {
+        const v = convert(out, c, day);
+        dispose(t, day, c, out, what, v.pln, { rate: v.rate, rateDate: v.rateDate });
+      }
     }
   }
   for (const c of shortOf) problems.push(`More ${c} left the accounts than came in (or came in before the first transaction): the cost of the missing part counts as its value, so it adds no result.`);

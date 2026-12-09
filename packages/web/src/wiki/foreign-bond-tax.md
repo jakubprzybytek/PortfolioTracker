@@ -65,9 +65,9 @@ Income = **amount repaid + the last coupon − what the bonds cost** (price, acc
 
 ## T-bills and zero-coupon bonds (section G)
 
-A bill pays no coupon: you buy it below 100 and get 100 back. The income is the **discount**, worked out **in dollars** and converted **once**, at the rate of the day before redemption. The commission isn't deducted.
+A bill pays no coupon: you buy it below 100 and get 100 back. The income is the **discount**: what was redeemed minus what the bill cost (price and commissions), worked out **in dollars** and converted **once**, at the rate of the day before redemption. Deducting the commissions follows the statute's wording (the same "spent on acquiring" as for coupon bonds); no tax ruling settles it either way.
 
-**Example.** Bought for 9,800 USD, redeemed at 10,000 USD: discount 200 USD × 3.90 = **780 zł**, tax **148.20 zł**, whatever the dollar did in between.
+**Example.** Bought for 9,800 USD + 5 USD commission, redeemed at 10,000 USD: discount 195 USD × 3.90 = **760.50 zł**, tax **144.50 zł**, whatever the dollar did in between.
 
 A bill sold before maturity is a sale (section C).
 
@@ -99,7 +99,7 @@ On the [Tax page](#/tax):
 
 1. Set your foreign broker's account to **I declare it myself**. Accounts with IKE or IKZE in their name are tax-free; the rest count as at a Polish broker, whose PIT-8C the [Sales page](#/sales) checks.
 2. Check each bond's **country** on its instrument page (Prices → the cog). It's taken from the ISIN; Eurobonds (XS…) need it chosen.
-3. Pick the year: the page shows section C with PIT/ZG per country, section G with foreign tax credited (each income broken down in its own currency: what came in, what it cost and of what, the result, and the NBP rate and złoty where it is converted), and the PIT-36 currency result, each figure folding out into its transactions and rates.
+3. Pick the year: the page shows section C with PIT/ZG per country, section G as a table (each income's proceeds, costs, income and tax in złoty; a row folds out into its amounts in their own currency, with the NBP rate where one is applied), and the PIT-36 currency result (each row folds out into how its value was set and which money in its cost came from).
 
 What the app works out by itself:
 

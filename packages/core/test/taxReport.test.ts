@@ -75,20 +75,23 @@ describe("taxReport", () => {
     expect(y.countries).toEqual([{ country: "US", proceeds: 7926.75, costs: 8298, income: -371.25 }]);
   });
 
-  it("section G: a coupon gross, US tax not credited; the bill's discount at one rate; a redemption with its last coupon floored at zero", () => {
+  it("section G: a coupon gross, US tax not credited; the bill's discount at one rate, commissions deducted; a redemption with its last coupon floored at zero", () => {
     const byKind = Object.fromEntries(y.income.map((i) => [i.kind, i]));
     expect(byKind["COUPON"]).toMatchObject({ date: "2026-05-15", income: 157.25, tax: 29.88, foreignTax: 47.36, credit: 0 });
     expect(byKind["COUPON"]!.problems[0]).toMatch(/treaty/);
     expect(byKind["COUPON"]!.withheld).toEqual([{ amount: 12.8, currency: "USD", rate: 3.7, rateDate: "2026-05-14", pln: 47.36 }]);
-    expect(byKind["DISCOUNT"]).toMatchObject({ income: 76, tax: 14.44, discount: { amount: 20, rate: 3.8, pln: 76 } });
+    expect(byKind["COUPON"]).toMatchObject({ proceeds: 157.25, costs: 0 });
+    // 1000 redeemed − 980 paid − 1 commission = 19 USD × 3.80; proceeds and costs at that one rate.
+    expect(byKind["DISCOUNT"]).toMatchObject({ income: 72.2, tax: 13.72, discount: { amount: 19, rate: 3.8, pln: 72.2 }, proceeds: 3800, costs: 3727.8 });
+    expect(byKind["DISCOUNT"]!.parts.map((p) => p.label)).toEqual(["Redeemed"]);
     const r = byKind["REDEMPTION"]!;
     expect(r.parts.map((p) => [p.label, p.value.pln])).toEqual([
-      ["Repaid", 10800],
+      ["Redeemed", 10800],
       ["Last coupon (2026-11-15)", 229.5],
     ]);
-    expect(r).toMatchObject({ income: 0, loss: -1405.8, tax: 0 });
+    expect(r).toMatchObject({ income: 0, loss: -1405.8, tax: 0, proceeds: 11029.5, costs: 12435.3 });
     expect(y.income.filter((i) => i.kind === "COUPON")).toHaveLength(1); // the last coupon is the redemption's
-    expect(y.sectionG).toEqual({ abroad: { income: 233.25, tax: 44.32, credit: 0, due: 44.32 }, poland: { income: 0, tax: 0 } });
+    expect(y.sectionG).toEqual({ abroad: { income: 229.45, tax: 43.6, credit: 0, due: 43.6 }, poland: { income: 0, tax: 0 } });
   });
 
   it("PIT-36: dollars paid out for bonds, tax and pesos… realise their NBP value minus their FIFO cost", () => {
@@ -99,6 +102,13 @@ describe("taxReport", () => {
       ["exchanged for PLN", 3600, 4000, -400],
     ]);
     expect(y.currencyTotals).toEqual({ proceeds: 28247.81, costs: 28195.2, income: 52.61 });
+    // How each was valued, and which inflows its cost came from.
+    const bond = y.currency.find((c) => c.what === "paid for T 4¼ 35")!;
+    expect(bond.value).toEqual({ rate: 4.1, rateDate: "2026-01-06" });
+    expect(bond.sources).toEqual([{ date: "2026-01-05", what: "deposit", amount: 5055, cost: 20220, rate: 4, rateDate: "2026-01-02" }]);
+    const pln = y.currency.find((c) => c.what === "exchanged for PLN")!;
+    expect(pln.value).toEqual({ rate: null, rateDate: null, received: { amount: 3600, currency: "PLN" } });
+    expect(pln.sources.reduce((s, x) => s + x.cost, 0)).toBeCloseTo(pln.cost, 2);
     expect(report.problems).toEqual([]);
   });
 });

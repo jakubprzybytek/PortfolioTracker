@@ -1307,13 +1307,31 @@ tr.outside:hover td { opacity: 0.85; }
 .tax-zg { width: auto; margin: 10px 0; }
 .tax-section .table-wrap { margin-top: 10px; }
 .tax-detail { margin: 2px 0; padding-left: 18px; font-size: var(--fs-14); }
-.tax-item { margin: 14px 0 0; }
-.tax-item h4 { font-size: var(--fs-14); font-weight: 600; margin: 0 0 4px; }
-.tax-breakdown { width: auto; min-width: 34rem; }
+.tax-section .ph-only { display: none; }
+.tax-g { width: auto; }
+.tax-g tfoot td { vertical-align: top; }
+.tax-g td.instrument, .tax-cur td.what { white-space: normal; min-width: 12rem; }
+.tax-g td.instrument .sub, .tax-cur td .sub, .tax-g tfoot td:first-child { white-space: normal; }
+.tax-g tfoot .sub { font-weight: 400; }
+.tax-breakdown { width: auto; min-width: 30rem; margin: 4px 0; }
+.tax-section .sale-pair .table-wrap { width: fit-content; max-width: 100%; margin: 0; }
+tr.sale-pair .tax-breakdown td, tr.sale-pair .tax-breakdown th { background: var(--panel); color: var(--fg); padding: 4px 8px; }
+tr.sale-pair .tax-breakdown td:first-child { padding-left: 8px; }
+tr.sale-pair .tax-breakdown tr.sub-row td:first-child { padding-left: 22px; color: var(--muted); }
 .tax-breakdown td.wrap { white-space: normal; min-width: 14rem; max-width: 26rem; }
-.tax-breakdown tr.sub-row td:first-child { padding-left: 24px; color: var(--muted); }
 .tax-breakdown tr.total td { font-weight: 600; border-top: 1px solid var(--fg); }
-.tax-item .table-wrap { width: fit-content; max-width: 100%; margin-top: 0; }
-.tax-breakdown td, .tax-breakdown th { padding-top: 4px; padding-bottom: 4px; }
-@media (max-width: 720px) { .tax-breakdown { min-width: 0; font-size: var(--fs-13); } .tax-breakdown td.wrap { min-width: 7.5rem; } .tax-breakdown td, .tax-breakdown th { padding-left: 4px; padding-right: 4px; } .tax-breakdown tr.sub-row td:first-child { padding-left: 12px; } }
+.tax-breakdown td:nth-child(3) .sub { white-space: nowrap; }
+@media (max-width: 720px) {
+  .tax-section .ph-hide { display: none; }
+  .tax-section .ph-only { display: inline; }
+  .tax-g, .tax-cur { width: 100%; }
+  .tax-g td.instrument, .tax-cur td.what { min-width: 0; }
+  .tax-g td .sub { white-space: normal; }
+  tr.sale-pair:has(.tax-breakdown) > td { padding-left: 4px; padding-right: 4px; }
+  .tax-breakdown { min-width: 0; font-size: var(--fs-12); }
+  .tax-breakdown td.wrap { min-width: 5.5rem; }
+  .tax-section tr.sale-pair > td { padding-left: 2px; padding-right: 2px; }
+  tr.sale-pair .tax-breakdown td, tr.sale-pair .tax-breakdown th { padding: 3px 4px; }
+  tr.sale-pair .tax-breakdown tr.sub-row td:first-child { padding-left: 10px; }
+}
 @media (max-width: 720px) { .tax-accounts, .tax-section { padding: 10px 12px; width: auto; } }
