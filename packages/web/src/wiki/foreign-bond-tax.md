@@ -39,7 +39,10 @@ Gain = what the buyer paid − what the bonds cost.
 - Costs: 2/5 of 5,055 = 2,022 USD × 4.10 = 8,290.20 zł, plus the commission 2 × 3.90 = 7.80 zł → **8,298.00 zł**
 - Result: **a loss of 371.25 zł**, although in dollars the bonds gained: the dollar fell.
 
-Gains and losses from **all countries are added together** before the 19% is charged: a loss on a US bond offsets a gain on a German one. Countries are kept apart only for **PIT/ZG**, one attachment per country with a gain (a country with a loss needs none). The country is the issuer's: the first two letters of the ISIN (US, DE, FR), or set on the instrument's page for Eurobonds (codes starting XS).
+Gains and losses from **all countries are added together** before the 19% is charged: a loss on a US bond offsets a gain on a German one. Countries are kept apart only for **PIT/ZG**, one attachment per country with a gain (a country with a loss needs none). PIT/ZG never changes the tax, and the rules for it aren't settled:
+
+- **Whether you need it**: the tax office said in 2025 that no PIT/ZG is attached when the treaty taxes the gain only in Poland, as the US and German treaties do; another 2025 ruling asked for one. The official e-PIT service adds one whenever you tick income from abroad.
+- **Which country**: popular guides (Iwuć, Inwestomat) take the exchange's country, older rulings the broker's, some tools the issuer's. Bonds at IBKR trade off-exchange, so the app takes the **issuer's**: the first two letters of the ISIN (US, DE, FR), or set on the instrument's page for Eurobonds (codes starting XS). Change it there if you file another way.
 
 ## Coupons (section G)
 
@@ -83,6 +86,8 @@ Foreign cash is a pot with a cost in złoty:
 
 This goes on **PIT-36** as income from "other sources", at your scale rate, not on PIT-38. A deposit counts at the NBP rate; if you bought the dollars in a bank, their real cost is what you paid.
 
+How sure is this? That converting your own currency is taxable is the tax office's steady view in rulings up to 2026, though a 2010 court judgment disagreed. That **paying for a bond with dollars** also counts rests on a single 2023 ruling, and blogs and most tax tools don't count it. A currency loss can't be carried to later years.
+
 ## How it differs from Polish bonds
 
 | | Polish bonds at a Polish broker | Foreign bonds at a foreign broker |
@@ -90,7 +95,7 @@ This goes on **PIT-36** as income from "other sources", at your scale rate, not 
 | Tax on coupons and redemptions | withheld by the broker | you pay it with PIT-38 |
 | Sales | broker's PIT-8C, you copy it | you work them out |
 | Currency | none | every amount at NBP D-1; currency result on PIT-36 |
-| Country forms | none | PIT/ZG per country with a gain |
+| Country forms | none | PIT/ZG per country with a gain (whether it's needed is disputed) |
 | Foreign tax | none | credited up to 19%, only per treaty |
 
 ## In the app
@@ -124,4 +129,5 @@ Not counted: losses from past years (you may deduct them in poz. 30), your other
   - [0115-KDIT1.4011.608.2026.1.MT](https://eureka.mf.gov.pl/informacje/podglad/716740): a redemption at a loss is no loss;
   - [0115-KDIT2.4011.483.2026.1.ENB](https://eureka.mf.gov.pl/informacje/podglad/710084): a bill's discount is converted once;
   - [0115-KDIT1.4011.235.2023.1.MR](https://eureka.mf.gov.pl/informacje/podglad/544420): paying for securities with foreign cash is a currency disposal;
+  - [0112-KDIL2-1.4011.538.2025.3.DJ](https://eureka.mf.gov.pl/informacje/podglad/651403): no PIT/ZG when only Poland taxes the gain; [0112-KDIL2-1.4011.632.2025.4.MB](https://eureka.mf.gov.pl/informacje/podglad/661411): PIT/ZG asked for;
   - [0113-KDIPT2-3.4011.394.2026.2.GG](https://eureka.mf.gov.pl/informacje/podglad/701840), [0112-KDIL2-1.4011.803.2026.1.KF](https://eureka.mf.gov.pl/informacje/podglad/718062): currency results are "other sources" income.

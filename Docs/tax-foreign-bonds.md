@@ -31,9 +31,21 @@ Sale income arises when ownership passes to the buyer, which is settlement (T+1 
 - Cost: what was paid for the bond, deductible when it is sold **or redeemed**. Art. 23 ust. 1 pkt 38: "wydatki takie są jednak kosztem uzyskania przychodu z odpłatnego zbycia tych … papierów wartościowych, z wykupu przez emitenta obligacji" (Statute).
 - FIFO, separately for each securities account, when the units sold can't be identified: art. 24 ust. 10 (Statute).
 - Gains and losses from all countries are **added together** before the 19 % is charged: "dochody te łączy się i od podatku obliczonego od łącznej sumy dochodów odlicza się kwotę równą podatkowi dochodowemu zapłaconemu za granicą" (art. 30b ust. 5a, Statute). A loss on a US bond offsets a gain on a German one. Countries are kept apart only for reporting (PIT/ZG) and for the cap on the foreign-tax credit.
-- Foreign tax on such gains is credited up to the share of the Polish tax that falls on the foreign income, under art. 30b ust. 5a–5b (Statute). Gains on bonds are usually taxable only in the country of residence under the treaties, so normally no foreign tax arises. Which country a bond's income belongs to on PIT/ZG isn't stated in the statute; the blogs use the issuer's country (Secondary). A PIT/ZG is filed for each country with such income: "Załącznik PIT/ZG należy złożyć odrębnie dla każdego państwa, w którym uzyskano dochód" (MF brochure, p. 10). Countries with a loss need none (Secondary, marciniwuc.com). PIT/ZG covers only the art. 30b income (sales), not section G (MF brochure, p. 10).
+- Foreign tax on such gains is credited up to the share of the Polish tax that falls on the foreign income, under art. 30b ust. 5a–5b (Statute). Gains on bonds are usually taxable only in the country of residence under the treaties, so normally no foreign tax arises. A PIT/ZG is filed for each country with such income: "Załącznik PIT/ZG należy złożyć odrębnie dla każdego państwa, w którym uzyskano dochód" (MF brochure, p. 10). Countries with a loss need none (KIS IBPBII/2/415-1184/12/AK; Secondary, marciniwuc.com, inwestomat.eu). PIT/ZG covers only the art. 30b income (sales), not section G or redemptions (MF brochure, p. 10). Whether it is needed at all, and which country it names, is not settled (see R3a); it never changes the tax.
 - Commissions: a sale's commission in full; a purchase's commission pro rata to the units sold (Secondary, marciniwuc.com).
 - Accrued interest is part of the price. The dirty price received on a sale, accrued interest included, is the sale's proceeds under art. 30b. The accrued interest paid at purchase is part of the cost. KIS [0113-KDIPT2-3.4011.676.2020.3.AC](https://eureka.mf.gov.pl/informacje/podglad/423258), 04.11.2020 (bonds bought and sold through a Swiss bank, no PIT-8C), "prawidłowe": "należne zbywcy odsetki zwrotne za okres, w którym on był posiadaczem obligacji … stanowią element ceny nabycia obligacji … podlegają opodatkowaniu według zasad, o których mowa w art. 30b". So the accrued interest a sale brings in is **not** a separate coupon.
+
+### R3a. PIT/ZG for sales: whether it is needed, and which country (not settled)
+
+Checked 2026-12-12. The statute says only "odrębnie dla każdego państwa uzyskania dochodu" and doesn't say which country a security's gain comes from. Since gains from all countries are added together (R3) and the US and German treaties tax gains only in Poland, the choice changes no tax: it matters only for what the return shows.
+
+- **Not needed when the treaty taxes the gain only in Poland.** KIS [0112-KDIL2-1.4011.538.2025.3.DJ](https://eureka.mf.gov.pl/informacje/podglad/651403), 31.07.2025 (Dutch shares): "do zeznania rocznego PIT-38 nie dołącza się PIT/ZG". The same in a KIS written answer of 22.07.2022 (0110.KIZ.4110.27261.2022), quoted by [stockbroker.pl](https://stockbroker.pl/kiedy-i-jak-wypelnic-pit-zg-2026/).
+- **Needed.** KIS [0112-KDIL2-1.4011.632.2025.4.MB](https://eureka.mf.gov.pl/informacje/podglad/661411), 10.10.2025 (US shares through a Dutch broker): "była Pani również zobowiązana dołączyć załącznik PIT-ZG". In practice the official e-PIT service adds a PIT/ZG whenever "Przychody uzyskane za granicą" is ticked.
+- **Which country.** Three readings, none ruled on for bonds:
+  - the exchange's country: [marciniwuc.com](https://marciniwuc.com/czy-dobrze-liczysz-podatek-od-transakcji-u-zagranicznego-brokera/) ("liczy się, gdzie sprzedawałeś"), [inwestomat.eu](https://inwestomat.eu/jak-rozliczyc-podatek-z-gieldy/) ("dotyczy on kraju giełdy"), and [podatekgieldowy.pl](https://www.podatekgieldowy.pl/docs/metodologia-podatkowa), which moved off the ISIN prefix ("wskazuje agencję numerującą instrument, nie miejsce obrotu") (Secondary);
+  - the issuer's country (the ISIN prefix): other tools and guides (Secondary). Iwuć uses the issuer's country for coupons ("kraj emisji obligacji"), not for sales;
+  - the broker's seat: KIS [IBPBII/2/415-1184/12/AK](https://eureka.mf.gov.pl/informacje/podglad/182910) (2012) and [1061-IPTPB3.4511.557.2016.1.PM](https://eureka.mf.gov.pl/informacje/podglad/315891) (2016), both on derivatives.
+- **The app uses the issuer's country.** IBKR bonds trade over the counter, so there is no exchange country to take; the issuer's is the closest fit. It can be changed per instrument.
 
 ### R4. Coupons: 19 % of the gross coupon, PIT-38 section G, foreign tax credited up to 19 %
 
@@ -43,7 +55,7 @@ Sale income arises when ownership passes to the buyer, which is settlement (T+1 
 - Only tax withheld **in line with the treaty** can be credited. US tax withheld on Treasury coupons when the treaty exempts them (e.g. no W-8BEN on file) can't be credited in Poland: the full 19 % is due, and the US tax has to be reclaimed from the IRS. KIS [0115-KDIT2.4011.484.2026.1.ENB](https://eureka.mf.gov.pl/informacje/podglad/710881), 18.09.2026 (US Treasuries, 30 % withheld): "brak jest możliwości odliczenia od obliczonego w Polsce zryczałtowanego podatku - podatku, który został pobrany w USA".
 - Rounding: the flat tax on interest is rounded **up to the full grosz** (art. 63 § 1a Ordynacja podatkowa, quoted in MF brochure, p. 8).
 - Rate day: the working day before the coupon is received (R1). Currency: the bond's (Secondary, [marciniwuc.com, foreign dividends and interest](https://marciniwuc.com/jak-rozliczyc-zagraniczne-dywidendy-i-odsetki/)).
-- A year with coupons but no sale goes on PIT-36, not PIT-38 (Secondary, marciniwuc.com).
+- A year with coupons but no sale: PIT-36 (Secondary, marciniwuc.com), or PIT-38 section G if a PIT-38 is filed anyway (Secondary, inwestomat.eu). The two agree.
 
 ### R5. Redemption of a coupon bond at maturity is not a sale: section G, flat 19 %, its own formula
 
@@ -70,7 +82,7 @@ This is the most important rule here, and the articles we started from missed it
 
 - Treaty art. 12(1): "Interest arising in a Contracting State and paid to a resident of the other Contracting State shall be exempt from tax by the first-mentioned Contracting State". Art. 12(4): interest includes "income from bonds, debentures, Government securities, notes". Gains on sales: art. 14(1), exempt in the other state (Treaty).
 - US domestic law, which applies anyway: "Interest and original issue discount that qualifies as portfolio interest is exempt from chapter 3 withholding". Short-term obligations (183 days or less) are not subject to chapter 3 withholding either. Source: IRS [Publication 515](https://www.irs.gov/publications/p515).
-- The 2013 treaty never came into force: the [IRS treaty page](https://www.irs.gov/businesses/international-businesses/poland-tax-treaty-documents) lists only the 1974 one, and Secondary sources agree. So US coupons should carry no withholding, and the full 19 % is due in Poland.
+- The 2013 treaty never came into force: the [IRS treaty page](https://www.irs.gov/businesses/international-businesses/poland-tax-treaty-documents) lists only the 1974 one, and Secondary sources agree. So US coupons should carry no withholding, and the full 19 % is due in Poland. The 15 % with a W-8BEN in marciniwuc.com's dividends-and-interest article is the dividend rate (treaty art. 11), not the interest rate.
 
 ### R8. German issuers: no withholding on plain bonds
 
@@ -91,11 +103,19 @@ This is the most important rule here, and the articles we started from missed it
   - So foreign cash is a pool with a złoty cost. Every outflow (a conversion, or paying for a security) realises the difference between the NBP value that day and the cost. Every inflow (a sale, a coupon, a redemption) adds currency at its NBP value that day.
   - KIS [0114-KDIP3-1.4011.86.2026.2.EC](https://eureka.mf.gov.pl/informacje/podglad/687761), 17.04.2026: PLN → USD, invest at a broker, USD → PLN; the currency result is "other sources" income, separate from PIT-38.
 - The 2023 ruling accepted the applicant's position without going through the arithmetic. It's the clearest worked example found, not a rule the statute spells out.
-- These are KIS rulings; administrative court judgments weren't checked. Rulings bind only their applicants.
+- **How sure (checked 2026-12-12):**
+  - That converting your own foreign cash is "other sources" income: **high in tax office practice**. KIS has said so consistently since at least [ILPB2/4511-1-1225/15-2/WS](https://sip.lex.pl/orzeczenia-i-pisma-urzedowe/pisma-urzedowe/ilpb2-4511-1-1225-15-2-ws-okreslenie-skutkow-podatkowych-184848921) (2015), MF/Eureka [685366](https://eureka.mf.gov.pl/informacje/podglad/685366), up to the 2026 rulings above. Against it: WSA Szczecin [I SA/Sz 141/10](http://www.orzeczenia-nsa.pl/wyrok/i-sa-sz-141-10,podatek_dochodowy_od_osob_fizycznych_w_tym_zryczaltowane_formy_opodatkowania_interpretacje_podatkowe,18e92f1.html) (2010: selling privately held currency is no source of income, the same money in another currency) and Izba Skarbowa Warszawa IPPB1/415-639/13-4/ES (2013). No court judgment newer than 2013 was found either way.
+  - FIFO and inflows at their NBP value that day: **medium-high**. FIFO is accepted as a reliable, consistent method; the rest follows from the pool and the 2023 example.
+  - That **paying for a security with foreign cash** is a disposal of the currency: **low-medium**. It rests on the 2023 ruling's accepted example (and 687761 in outline). No blog or common tax tool works it out. Most of the app's PIT-36 rows come from this.
+  - Deposits at the NBP rate: an approximation. Currency bought in a bank cost what was paid for it there.
+- Neither marciniwuc.com nor inwestomat.eu treats currency results as income (checked in full, 2026-12-12). Rulings bind only their applicants.
 
 ## Open questions
 
-None left from the original list. What remains is the general caveat: these are KIS rulings, which bind only their applicants, and administrative court judgments were checked only where a ruling cited one.
+- PIT/ZG: whether it is needed for treaty-exempt gains, and which country it names (R3a). No tax effect.
+- Currency: whether paying for securities with foreign cash is a disposal of the currency (R9, low-medium confidence).
+
+And the general caveat: these are KIS rulings, which bind only their applicants; administrative court judgments were checked only where a ruling cited one, plus a search on currency gains (R9).
 
 ## How the rulings were found
 
