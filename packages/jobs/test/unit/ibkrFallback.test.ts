@@ -1,48 +1,44 @@
+// IBKR's marks for the foreign bonds of the composite venue (FOREIGN-MIX): always stored under the venue IBKR, where
+// the composite series picks them up for the days the exchanges have no close for.
 import { describe, expect, it, vi } from "vitest";
 import { parseFlexStatement, type InstrumentItem, type PriceItem } from "@portfolio/core";
 
 const repo = { queryPrices: vi.fn(), putPrices: vi.fn(async (items: PriceItem[]) => items.length) };
 vi.mock("../../src/lib/context.ts", () => ({ repo, archiveRaw: vi.fn() }));
-const { fallbackInstruments, fillFromIbkr, ibkrFallbackPrices } = await import("../../src/lib/ibkrJobs.ts");
+const { ibkrInstruments, storeIbkrPrices, unknownPositions } = await import("../../src/lib/ibkrJobs.ts");
 
-// IBKR's prices of the Bund: a prior-period price on 12-03 and the mark on 12-04 (the shape of a real statement).
+// IBKR's prices of the Bund: a prior-period price on 12-03 and the mark on 12-04 (the shape of a real statement), and a
+// position the app doesn't know.
 const STATEMENT = parseFlexStatement(`<FlexQueryResponse queryName="Positions" type="AF"><FlexStatements count="1">
 <FlexStatement accountId="U0000000" fromDate="2026-12-03" toDate="2026-12-04" period="" whenGenerated="2026-12-05;06:05:00">
 <OpenPositions>
 <OpenPosition currency="EUR" assetCategory="BOND" symbol="DBR 0 11/15/27" description="DBR 0 11/15/27" conid="420668636" isin="DE0001102523" expiry="" reportDate="2026-12-04" position="8000" markPrice="97.41" positionValue="7792.8" levelOfDetail="SUMMARY" accruedInt="0" />
+<OpenPosition currency="EUR" assetCategory="BOND" symbol="BTPS 0 08/01/26" description="BTPS 0 08/01/26" conid="1" isin="IT0005454241" expiry="" reportDate="2026-12-04" position="1000" markPrice="99.9" positionValue="999" levelOfDetail="SUMMARY" accruedInt="0" />
 </OpenPositions><PriorPeriodPositions>
 <PriorPeriodPosition currency="EUR" assetCategory="BOND" symbol="DBR 0 11/15/27" description="DBR 0 11/15/27" conid="420668636" isin="DE0001102523" expiry="" date="2026-12-03" price="97.38" />
 </PriorPeriodPositions></FlexStatement></FlexStatements></FlexQueryResponse>`);
 
-const bund = { isin: "DE0001102523", code: "DE0001102523", type: "BOND_IBKR", venue: "XSTU", currency: "EUR", active: true, sourceIds: { onvista: "STU" } } as unknown as InstrumentItem;
-const stored = (date: string, status: "final" | "provisional") => ({ date, status, close: 97.4 }) as PriceItem;
+const bund = { isin: "DE0001102523", code: "DE0001102523", type: "BOND_IBKR", venue: "FOREIGN-MIX", currency: "EUR", active: true, sourceIds: { "boerse-frankfurt": "XFRA" } } as unknown as InstrumentItem;
 
-describe("IBKR's marks for bonds priced from onvista", () => {
-  it("only active IBKR bonds priced from onvista stand to get them", () => {
+describe("IBKR's marks", () => {
+  it("are stored for instruments priced from IBKR alone and for the composite venue's bonds", () => {
     const bill = { ...bund, isin: "US912797WJ22", venue: "IBKR", sourceIds: { ibkr: "929911231" } } as InstrumentItem;
     const calculated = { ...bund, isin: "DE0001102531", venue: "CALC", sourceIds: {} } as InstrumentItem;
     const sold = { ...bund, isin: "FR0014003513", active: false } as InstrumentItem;
-    const etf = { ...bund, isin: "IE00B4L5Y983", type: "ETF" } as InstrumentItem;
-    expect(fallbackInstruments([bund, bill, calculated, sold, etf])).toEqual([bund]);
+    expect(ibkrInstruments([bund, bill, calculated, sold])).toEqual([bund, bill]);
   });
 
-  it("fills the days without a final close, under the bond's venue, source ibkr", () => {
-    const items = ibkrFallbackPrices(bund, STATEMENT, [stored("2026-12-03", "final"), stored("2026-12-04", "provisional")], "now");
-    expect(items.map((i) => [i.SK, i.close, i.source, i.status])).toEqual([["PX#XSTU#2026-12-04", 97.41, "ibkr", "final"]]);
+  it("go under the venue IBKR, never the composite one", async () => {
+    const written = await storeIbkrPrices([bund], STATEMENT);
+    expect(written.get(bund.isin)).toBe(2);
+    const items = repo.putPrices.mock.calls[0]![0];
+    expect(items.map((i) => [i.SK, i.venue, i.close, i.source])).toEqual([
+      ["PX#IBKR#2026-12-03", "IBKR", 97.38, "ibkr"],
+      ["PX#IBKR#2026-12-04", "IBKR", 97.41, "ibkr"],
+    ]);
   });
 
-  it("writes nothing when onvista's closes are all there", async () => {
-    repo.queryPrices.mockResolvedValueOnce([stored("2026-12-03", "final"), stored("2026-12-04", "final")]);
-    expect(await fillFromIbkr([bund], STATEMENT)).toEqual({ written: 0, notes: [] });
-    expect(repo.putPrices).not.toHaveBeenCalled();
-  });
-
-  it("writes the missing days and says so", async () => {
-    repo.queryPrices.mockResolvedValueOnce([]);
-    expect(await fillFromIbkr([bund], STATEMENT)).toEqual({
-      written: 2,
-      notes: ["DE0001102523: no XSTU close for 2 days (2026-12-03 – 2026-12-04), IBKR's marks used"],
-    });
-    expect(repo.queryPrices).toHaveBeenLastCalledWith("DE0001102523", "XSTU", "2026-12-03", "2026-12-04");
+  it("list positions at IBKR the app doesn't know", () => {
+    expect(unknownPositions([bund], STATEMENT)).toEqual(["IT0005454241 (BTPS 0 08/01/26) held at IBKR, not an instrument in the app"]);
   });
 });

@@ -2,24 +2,22 @@
 // without a backfill status, or manually (see Docs/backfill.md).
 
 import { queueValuation, repo, runJob } from "../lib/context.ts";
-import { interpolatePricePath, isTradingDay, today, type PriceItem } from "@portfolio/core";
+import { FOREIGN_MIX_VENUE, interpolatePricePath, today, type PriceItem } from "@portfolio/core";
 import { BIZNESRADAR_SOURCE_ID, backfillBiznesradarHistory } from "../lib/catalystJobs.ts";
 import { syncCouponTerms } from "../lib/couponJobs.ts";
 import { YAHOO_SOURCE_ID, backfillYahooHistory } from "../lib/etfJobs.ts";
 import { GPW_SOURCE_ID, backfillGpwHistory } from "../lib/gpwJobs.ts";
 import { IBKR_SOURCE_ID, backfillIbkrHistory } from "../lib/ibkrJobs.ts";
-import { ONVISTA_SOURCE_ID, backfillOnvistaHistory, fillEtfGapsFromOnvista } from "../lib/onvistaJobs.ts";
+import { rebuildForeignMix } from "../lib/foreignMixJobs.ts";
 
 export interface BackfillEvent {
   isin: string;
   /** Re-run the valuation afterwards (default true). */
   revalue?: boolean;
-  /**
-   * Instead of the whole history: fill only the days in [from, to] without a price, from a second source (ETFs:
-   * onvista's closes on the same exchange). For gaps the `quality` job reports (Yahoo holes); never overwrites.
-   */
-  fillGaps?: { source: "onvista"; from: string; to: string };
 }
+
+/** The source recorded in the backfill status of a foreign bond of the composite venue. */
+export const FOREIGN_MIX_SOURCE = "foreign-mix";
 
 export async function backfillInstrument(isin: string): Promise<{ status: string; rows?: number; from?: string; to?: string }> {
   const inst = await repo.getInstrument(isin);
@@ -64,6 +62,30 @@ export async function backfillInstrument(isin: string): Promise<{ status: string
     }
   }
 
+  // Foreign bonds of the composite venue (core/prices/foreignMix.ts): IBKR's marks (a year at most: Frankfurt has no
+  // history to load, onvista's stopped answering on 2026-12-04), then the composite series over everything its venues
+  // hold, the older onvista closes included.
+  if (inst.venue === FOREIGN_MIX_VENUE) {
+    await repo.putBackfillStatus({ isin, status: "running", source: FOREIGN_MIX_SOURCE });
+    const notes: string[] = [];
+    try {
+      const r = await backfillIbkrHistory(inst, today());
+      notes.push(`IBKR: ${r.rows} prices ${r.from} – ${r.to}`);
+    } catch (err) {
+      notes.push(`IBKR: ${(err as Error).message}`);
+    }
+    const mix = await rebuildForeignMix(inst, "2000-01-01", today());
+    const series = await repo.queryPrices(isin, FOREIGN_MIX_VENUE, "2000-01-01", today());
+    const note = [...notes, `composite: ${series.length} days, ${mix.written} written`, ...mix.disagreements.slice(0, 10)].join("; ");
+    if (series.length === 0) {
+      await repo.putBackfillStatus({ isin, status: "failed", source: FOREIGN_MIX_SOURCE, note });
+      throw new Error(`${inst.code}: no price from any venue (${note})`);
+    }
+    const result = { from: series[0]!.date, to: series.at(-1)!.date, rows: mix.written, note };
+    await repo.putBackfillStatus({ isin, status: "done", source: FOREIGN_MIX_SOURCE, ...result });
+    return { status: "done", ...result };
+  }
+
   // IBKR's mark prices (US T-bills): from the first trade, the trade day at its price (IBKR reports from settlement).
   if (inst.sourceIds[IBKR_SOURCE_ID]) {
     await repo.putBackfillStatus({ isin, status: "running", source: IBKR_SOURCE_ID });
@@ -73,18 +95,6 @@ export async function backfillInstrument(isin: string): Promise<{ status: string
       return { status: "done", ...result };
     } catch (err) {
       await repo.putBackfillStatus({ isin, status: "failed", source: IBKR_SOURCE_ID, note: String((err as Error).message) });
-      throw err;
-    }
-  }
-
-  if (inst.sourceIds[ONVISTA_SOURCE_ID]) {
-    await repo.putBackfillStatus({ isin, status: "running", source: ONVISTA_SOURCE_ID });
-    try {
-      const result = await backfillOnvistaHistory(inst, today());
-      await repo.putBackfillStatus({ isin, status: "done", source: ONVISTA_SOURCE_ID, ...result });
-      return { status: "done", ...result };
-    } catch (err) {
-      await repo.putBackfillStatus({ isin, status: "failed", source: ONVISTA_SOURCE_ID, note: String((err as Error).message) });
       throw err;
     }
   }
@@ -127,17 +137,6 @@ export async function backfillInstrument(isin: string): Promise<{ status: string
 export async function handler(event: BackfillEvent) {
   const isins = [event.isin];
   const revalue = event.revalue ?? true;
-  if (event.fillGaps) {
-    const { from, to } = event.fillGaps;
-    return runJob("backfill", async () => {
-      const inst = await repo.getInstrument(event.isin);
-      if (!inst) throw new Error(`Unknown instrument ${event.isin}`);
-      if (inst.type !== "ETF") throw new Error(`${inst.code}: filling gaps from onvista is for ETFs`);
-      const r = await fillEtfGapsFromOnvista(inst, from, to, (d) => isTradingDay(inst.venue, d));
-      if (revalue && r.rows > 0) await queueValuation({ reason: "gaps filled", from: r.dates[0] });
-      return { itemsWritten: r.rows, note: `${inst.code}: ${r.rows} missing days filled from onvista${r.dates.length ? ` (${r.dates[0]} – ${r.dates.at(-1)})` : ""}` };
-    });
-  }
   return runJob("backfill", async () => {
     const results: Record<string, unknown> = {};
     let itemsWritten = 0;

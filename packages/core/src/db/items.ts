@@ -83,6 +83,8 @@ export interface PriceItem {
   fetchedAt: string;
   status: PriceStatus;
   flags?: string[];
+  /** The composite series of foreign bonds (venue FOREIGN-MIX, prices/foreignMix.ts): the venue the day's price came from. */
+  fromVenue?: string;
 }
 
 export interface ReferenceIndexItem {

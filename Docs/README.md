@@ -38,7 +38,7 @@ Status (2026-10-29, `v0.168`): **the whole portfolio is in production** at https
 CronV2 (Warsaw) ────┼─► eod-etf       19:00 (+07:00)    ETFs (Yahoo)                         │
                     ├─► eod-catalyst  19:30 (+08:00)    corporate bonds (BiznesRadar)        │
                     ├─► eod-gpw       20:30, 22:00 (+07:15 final)  treasury bonds (GPW XLS)  ├─► DynamoDB: market,
-                    ├─► eod-bonds     22:10 (+07:10)    IBKR bonds (onvista, Stuttgart)      │   transactions, holdings
+                    ├─► eod-bonds     22:10             IBKR bonds (Börse Frankfurt)         │   transactions, holdings
                     ├─► coupons       09:00             coupon periods (obligacje.pl)        │
                     ├─► fx            12:30, 16:30      NBP table A                          │
                     ├─► monthly       16th 10:00        CPI, IZ index, retail rates          │
@@ -175,7 +175,7 @@ Later phases:
 The app holds the whole portfolio (every account and asset type from the sheet) and new transactions are entered in it; IBKR matches its statements to the cent. Compared with the sheet on 2026-10-13 (before IBKR was rebuilt): quantities, cash, costs, net deposits, income and fees equal; values differ only where noted below (−0.08 % in total). Done: every item but 22 (dropped); the non-functional review too (but MFA, by choice). Left, not planned: 10's money-weighted variant and a benchmark following your targets, 11's IBKR trades without statements, 9's dividends per sale, 19's CPI/WIBOR path. Price gaps (the `quality` job, Status page): Yahoo's 2026-03-06 on seven ETFs filled from onvista (2026-10-29); left: 2025-10-31 on the two Stuttgart bonds (onvista has no close that day either; out of the checked year on 2026-10-31) and PLY1227's days without a trade.
 
 ### Correctness and accuracy
-1. ~~Foreign bonds at IBKR are priced by calculation~~ Done (2026-10-14): the EUR bonds are priced from Börse Stuttgart's closes (onvista, `eod-bonds`), within 0.015 of IBKR's marks; the calculated prices had been up to 1 % off. US T-bills (none held now) stay calculated.
+1. ~~Foreign bonds at IBKR are priced by calculation~~ Done (2026-10-14): the EUR bonds are priced from Börse Stuttgart's closes (onvista, `eod-bonds`), within 0.015 of IBKR's marks; the calculated prices had been up to 1 % off. US T-bills (none held now) stay calculated. Since 2026-12-15 (onvista's history stopped answering on 2026-12-04) they are priced through the composite venue `FOREIGN-MIX`: per day Börse Frankfurt's close, else the stored Stuttgart closes, else IBKR's marks (data-sources.md).
 2. ~~Accrued interest of listed treasury bonds~~ Done (2026-10-15): listed treasury and Catalyst corporate bonds carry accrued interest (and IZ their indexed nominal) to the settlement day, T+2, as gpwcatalyst.pl and the sheet; it had been to the valuation day (IZ0836: 3,09 instead of 3,33 PLN per bond on 2026-10-15). Settlement days from a Polish holiday calendar (data-sources.md).
 3. ~~Corporate bonds are valued clean~~ Done (2026-10-14): coupon periods with a rate each (obligacje.pl, your coupons, or typed in); a period without a rate is flagged "no rate" and valued clean.
 4. ~~Holdings row charts after an edit or a delete~~ Done (2026-10-14): a revaluation removes the days of positions that are gone; the days left by earlier edits were cleaned up on `prod` (1,856, all from the IBKR rebuild).

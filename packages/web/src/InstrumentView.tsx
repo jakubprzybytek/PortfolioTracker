@@ -16,7 +16,9 @@ const SOURCE_LABELS: Record<string, string> = {
   CALC: "calculated",
   MANUAL: "entered by hand",
   XSTU: "Börse Stuttgart (onvista)",
+  XFRA: "Börse Frankfurt",
   IBKR: "IBKR mark prices (Flex)",
+  "FOREIGN-MIX": "foreign bonds, per day the best of: Börse Frankfurt, Börse Stuttgart (onvista, to 2026-12-03), IBKR mark prices",
 };
 
 /**

@@ -27,6 +27,8 @@ export default $config({
   },
   async run() {
     const { accessGroups } = await import("./packages/jobs/src/lib/access.ts");
+    // Every job's schedules (the watchdog reads the same list to know when a run is due).
+    const { JOBS } = await import("./packages/jobs/src/lib/jobs.ts");
 
     // --- storage ---------------------------------------------------------------------------------
     // Three tables by lifecycle (Docs/data-storage.md): market data can be rebuilt, transactions can't,
@@ -188,17 +190,17 @@ export default $config({
 
     // GPW publishes the day's archive file some time after 18:30 (not there at 18:30 on 2026-10-12, there by 23:27):
     // two evening runs before the 22:30 valuation; each fills any missing weekday of the look-back.
-    for (const [name, at] of [["EodGpw", "30 20"], ["EodGpwLate", "0 22"]] as const) {
+    for (const [name, schedule] of Object.entries(JOBS["eod-gpw"].schedules)) {
       new sst.aws.CronV2(name, {
         function: { ...defaults, handler: "packages/jobs/src/handlers/eodGpw.handler" },
-        schedule: `cron(${at} ? * MON-FRI *)`,
+        schedule,
         timezone: WARSAW,
         retries: 2,
       });
     }
     new sst.aws.CronV2("RecheckGpw", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/eodGpw.handler" },
-      schedule: "cron(15 7 ? * TUE-SAT *)",
+      schedule: JOBS["eod-gpw-recheck"].schedules.RecheckGpw,
       timezone: WARSAW,
       event: { final: true },
       retries: 2,
@@ -206,56 +208,50 @@ export default $config({
     // ETFs (Yahoo): after the Amsterdam/Xetra close, and a morning pass for anything missed.
     new sst.aws.CronV2("EodEtf", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/eodEtf.handler" },
-      schedule: "cron(0 19 ? * MON-FRI *)",
+      schedule: JOBS["eod-etf"].schedules.EodEtf,
       timezone: WARSAW,
       retries: 2,
     });
     new sst.aws.CronV2("RecheckEtf", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/eodEtf.handler" },
-      schedule: "cron(0 7 ? * TUE-SAT *)",
+      schedule: JOBS["eod-etf"].schedules.RecheckEtf,
       timezone: WARSAW,
       retries: 2,
     });
     // Catalyst corporate bonds (BiznesRadar): evening for today's quote, morning for yesterday's final session.
     new sst.aws.CronV2("EodCatalyst", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/eodCatalyst.handler" },
-      schedule: "cron(30 19 ? * MON-FRI *)",
+      schedule: JOBS["eod-catalyst"].schedules.EodCatalyst,
       timezone: WARSAW,
       retries: 2,
     });
     new sst.aws.CronV2("RecheckCatalyst", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/eodCatalyst.handler" },
-      schedule: "cron(0 8 ? * TUE-SAT *)",
+      schedule: JOBS["eod-catalyst"].schedules.RecheckCatalyst,
       timezone: WARSAW,
       retries: 2,
     });
     // Coupon periods of corporate bonds (obligacje.pl): new periods and the current rate where none is stored.
     new sst.aws.CronV2("Coupons", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/coupons.handler", link: [...link, market, valuationQueue] },
-      schedule: "cron(0 9 ? * MON-FRI *)",
+      schedule: JOBS.coupons.schedules.Coupons,
       timezone: WARSAW,
       retries: 2,
     });
-    // Foreign government bonds at IBKR (onvista, Börse Stuttgart, open until 22:00): before the 22:30 valuation,
-    // and a morning pass that turns today's quote into the final close.
+    // Foreign government bonds at IBKR (composite venue FOREIGN-MIX): the day's close in Frankfurt (trading ends 17:30)
+    // before the 22:30 valuation; IBKR's marks (EodIbkr, next morning) fill the days without one.
     new sst.aws.CronV2("EodBonds", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/eodBonds.handler" },
-      schedule: "cron(10 22 ? * MON-FRI *)",
+      schedule: JOBS["eod-bonds"].schedules.EodBonds,
       timezone: WARSAW,
       retries: 2,
     });
-    new sst.aws.CronV2("RecheckBonds", {
-      function: { ...defaults, handler: "packages/jobs/src/handlers/eodBonds.handler" },
-      schedule: "cron(10 7 ? * TUE-SAT *)",
-      timezone: WARSAW,
-      retries: 2,
-    });
-    // IBKR's mark prices (T-bills) and a check of the onvista closes against them: IBKR's statement for the last business
-    // day, before the morning valuation. Not on int (no token).
+    // IBKR's mark prices of the foreign bonds and T-bills: IBKR's statement for the last business day, before the morning
+    // valuation. Not on int (no token).
     if (ibkrFlex)
       new sst.aws.CronV2("EodIbkr", {
         function: { ...defaults, handler: "packages/jobs/src/handlers/eodIbkr.handler", link: [...link, market, ibkrFlex], environment: ibkrEnv },
-        schedule: "cron(5 7 ? * TUE-SAT *)",
+        schedule: JOBS["eod-ibkr"].schedules.EodIbkr,
         timezone: WARSAW,
         retries: 2,
       });
@@ -263,13 +259,13 @@ export default $config({
     // and a morning pass. Nothing is valued from them, so no valuation follows.
     new sst.aws.CronV2("Benchmarks", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/benchmarks.handler" },
-      schedule: "cron(5 22 ? * MON-FRI *)",
+      schedule: JOBS.benchmarks.schedules.Benchmarks,
       timezone: WARSAW,
       retries: 2,
     });
     new sst.aws.CronV2("RecheckBenchmarks", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/benchmarks.handler" },
-      schedule: "cron(20 7 ? * TUE-SAT *)",
+      schedule: JOBS.benchmarks.schedules.RecheckBenchmarks,
       timezone: WARSAW,
       retries: 2,
     });
@@ -277,17 +273,17 @@ export default $config({
     // reads the latest snapshot for what's held.
     new sst.aws.CronV2("Quality", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/quality.handler", link: [...link, market, holdings] },
-      schedule: "cron(30 8 ? * TUE-SAT *)",
+      schedule: JOBS.quality.schedules.Quality,
       timezone: WARSAW,
       retries: 2,
     });
     // NBP table A is published around 12:00 on business days; the afternoon run catches a late table.
-    new sst.aws.CronV2("FxNoon", { function: fx.arn, schedule: "cron(30 12 ? * MON-FRI *)", timezone: WARSAW, retries: 2 });
-    new sst.aws.CronV2("FxAfternoon", { function: fx.arn, schedule: "cron(30 16 ? * MON-FRI *)", timezone: WARSAW, retries: 2 });
+    new sst.aws.CronV2("FxNoon", { function: fx.arn, schedule: JOBS.fx.schedules.FxNoon, timezone: WARSAW, retries: 2 });
+    new sst.aws.CronV2("FxAfternoon", { function: fx.arn, schedule: JOBS.fx.schedules.FxAfternoon, timezone: WARSAW, retries: 2 });
     new sst.aws.CronV2("Monthly", {
       // Revalues when the Ministry publishes new retail-bond rates.
       function: { ...defaults, handler: "packages/jobs/src/handlers/monthly.handler", link: [...link, market, valuationQueue] },
-      schedule: "cron(0 10 16 * ? *)",
+      schedule: JOBS.monthly.schedules.Monthly,
       timezone: WARSAW,
       retries: 2,
     });
@@ -295,14 +291,14 @@ export default $config({
     // exports/<date>/ in the bucket, in the import formats.
     new sst.aws.CronV2("Export", {
       function: { ...defaults, handler: "packages/jobs/src/handlers/export.handler", link: [...link, market, transactions, backups] },
-      schedule: "cron(0 4 1 * ? *)",
+      schedule: JOBS.export.schedules.Export,
       timezone: WARSAW,
       retries: 2,
     });
     // Watchdog (jobs/lib/watchdog.ts): runs that timed out, jobs that stopped running, price jobs writing nothing.
     // Every day, after the morning runs; its problems are e-mailed by runJob, and the alarm below notices if it stops.
     const watchdog = new sst.aws.Function("Watchdog", { ...defaults, handler: "packages/jobs/src/handlers/watchdog.handler", ...catalyst.jobRunsReader });
-    new sst.aws.CronV2("WatchdogDaily", { function: watchdog.arn, schedule: "cron(45 8 * * ? *)", timezone: WARSAW, retries: 2 });
+    new sst.aws.CronV2("WatchdogDaily", { function: watchdog.arn, schedule: JOBS.watchdog.schedules.WatchdogDaily, timezone: WARSAW, retries: 2 });
     if (alerts)
       new aws.cloudwatch.MetricAlarm("WatchdogSilent", {
         // Named for the deploy role, which may only manage alarms named portfolio-tracker-* (or the older Valuation*).
@@ -322,9 +318,9 @@ export default $config({
         treatMissingData: "breaching",
       });
 
-    new sst.aws.CronV2("ValuationEvening", { function: valuation.arn, schedule: "cron(30 22 ? * MON-FRI *)", timezone: WARSAW });
+    new sst.aws.CronV2("ValuationEvening", { function: valuation.arn, schedule: JOBS.valuation.schedules.ValuationEvening, timezone: WARSAW });
     // Mornings Tuesday to Sunday: the weekend's days get a point too (no Sunday run left 2026-10-25 without one, a dip to 0 in the position charts).
-    new sst.aws.CronV2("ValuationMorning", { function: valuation.arn, schedule: "cron(30 7 ? * SUN,TUE-SAT *)", timezone: WARSAW });
+    new sst.aws.CronV2("ValuationMorning", { function: valuation.arn, schedule: JOBS.valuation.schedules.ValuationMorning, timezone: WARSAW });
 
     // --- auth ----------------------------------------------------------------------------------
     // One domain per stage: the site at "/", the API at "/api/*" (same origin, one certificate).

@@ -63,10 +63,10 @@ GSI1PK = INSTRUMENT         GSI1SK = <ISIN>
 | Field | Example |
 |---|---|
 | `isin`, `name`, `type` | `IE00B3RBWM25`, "Vanguard FTSE All-World", `ETF` / `BOND_LISTED` / `BOND_CORPORATE` / `BOND_RETAIL` / `BOND_IBKR` / `FUND_MANUAL` / `CURRENCY` (foreign cash as a position, from the old PLN-only bookings; accounts in several currencies hold cash per currency instead) / `CASH` |
-| `currency`, `venue` | `EUR`, `XAMS` (MIC of the listing prices come from: `XAMS` Euronext Amsterdam, `XETR` Xetra, `XWAR` GPW) |
+| `currency`, `venue` | `EUR`, `XAMS` (MIC of the listing prices come from: `XAMS` Euronext Amsterdam, `XETR` Xetra, `XWAR` GPW; not a market: `CATALYST`, `CALC` calculated, `MANUAL`, `IBKR` IBKR's marks, `FOREIGN-MIX` the foreign bonds' composite series) |
 | `sourceIds` | `{ "yahoo": "VWRL.AS" }`, `{ "gpw": "<CODE>" }`, `{ "ibkr": "<conid>" }` (instruments priced from IBKR's Flex statement) |
 | `nominal` | Corporate bonds (`BOND_CORPORATE`, no terms): nominal per bond (1000 or 100); prices are clean % of it; value = clean % × nominal + accrued interest from its coupon periods |
-| `pricePath` | Foreign bonds at IBKR (`BOND_IBKR`, `nominal` 1000) without a quote (`venue = CALC`: US T-bills, matured bonds): known prices `[{ date, price }]` (% of nominal: your trades, redemption at maturity); the backfill writes a price per weekday in between at a constant yield. Quoted ones have `venue = XSTU`, `sourceIds.onvista = "STU"` |
+| `pricePath` | Foreign bonds at IBKR (`BOND_IBKR`, `nominal` 1000) without a quote (`venue = CALC`: US T-bills, matured bonds): known prices `[{ date, price }]` (% of nominal: your trades, redemption at maturity); the backfill writes a price per weekday in between at a constant yield. Quoted ones have `venue = FOREIGN-MIX` (data-sources.md: the composite series of the venues `XFRA`, `XSTU`, `IBKR`, `CALC`), `sourceIds["boerse-frankfurt"] = "XFRA"` for those listed in Frankfurt |
 | `splits` | ETFs: `[{ "date": "2025-12-15", "ratio": 100 }]`: from `date` on one unit became `ratio` units. Prices are stored as traded; charts and the 1-year change divide earlier prices by later splits (`core/prices/splits.ts`) |
 | `assetClass` | `SHARES` / `BONDS` / `CASH` / `OTHER`, only when set by hand and different from the rule (by type; an ETF with "bond" in its name = bonds; `assetClassOf` in `core/valuation/history.ts`). The valuation copies it into the day's holdings (`assetClass` there too), so the allocation charts (`byClass`) follow it; changing it revalues the instrument from its first transaction |
 | `regions`, `regionsAsOf` | Equity funds: the split across world regions in % (`US`, `EUROPE`, `JAPAN`, `EM`, `OTHER`, adding up to 100; regions at 0 left out), typed in the app (Dashboard, Regions, "Funds") from the factsheet, and the day it was typed. Read at request time by `GET /regions` (not copied into holdings, nothing revalued). Exists nowhere else: in the monthly backup (`instruments.json`), and an instrument import without them keeps the stored ones |
@@ -96,7 +96,7 @@ PK = INST#<ISIN>            SK = PX#<venue>#<YYYY-MM-DD>
 | `status` | `provisional` (evening) → `final` (morning re-check) |
 | `flags` | e.g. `["jump"]` from sanity checks |
 
-Retail bonds and manual entries use the same item with `venue = CALC` or `MANUAL`. That way every consumer reads one price shape.
+Retail bonds and manual entries use the same item with `venue = CALC` or `MANUAL`. That way every consumer reads one price shape. The foreign bonds' composite series (`venue = FOREIGN-MIX`, data-sources.md) is the same item too, a copy of the day's best venue's price with `fromVenue` naming that venue; the venues' own rows stay under their venue.
 
 ### Live quote
 

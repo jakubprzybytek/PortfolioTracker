@@ -13,8 +13,8 @@ export async function handler() {
       Promise.all(JOB_NAMES.map(async (j) => [j, await jobRuns(j).recent(j, since)] as const)),
       Promise.all(JOB_NAMES.map(async (j) => [j, await jobRuns(j).latest(j)] as const)),
     ]);
-    // Jobs without any run (just added, or optional): when the watchdog first saw them so, for their grace period.
-    const neverRun = latest.filter(([j, last]) => !last && j !== "watchdog" && !("optional" in JOBS[j])).map(([j]) => j);
+    // Scheduled jobs without any run (just added): when the watchdog first saw them so; only a slot after that counts.
+    const neverRun = latest.filter(([j, last]) => !last && j !== "watchdog" && "schedules" in JOBS[j] && !("optional" in JOBS[j])).map(([j]) => j);
     const firstSeen = await Promise.all(neverRun.map(async (j) => [j, await jobRuns("watchdog").firstSeen(j, now.getTime())] as [JobName, string]));
     const issues = watchdogIssues(new Map(runs), new Map(latest), now, new Map(firstSeen));
     if (issues.length) throw new Error(issues.join("; "));

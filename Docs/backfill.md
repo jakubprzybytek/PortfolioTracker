@@ -10,7 +10,7 @@ Backfill uses the same adapters as the daily jobs (`fetch → archive → parse 
 |---|---|---|
 | **Automatic: new instrument** | You import an instrument that has no backfill status yet | The `import` Lambda invokes the `backfill` Lambda for that instrument, from its source's earliest date. (A DynamoDB stream was used before; on a newly created table it missed the first inserts, and re-importing never retried.) |
 | **Manual** | First load, filling gaps, after a parser fix | Invoke the same `backfill` Lambda with `{ isin, source, from? }`, from a script run with `sst shell` |
-| **Gaps in an ETF** | Days Yahoo has no close for (the `quality` job lists them) | Invoke `backfill` with `{ isin, fillGaps: { source: "onvista", from, to } }`: onvista's closes on the ETF's own exchange fill only the missing trading days, never a stored one, then the valuation reruns from the first day filled. Yahoo's AYE2.DE has no closes 2025-12-24 – 2026-02-08 (the symbol didn't change); onvista's Xetra closes matched Yahoo's within 0.21 % on the 71 days both had. Filled the same way on 2026-10-29: Yahoo's 2026-03-06 on seven ETFs |
+| **Gaps in an ETF** | Days Yahoo has no close for (the `quality` job lists them) | No second source since 2026-12-15: onvista's history (`fillGaps`, which filled AYE2.DE's 2025-12-24 – 2026-02-08 and seven ETFs' 2026-03-06) answers HTTP 429 since 2026-12-04, so the option was removed. A gap stays until a source is found, or is filled by hand (`imports/prices/`) |
 | **File import** | Sources delivered as files: Bossa EOD files, Cbonds export, MF calculator `kalkulatorodsetek.xlsm`, transaction files | Upload to the bucket under `imports/<kind>/…`. The S3 event invokes the `import` Lambda, which parses the file and upserts the rows |
 | **Reprocessing** | A parser bug found later | Script via `sst shell` that re-parses the originals in `raw/` and upserts again |
 
@@ -35,7 +35,7 @@ Reference data and transactions come first, because they define which instrument
 | 7 | ETFs: prices, splits, dividends | EODHD, one paid month (plan kept afterwards for live quotes) | ≈ $20 | script |
 | 8 | Treasury bonds on GPW | GPW archive XLS, one file per bond with full history | free | script (PoC done) |
 | 9 | Catalyst corporate bonds | Bossa EOD files → Cbonds trial → Biznesradar (see below) | free / trial | depends |
-| 10 | EU government bonds at IBKR | onvista (Börse Stuttgart) daily history (done); calculated from the trade prices for US T-bills | free | backfill |
+| 10 | EU government bonds at IBKR | composite venue `FOREIGN-MIX` (data-sources.md): onvista's Börse Stuttgart closes already stored, IBKR's marks (a year at most), Börse Frankfurt daily (no history); calculated for matured bonds | free | backfill |
 | 11 | Portfolio snapshots | `valuation` job run for every date in the range | free | script |
 
 ## Per step
@@ -83,7 +83,7 @@ Try in this order and stop at the first that works:
 Accrued interest is computed by the valuation from each bond's coupon periods. The backfill of a new corporate bond also loads its periods from obligacje.pl (dates of every period, the current rate); past rates come from the coupons received ("Use … (your coupons)" in the bond's Coupon periods panel) or are typed in. See data-sources.md, "Corporate bonds: coupon periods".
 
 ### 10. IBKR bonds
-- Done without Flex: the EUR bonds' whole history from onvista (Börse Stuttgart); US T-bills and matured bonds calculated between the trade prices and 100 % at maturity (data-sources.md). With Flex:
+- Done without Flex: the EUR bonds' whole history from onvista (Börse Stuttgart), until it stopped answering on 2026-12-04; US T-bills and matured bonds calculated between the trade prices and 100 % at maturity (data-sources.md). Since 2026-12-15 the backfill of a bond of the composite venue `FOREIGN-MIX` loads IBKR's marks of the last year and rebuilds the composite series over everything stored. With Flex:
 - Flex query with a custom date range; positions include IBKR's mark price and accrued interest per day.
 - Flex limits the length of one statement period, so run it in chunks (e.g. monthly) and merge.
 - German Bunds: optionally cross-check with the Bundesbank daily price series.

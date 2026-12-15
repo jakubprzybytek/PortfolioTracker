@@ -1,7 +1,8 @@
 // Live prices on demand ("Refresh prices" in the app, POST /prices/refresh): the current quote of every instrument with
 // an intraday source, stored as today's provisional price, then a revaluation of today. The evening jobs overwrite
 // these with the day's close; a final price already stored for today is left alone.
-//   - foreign bonds at IBKR: onvista (Börse Stuttgart), near real time
+//   - foreign bonds at IBKR (composite venue FOREIGN-MIX): Börse Frankfurt's last price, under XFRA, then the composite
+//     series of today rebuilt
 //   - ETFs: Yahoo, today's bar so far (about 15 minutes delayed)
 //   - Catalyst corporate bonds and GPW treasury bonds: BiznesRadar quote page, the last trade (15 minutes delayed;
 //     2 s between pages). Treasury bonds' daily source is GPW's end-of-day file; their page is under the same code.
@@ -15,8 +16,8 @@ import { fetchQuotePage, parseQuotePage, type BrBar } from "../lib/biznesradar.t
 import { BIZNESRADAR_SOURCE_ID, catalystInstruments } from "../lib/catalystJobs.ts";
 import { YAHOO_SOURCE_ID, yahooInstruments } from "../lib/etfJobs.ts";
 import { GPW_SOURCE_ID, gpwInstruments } from "../lib/gpwJobs.ts";
-import { fetchSnapshot } from "../lib/onvista.ts";
-import { ONVISTA_SOURCE_ID, onvistaInstruments } from "../lib/onvistaJobs.ts";
+import { BOERSE_FRANKFURT_SOURCE_ID, fetchFrankfurtPrice } from "../lib/boerseFrankfurt.ts";
+import { FRANKFURT_VENUE, frankfurtInstruments, rebuildForeignMix } from "../lib/foreignMixJobs.ts";
 import { fetchYahooDaily } from "../lib/yahoo.ts";
 
 
@@ -25,13 +26,16 @@ type Bar = BrBar;
 /** The BiznesRadar page of a Catalyst bond, or of a treasury bond (its GPW code). */
 const biznesradarCode = (inst: InstrumentItem) => inst.sourceIds[BIZNESRADAR_SOURCE_ID] ?? inst.sourceIds[GPW_SOURCE_ID];
 
-/** Today's quote so far, or undefined when the market hasn't traded or quoted today. */
-async function quote(inst: InstrumentItem, day: IsoDate): Promise<{ bar?: Bar; source: string }> {
-  if (inst.sourceIds[ONVISTA_SOURCE_ID]) {
-    const snap = await fetchSnapshot(inst.isin);
-    const q = snap?.quotes.find((x) => x.exchange === inst.sourceIds[ONVISTA_SOURCE_ID]);
-    if (!q) throw new Error("no quote on onvista");
-    return { bar: q.date === day ? q : undefined, source: ONVISTA_SOURCE_ID };
+/**
+ * Today's quote so far, or undefined when the market hasn't traded or quoted today. `venue`: where it is stored, when
+ * not under the instrument's own venue (a foreign bond's exchange, not its composite series).
+ */
+async function quote(inst: InstrumentItem, day: IsoDate): Promise<{ bar?: Bar; source: string; venue?: string }> {
+  if (inst.sourceIds[BOERSE_FRANKFURT_SOURCE_ID]) {
+    const p = await fetchFrankfurtPrice(inst.isin, inst.sourceIds[BOERSE_FRANKFURT_SOURCE_ID]!);
+    if (!p) throw new Error("no price on Börse Frankfurt");
+    if (p.currency !== inst.currency) throw new Error(`Börse Frankfurt quotes it in ${p.currency}`);
+    return { bar: p.date === day ? { ...p, open: null } : undefined, source: BOERSE_FRANKFURT_SOURCE_ID, venue: FRANKFURT_VENUE };
   }
   if (inst.sourceIds[YAHOO_SOURCE_ID]) {
     const data = await fetchYahooDaily(inst.sourceIds[YAHOO_SOURCE_ID]!, day, day);
@@ -48,7 +52,7 @@ export async function handler(event: { date?: IsoDate } = {}) {
   return runJob("live", async () => {
     const day = event.date ?? today();
     const all = await repo.listInstruments();
-    const bonds = onvistaInstruments(all);
+    const bonds = frankfurtInstruments(all);
     const etfs = yahooInstruments(all);
     const pages = [...catalystInstruments(all), ...gpwInstruments(all)];
     const tracked = [...new Set([...bonds, ...etfs, ...pages])];
@@ -61,21 +65,22 @@ export async function handler(event: { date?: IsoDate } = {}) {
     let final = 0;
     for (const inst of tracked) {
       try {
-        const { bar, source } = await quote(inst, day);
+        const { bar, source, venue: quoteVenue } = await quote(inst, day);
+        const venue = quoteVenue ?? inst.venue;
         if (!bar) {
           notToday++;
           continue;
         }
-        const stored = (await repo.queryPrices(inst.isin, inst.venue, day, day))[0];
+        const stored = (await repo.queryPrices(inst.isin, venue, day, day))[0];
         if (stored?.status === "final") {
           final++;
           continue;
         }
         items.push({
           PK: `INST#${inst.isin}`,
-          SK: `PX#${inst.venue}#${day}`,
+          SK: `PX#${venue}#${day}`,
           isin: inst.isin,
-          venue: inst.venue,
+          venue,
           date: day,
           open: bar.open,
           high: bar.high,
@@ -98,6 +103,8 @@ export async function handler(event: { date?: IsoDate } = {}) {
     }
     if (failed.length === tracked.length) throw new Error(`no quotes: ${failed.join("; ")}`);
     const itemsWritten = await repo.putPrices(items);
+    // The foreign bonds' composite series picks today's Frankfurt price up (unless a better one is there).
+    for (const inst of bonds.filter((b) => items.some((i) => i.isin === b.isin))) await rebuildForeignMix(inst, day, day);
     if (itemsWritten > 0) await queueValuation({ reason: "live prices", from: day });
     const notes = [
       `${itemsWritten} of ${tracked.length} prices updated`,
