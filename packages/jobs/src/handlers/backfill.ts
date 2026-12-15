@@ -1,5 +1,5 @@
 // Backfills one instrument's history. Invoked with { isin } by the import Lambda for an instrument
-// without a backfill status, or manually (see Docs/backfill.md).
+// without a backfill status, or manually (see docs/backfill.md).
 
 import { queueValuation, repo, runJob } from "../lib/context.ts";
 import { FOREIGN_MIX_VENUE, interpolatePricePath, today, type PriceItem } from "@portfolio/core";

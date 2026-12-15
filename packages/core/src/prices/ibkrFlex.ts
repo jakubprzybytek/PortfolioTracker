@@ -1,7 +1,7 @@
 // IBKR Flex Web Service: the replies of its two calls and the positions statement the `eod-ibkr` job asks for (an
 // Activity Flex Query with Open Positions and Prior Period Positions, XML). Only prices are taken from it: IBKR's mark
 // price per position and day, % of nominal for bonds and bills, in the instrument's currency. Transactions still come
-// from the app (Docs/data-sources.md, "IBKR Flex Web Service").
+// from the app (docs/data-sources.md, "IBKR Flex Web Service").
 
 import { addDays, type IsoDate } from "../dates.ts";
 import type { InstrumentItem, PriceItem } from "../db/items.ts";

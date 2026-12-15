@@ -1,6 +1,6 @@
 # Catalyst module (design)
 
-Status: proposal (2026-11-05), nothing built yet. It moves the functionality of CatalystViewer (CV) into PortfolioTracker as a separate module: the whole Catalyst bond market, not the bonds you hold. Functionality is migrated, not CV's solutions: sources, storage and mechanics follow PT.
+Status: in progress: phase 1 and the premium history are built, phase 2 is under way ([stories](stories/)). It moves the functionality of CatalystViewer (CV) into PortfolioTracker as a separate module: the whole Catalyst bond market, not the bonds you hold. Functionality is migrated, not CV's solutions: sources, storage and mechanics follow PT.
 
 The **methodology** ([catalyst-methodology.md](catalyst-methodology.md), moved from CatalystViewer on 2026-11-08 at its state v1.75) is the reference for phase 2: identity, reports, statement lines, rule sets, thresholds, refinancing, data confidence, the judgement and the known exceptions. Section numbers below (§) point there.
 
@@ -140,7 +140,7 @@ On-demand, PITR on, deletion protection on `prod`, TTL attribute `ttl`. Same key
 | Coupon period | `BOND#<isin>` / `COUPON#<start>` | – | As PT's `CouponPeriodItem` |
 | Screen row | `BOND#<isin>` / `SCREEN` | `SCREEN` / `<code>` | Computed metrics (below), the issuer's signals copied for one-query reads, `computedAt` |
 | Treasury curve | `CURVE#PLGOV` / `<date>` | – | points `{ years, yield, isin }`, fitted curve; every session since 2020 (the premium history's backfill), then the day's from the metrics |
-| Premium history | `BOND#<isin>` / `PREMIUMS` | `PREMIUMS` / `<isin>` | The bond's premium on each session it traded (`sessionPremium`, the screen's own): `basis` (`wz` / `fixed-curve`), `points` `{ date: premium }`. Not for treasury bonds ([catalyst-premium-history-plan.md](catalyst-premium-history-plan.md)) |
+| Premium history | `BOND#<isin>` / `PREMIUMS` | `PREMIUMS` / `<isin>` | The bond's premium on each session it traded (`sessionPremium`, the screen's own): `basis` (`wz` / `fixed-curve`), `points` `{ date: premium }`. Not for treasury bonds ([stories/3-catalyst-premium-history-plan.md](stories/3-catalyst-premium-history-plan.md)) |
 | Market index | `PREMIUM_INDEX` / `<date>` | – | The session's median premium of the corporate PLN bonds (each bond's latest within 10 sessions): `all`, `fixed`, `floating`, `industry.<name>`, each `{ median, q1, q3, n }`, a group of fewer than 5 left out |
 | GPW measure | `BOND#<isin>` / `EVENT#<published>#<action>` | – | A suspension, lifting or exclusion from GPW's pages (`catalyst-exits`): reason, its signal (`routine`, `data`, `early-redemption`, `redemption`, `distress`, `attention`, `other`), from, to, in force, issuer, issuer LEI. Rewritten each run that sees it |
 | Marking | `MARKS` / `<issuer>#<marking>` | – | A special marking of an issuer's instruments, first and last day seen, current or not (the page shows only the current ones: the history is ours) |
@@ -365,7 +365,7 @@ Rules:
 ### Later
 
 - **Risk vs premium:** with the scorecard, confidence and track record next to each bond's premium, the bond table and chart already show mismatches (a high premium with greens, a low one with reds). A "does the premium pay for the risk" verdict (expected loss from default probabilities) waits for the calibration on past Catalyst defaults (§18 item 8: GetBack 2018 and others; the 2020+ archive and the exits give a first set).
-- **From the defaults study** (Docs/catalyst-default-calibration.md, concluded 2026-11-29):
+- **From the defaults study** (docs/catalyst-default-calibration.md, concluded 2026-11-29):
   - **Lender trend:** score the change between years for lenders, as for other rule sets (Medius: net debt 1.9× → 3.2× equity, interest cover 4.1× → 1.6× the year before its default). One case so far: wait for more lender defaults.
   - **Assets held for sale** in a developer's debt burden: Ghelamco's 294m EUR of property held for sale is left out of "inventory + investment property".
   - **The art. 233 KSH resolution** (losses above half the capital): since 2026-12-04 an `other` event with severity `flag` and tag `art-233`; Ghelamco's (ESPI 34/2026) is still to be recorded so.
@@ -514,7 +514,7 @@ Every write records who made it.
 
 ## UI
 
-**Built (N6, 2026-11-08):** the bonds table's scorecard column and issuer filters, the chart coloured by a dimension, the issuer dialog, the Issuers view (Docs/ui.md, "Catalyst"). Not yet: the track-record and judgement-age filters, the interim and TTM columns (N8). The type is a bond tag and a filter, not a column, so the table fits a laptop.
+**Built (N6, 2026-11-08):** the bonds table's scorecard column and issuer filters, the chart coloured by a dimension, the issuer dialog, the Issuers view (docs/ui.md, "Catalyst"). Not yet: the track-record and judgement-age filters, the interim and TTM columns (N8). The type is a bond tag and a filter, not a column, so the table fits a laptop.
 
 Routes: `#/catalyst?<filters>&bond=<isin>&issuer=<entityId>` (bonds), `#/catalyst/issuers?<filters>&issuer=<entityId>`. Style, sticky filters and header, loading placeholders and the bottom chart panel as in the rest of PT. Companies are always shown by their **short name**; legal name, KRS and LEI in tooltips and the issuer dialog.
 
@@ -593,7 +593,7 @@ A cog in the view: assumptions (WIBOR, WIRON, commission, alternative: nearest r
 
 ## Testing
 
-As the rest of PT (Development.md): unit tests of the market parsers on stored files (a daily file per format, each quotes page, obligacje.pl pages, the GPW exit pages) and of the metrics; CV's filing parsers come with their tests and fixtures; the known answers run as `filings check`; `int` seeded with fixture bonds, sessions, names, companies and financial years; integration tests of `/api/catalyst/*` including the agent token's limits; E2E of the bonds view, filters, the issuer dialog and marking a year hand-checked. The CLI's commands tested against `int`.
+As the rest of PT (development.md): unit tests of the market parsers on stored files (a daily file per format, each quotes page, obligacje.pl pages, the GPW exit pages) and of the metrics; CV's filing parsers come with their tests and fixtures; the known answers run as `filings check`; `int` seeded with fixture bonds, sessions, names, companies and financial years; integration tests of `/api/catalyst/*` including the agent token's limits; E2E of the bonds view, filters, the issuer dialog and marking a year hand-checked. The CLI's commands tested against `int`.
 
 ## Migration from CatalystViewer
 
@@ -609,11 +609,11 @@ CV's prod data that exists nowhere else moves once, as a data change (dry run, t
 | `BondStatistics` (bid/ask since 2023) | Sessions (bid/ask only; the rest comes from the file archive) |
 | Inactive bonds since 2023-03 | Cross-check of the exits job |
 
-CV's methodology document moves to `Docs/catalyst-methodology.md` with the code it describes, and is kept current from then on as CV's is (it is the single description the agent starts from).
+CV's methodology document moves to `docs/catalyst-methodology.md` with the code it describes, and is kept current from then on as CV's is (it is the single description the agent starts from).
 
 ## Plan
 
-Each step goes to prod on its own. Phase 1 (steps 1–7) in detail: [catalyst-phase1-plan.md](catalyst-phase1-plan.md); phase 2 (steps 8–12 and interim reports): [catalyst-phase2-plan.md](catalyst-phase2-plan.md).
+Each step goes to prod on its own. Phase 1 (steps 1–7) in detail: [stories/1-catalyst-phase1-plan.md](stories/1-catalyst-phase1-plan.md); phase 2 (steps 8–12 and interim reports): [stories/2-catalyst-phase2-plan.md](stories/2-catalyst-phase2-plan.md).
 
 1. Table, `catalyst-api` skeleton, empty view in the menu.
 2. `catalyst-daily` + backfill from the 2020+ archive.

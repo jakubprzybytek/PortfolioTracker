@@ -1,4 +1,4 @@
-// What an issuer's own reports say (Docs/catalyst.md, "Issuer events"; named payment events in the code, as they
+// What an issuer's own reports say (docs/catalyst.md, "Issuer events"; named payment events in the code, as they
 // began): a missed or late payment, changed terms, a bondholders' meeting, a covenant breach or waiver, insolvency
 // proceedings, a buy-back below par, a payment made on time, or anything else as free text with a severity and tags. Recorded by the AI agent (`catalyst events put`) from a stored document, with the
 // passage that says it; never overwritten, only retracted. The track record (trackRecord.ts) reads them: they
@@ -22,7 +22,7 @@ export type EventSeverity = (typeof EVENT_SEVERITIES)[number];
 
 /**
  * Tags offered for events (any lower-case slug is accepted: the list is a suggestion, so the same thing gets the same
- * tag). The early signs seen on the way to the defaults studied (Docs/catalyst-default-calibration.md) come first.
+ * tag). The early signs seen on the way to the defaults studied (docs/catalyst-default-calibration.md) come first.
  */
 export const SUGGESTED_EVENT_TAGS = [
   "late-report",

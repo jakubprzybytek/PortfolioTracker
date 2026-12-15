@@ -1,4 +1,4 @@
-// A PDF report's transcript rebuilt from the lines CatalystViewer stored for it (Docs/catalyst-phase2-plan.md, N5):
+// A PDF report's transcript rebuilt from the lines CatalystViewer stored for it (docs/stories/2-catalyst-phase2-plan.md, N5):
 // it kept each line's label, page and value, not the amounts as printed. Each value is found again on its page (the
 // cell whose printed amount, in the report's unit, is that value; on the label's line first), so the transcript goes
 // through the same checks as one the agent writes (transcript.ts): nobody copies these reports again.

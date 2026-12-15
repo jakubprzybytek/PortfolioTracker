@@ -1,4 +1,4 @@
-// The transaction import file: a JSON array of these records (see Docs/backfill.md, step 3).
+// The transaction import file: a JSON array of these records (see docs/backfill.md, step 3).
 
 import { createHash } from "node:crypto";
 import { z } from "zod";

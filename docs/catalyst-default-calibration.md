@@ -45,7 +45,7 @@ default (Medius, Kania). These are the events and documents side (`catalyst even
   the issuer dialog (v1.18);
 - the Issuers view shows companies without listed bonds (Bonds filter), so the study's companies can be examined.
 
-**Left for later** (Docs/catalyst.md, "Later"): a lender trend dimension, assets held for sale in developers' debt
+**Left for later** (docs/catalyst.md, "Later"): a lender trend dimension, assets held for sale in developers' debt
 burden, an event kind for the art. 233 KSH resolution, summing revenue lines with no total, and the records not
 made (payment events of the four newest cases, Kania's series F, Medius's EBI 24/2019, Ghelamco's and Kemberton's
 bond terms, Gant).
@@ -57,7 +57,7 @@ bond terms, Gant).
 2. **Import the last annual report published before the default**, and the year before it, through the normal agent
    route (`catalyst filings import` with a PDF transcript, dry run first).
 3. **Record what the issuer's own current reports say** about payments as payment events (`catalyst events put`,
-   built for this in v0.241; see Docs/catalyst.md, "Payment events").
+   built for this in v0.241; see docs/catalyst.md, "Payment events").
 4. **Read the scorecard one and two years before the default.** Then compare how often the same reds appear among the
    43 issuers scored as survivors. With about ten defaults this gives a hit-rate table, not default probabilities.
 
@@ -196,7 +196,7 @@ more reds: 4 of 41 (10%): BBI Development, Cavatina Holding, Cognor, Vehis.
     save from who saves it (`api.ts`, `PUT /catalyst/names/{name}`): the owner's save gives `confirmed`, the agent's
     `resolved` (names agree) or `review`. Adding `--financials` to Ghelamco Invest and Kemberton turned `confirmed` into
     `resolved`; the links are right and the scores don't depend on the label. **The app has no way to confirm a
-    name** (Docs/catalyst.md says the owner confirms `review` names, but no screen calls the endpoint), and the agent
+    name** (docs/catalyst.md says the owner confirms `review` names, but no screen calls the endpoint), and the agent
     can't (its token only gives `resolved` or `review`). Candidates: a Confirm button for names in the Issuers view;
     keep `confirmed` when the agent only adds a financing link to a confirmed name. **Done 2026-11-29:** both (the
     button is in the issuer dialog, beside each name in `review`).
@@ -330,7 +330,7 @@ What it says:
     so its scorecard isn't affected; a margin would be. Candidate: sum the revenue lines when no line is a total, as for
     debt lines.
 
-## To resume (closed 2026-11-29: what's left is in Docs/catalyst.md, "Later")
+## To resume (closed 2026-11-29: what's left is in docs/catalyst.md, "Later")
 
 1. Done 2026-11-26: kinds set, Medius and Kania imported (findings 12–14).
 2. GetBack: read the scorecard on collector rules once the kind is set; import FY2017 only as a late, after-default

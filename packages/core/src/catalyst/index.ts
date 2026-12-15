@@ -1,4 +1,4 @@
-// The Catalyst module's shared code (Docs/catalyst.md). Imported as "@portfolio/core/catalyst/index" by the module
+// The Catalyst module's shared code (docs/catalyst.md). Imported as "@portfolio/core/catalyst/index" by the module
 // only: PT's own code never imports it.
 
 export * from "./items.ts";

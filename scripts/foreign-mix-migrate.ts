@@ -1,5 +1,5 @@
 // One-off (2026-12): the active foreign bonds at IBKR move to the composite venue FOREIGN-MIX (core/prices/foreignMix.ts,
-// Docs/data-sources.md "Foreign bonds at IBKR"):
+// docs/data-sources.md "Foreign bonds at IBKR"):
 //   - bonds priced from onvista (venue XSTU): venue FOREIGN-MIX, sourceIds { "boerse-frankfurt": "XFRA" } instead of
 //     onvista; IBKR's marks stored under XSTU since 2026-12-04 (source ibkr) move to the venue IBKR, so XSTU keeps
 //     onvista's closes only;

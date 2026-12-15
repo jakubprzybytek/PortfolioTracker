@@ -1,5 +1,5 @@
-// Job runs (JOB#<job> / RUN#<startedAt>, Docs/data-storage.md): one store per table, so a module with its own table
-// (Catalyst, Docs/catalyst.md) keeps its jobs' runs there while the Status page and the watchdog read them all.
+// Job runs (JOB#<job> / RUN#<startedAt>, docs/data-storage.md): one store per table, so a module with its own table
+// (Catalyst, docs/catalyst.md) keeps its jobs' runs there while the Status page and the watchdog read them all.
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";

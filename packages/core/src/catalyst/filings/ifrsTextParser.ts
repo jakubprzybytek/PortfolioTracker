@@ -1,5 +1,5 @@
 // Ported from CatalystViewer (packages/core/src/bonds/fundamentals/filings/IfrsTextParser.ts, 7e8a24c) for the Catalyst module's
-// phase 2 (Docs/catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
+// phase 2 (docs/stories/2-catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
 
 // Parses an IFRS financial statement that has no XBRL tags: the separate (single-company) statements
 // listed companies publish as XHTML (often a PDF converted with pdf2htmlEX) or HTML. The statements are

@@ -1,4 +1,4 @@
-// A company's scorecard in small (Docs/catalyst.md, "UI"): the six dots in their fixed order with the trend arrows,
+// A company's scorecard in small (docs/catalyst.md, "UI"): the six dots in their fixed order with the trend arrows,
 // the rule set and the confidence; "AI analysis off" until it's switched on; the labels the issuer screens share.
 import type { Arrow, IssuerSignals, Signal } from "./types.ts";
 

@@ -1,6 +1,6 @@
 # Development
 
-This app is developed and delivered per the [continuous-delivery standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/skills/continuous-delivery/STANDARD.md): develop on `dev`, every push to `main` goes through `int` to `prod`. The standard has the general rules (stages, tests, the CD pipeline, versions, when a push needs a yes first, test users); this file holds what is specific to PortfolioTracker. Commands and the login are also in the root [README.md](../README.md) ("Running", "Login", "Tests").
+This app is developed and delivered per the [delivery standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/standards/delivery.md): develop on `dev`, every push to `main` goes through `int` to `prod`. The standard has the general rules (stages, tests, the CD pipeline, versions, when a push needs a yes first, test users); this file holds what is specific to PortfolioTracker.
 
 ## Stages
 
@@ -12,6 +12,8 @@ This app is developed and delivered per the [continuous-delivery standard](https
 
 ## Run locally
 
+Requires Node 24+, npm 11+, and AWS credentials (`aws sts get-caller-identity` must work); `npm install` first. Outputs (API URL, bucket, tables) are saved in `.sst/outputs.json`.
+
 ```sh
 npm run dev -- --stage dev        # sst dev: Lambdas on your machine, site on http://localhost:5173
 npm run deploy -- --stage dev     # full deployment; use it in agent sessions
@@ -22,6 +24,14 @@ npm run deploy -- --stage dev     # full deployment; use it in agent sessions
 - **Only the site, against a deployed stage** (nothing changes in AWS; quick for CSS and layout work): in `packages/web`, `VITE_API_URL=<the stage's apiGateway from .sst/outputs.json> VITE_AUTH_USER_POOL_ID=<COGNITO_POOL_ID in sst.config.ts> VITE_AUTH_CLIENT_ID=<authClientId> npx vite`. Log in once on localhost (its own session).
 - Log in with your own account (it must be in the `portfolio-tracker` group) or with the test user.
 - Stop `sst dev` when you're done: it holds `dev`'s lock and blocks every deploy to `dev`.
+
+## Sign-in and access
+
+The site and API need a login: the app's own form against the shared Cognito pool `AlbedoUserPool` (`eu-west-1_IVai0KEAA`), with an app client per stage ([ui.md](ui.md#access)). The pool allows sign-up, so the API also requires the group **`portfolio-tracker`** and returns 403 to anyone outside it. Give someone access (once per person, every stage):
+
+```sh
+aws cognito-idp admin-add-user-to-group --user-pool-id eu-west-1_IVai0KEAA --username <email> --group-name portfolio-tracker
+```
 
 ## Check a change in the browser
 
@@ -57,14 +67,21 @@ Put such probes and screenshots in `temp/<subfolder>/`, not in `packages/web/e2e
 
 `.github/workflows/continuous-delivery.yaml`, per the standard: deploy `int`, integration and E2E tests against it, tag the next release, deploy `prod` from the tag. Releases are `v0.N` and show in the page footer. Rollback or redeploy: run it manually from the release tag ("Use workflow from", or `gh workflow run continuous-delivery.yaml --ref v0.153`): that tag goes to `int`, through the tests, then to `prod`, without a new version; data isn't rolled back. Works for `v0.153` and later (older tags don't have this workflow). A new leading number, only when asked: `--ref main -f major=true`. Watch runs at https://github.com/jakubprzybytek/PortfolioTracker/actions.
 
-Dependencies: Dependabot (alerts, security updates, `.github/dependabot.yml`) opens PRs; `.github/workflows/pull-request-checks.yaml` checks every PR (typecheck, unit tests, web build, registry signatures). They are handled per the [dependabot standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/skills/dependabot/STANDARD.md).
+Dependencies: Dependabot (alerts, security updates, `.github/dependabot.yml`) opens PRs; `.github/workflows/pull-request-checks.yaml` checks every PR (typecheck, unit tests, web build, registry signatures). They are handled per the [dependencies standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/standards/dependencies.md).
 
-Ask before pushing changes that touch data, resources holding data, access or cost ([the standard, section 5](https://github.com/jakubprzybytek/agent-playbook/blob/main/skills/continuous-delivery/STANDARD.md#5-when-a-push-needs-a-yes-first)). For this app that includes:
+Ask before pushing changes that touch data, resources holding data, access or cost ([the approvals standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/standards/approvals.md#pushing-a-change)). For this app that includes:
 
 - rewriting or removing transactions, holdings or market history on prod, re-imports, and backfills that overwrite;
 - changes to the shared Cognito pool's clients or groups.
 
+## Generated type declarations
+
+`sst-env.d.ts` (root and per package) is committed: CI type-checks before deploying, so it can't rely on SST regenerating them. They change when resources are added to `sst.config.ts`; commit the regenerated files with that change.
+
+## First data load
+
+A new stage with real data starts from the import files ([data/README.md](../data/README.md)): upload, in this order, the Ministry calculator, the retail bond file, `data/instruments.json` (starts the price history backfill) and the transactions (triggers the valuation) to the bucket's `imports/<kind>/` folders (bucket name: `files` in `.sst/outputs.json`).
+
 ## Deviations
 
 - `continuous-delivery.yaml` has no `paths-ignore` for docs-only pushes: a doc change is released like any other.
-- This file is `Docs/Development.md` (the repo's `Docs/` folder) instead of `docs/development.md`.

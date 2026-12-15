@@ -1,5 +1,5 @@
 // The Tax view: what to declare for the accounts whose tax you settle yourself (a foreign broker such as IBKR: no
-// Polish payer, no PIT-8C), per year. The rules and their sources are in Docs/tax-foreign-bonds.md (R1–R9); in short:
+// Polish payer, no PIT-8C), per year. The rules and their sources are in docs/tax-foreign-bonds.md (R1–R9); in short:
 //
 // - every amount in PLN at the NBP mid rate of the last working day before it (R1); a trade's day is its settlement
 //   day (R2, `settleDateOf`);

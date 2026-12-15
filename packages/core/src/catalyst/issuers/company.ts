@@ -1,4 +1,4 @@
-// One company's analysis, computed from its stored years when read (Docs/catalyst.md, "Scorecard"): its rule set, the
+// One company's analysis, computed from its stored years when read (docs/catalyst.md, "Scorecard"): its rule set, the
 // six dimensions with trend arrows, refinancing and data confidence. CatalystViewer's getIssuerProfiles, for one
 // company, with two changes: six dimensions (Financial trend turned into arrows on Debt burden and Profitability), and
 // the company's own fields (industry, kind of financial company, override) instead of name lists.

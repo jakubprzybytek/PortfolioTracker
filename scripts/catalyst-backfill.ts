@@ -1,4 +1,4 @@
-// Queues the Catalyst backfill (Docs/catalyst-phase1-plan.md, M3): the daily-file archive from --from to --to in
+// Queues the Catalyst backfill (docs/stories/1-catalyst-phase1-plan.md, M3): the daily-file archive from --from to --to in
 // ranges of --sessions trading sessions, newest first, then a metrics request. Days already loaded are skipped by
 // the worker, so running it again is safe. Run inside the stage's shell:
 //

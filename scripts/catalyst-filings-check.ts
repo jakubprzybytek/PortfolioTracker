@@ -1,5 +1,5 @@
 // Checks stored financial years against figures read by hand from the printed reports (the known answers), and a
-// fresh read of each original with the current parsers (Docs/catalyst.md, "Reading reports"). Run after any parser
+// fresh read of each original with the current parsers (docs/catalyst.md, "Reading reports"). Run after any parser
 // change; exits with 1 when a figure differs. With --mark, a year that passes becomes "hand-checked". Inside the
 // stage's shell:
 //

@@ -1,5 +1,5 @@
 // Requests on the Catalyst queue (infra/catalyst.ts): recompute the screen, load a range of the daily-file archive, or
-// (re)build the premium history (Docs/catalyst-premium-history-plan.md: from the start, or on from a bond).
+// (re)build the premium history (docs/stories/3-catalyst-premium-history-plan.md: from the start, or on from a bond).
 
 import { z } from "zod";
 

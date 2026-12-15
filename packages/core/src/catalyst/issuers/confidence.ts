@@ -1,5 +1,5 @@
 // Ported from CatalystViewer (packages/core/src/bonds/fundamentals/confidence.ts, 7e8a24c) for the Catalyst module's
-// phase 2 (Docs/catalyst-phase2-plan.md, N4): functionality kept, imports adapted.
+// phase 2 (docs/stories/2-catalyst-phase2-plan.md, N4): functionality kept, imports adapted.
 
 // How much a scorecard's colours rest on: where its figures come from, how current they are and how many
 // metrics could be computed. Design: docs/superpowers/specs/2026-11-03-data-confidence-design.md

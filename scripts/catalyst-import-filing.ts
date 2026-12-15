@@ -1,4 +1,4 @@
-// Imports one report into a company's financial years (Docs/catalyst-phase2-plan.md, N3; the CLI's
+// Imports one report into a company's financial years (docs/stories/2-catalyst-phase2-plan.md, N3; the CLI's
 // `catalyst filings import` does the same through the API from N7). The file is read here, on this machine; the
 // result is checked again and stored with the most recent report winning. A dry run unless --write. Inside the
 // stage's shell:

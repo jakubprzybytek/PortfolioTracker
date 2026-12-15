@@ -1,8 +1,8 @@
 # Fundamental analysis of Catalyst bond issuers: methodology
 
-How the Catalyst module (Docs/catalyst.md) judges whether a bond issuer can pay its bonds back: what to find, where, how to read it, which rules apply to which company, how to compute and colour every metric, how sure the result is, and how to present it. Written so that an analyst or an AI agent (the `catalyst-analyst` skill, through the `catalyst` CLI) can do the whole analysis on an empty context from nothing but a bond name.
+How the Catalyst module (docs/catalyst.md) judges whether a bond issuer can pay its bonds back: what to find, where, how to read it, which rules apply to which company, how to compute and colour every metric, how sure the result is, and how to present it. Written so that an analyst or an AI agent (the `catalyst-analyst` skill, through the `catalyst` CLI) can do the whole analysis on an empty context from nothing but a bond name.
 
-Moved from CatalystViewer (`docs/fundamental-analysis-methodology.md`, state 2026-11-05, release v1.75) on 2026-11-08 with the code it describes (Docs/catalyst-phase2-plan.md, N4). From now on this copy is the reference; CatalystViewer's is frozen. Section numbers are kept, so the design's "§" references point here. What is marked **built** below was built in CatalystViewer; PortfolioTracker ports it milestone by milestone (the plan says what is in PT so far).
+Moved from CatalystViewer (`docs/fundamental-analysis-methodology.md`, state 2026-11-05, release v1.75) on 2026-11-08 with the code it describes (docs/stories/2-catalyst-phase2-plan.md, N4). From now on this copy is the reference; CatalystViewer's is frozen. Section numbers are kept, so the design's "§" references point here. What is marked **built** below was built in CatalystViewer; PortfolioTracker ports it milestone by milestone (the plan says what is in PT so far).
 
 The code is the reference: when this document and the code disagree, the code is right and this document needs fixing.
 
@@ -10,11 +10,11 @@ The code is the reference: when this document and the code disagree, the code is
 
 - **Six dimensions, not seven** (2026-11-07): Financial trend (dimension 6 below) isn't a colour. Its metrics, over at least three years, are arrows on the dimension they describe: the slope of net debt / EBITDA on Debt burden; the EBITDA margin's slope and revenue growth on Profitability (↑ better, → flat, ↓ worse; down when either worsens). An arrow doesn't change a colour; the judgement weighs it (§13: "the trend can override the snapshot"). Code: `core/src/catalyst/issuers/company.ts` (`sixDimensions`).
 - **No AI in the app.** The agent works outside it, through the CLI: CatalystViewer's model calls (classification, the AI analysis, the PDF reader) aren't ported. A PDF is read from the agent's transcript, checked in code (§8, "PDF route").
-- **Reading runs in the CLI**, on the user's machine; the app checks what it's sent again and stores it (Docs/catalyst.md, "The catalyst CLI").
+- **Reading runs in the CLI**, on the user's machine; the app checks what it's sent again and stores it (docs/catalyst.md, "The catalyst CLI").
 - **The company's fields replace name lists:** industry, the kind of lender (`financeRuleSet`) and a rule-set override with its reason are stored on the company (§6). CatalystViewer's name lists (`FINANCE_RULE_SETS`, `RULE_SET_OVERRIDES`) are still read by listed name until N5 moves them onto the companies.
-- **AI analysis per company** is off by default and switched on by the owner (Docs/catalyst.md, "AI analysis per company").
-- **Interim reports** (half-year balance sheet, on demand) are planned (Docs/catalyst.md, "Interim reports"); §7's "12-month years only" stays for the scorecard's years.
-- **Where things are:** §15 (data model) and §19 (where things are, how to run them) describe CatalystViewer. In PT: Docs/catalyst.md ("Storage", "The catalyst CLI") and Docs/catalyst-phase2-plan.md ("Code layout").
+- **AI analysis per company** is off by default and switched on by the owner (docs/catalyst.md, "AI analysis per company").
+- **Interim reports** (half-year balance sheet, on demand) are planned (docs/catalyst.md, "Interim reports"); §7's "12-month years only" stays for the scorecard's years.
+- **Where things are:** §15 (data model) and §19 (where things are, how to run them) describe CatalystViewer. In PT: docs/catalyst.md ("Storage", "The catalyst CLI") and docs/stories/2-catalyst-phase2-plan.md ("Code layout").
 
 ## Contents
 
@@ -698,7 +698,7 @@ Not included yet: bank loans due, undrawn credit lines, developers' escrow accou
 
 ### Repayment track record (planned)
 
-In PortfolioTracker this is built: approaches 1 to 3 below by code (Docs/catalyst.md, "Repayment track record"), and
+In PortfolioTracker this is built: approaches 1 to 3 below by code (docs/catalyst.md, "Repayment track record"), and
 approach 4 by the agent, which records what the issuer's current reports say as **payment events** (`catalyst events
 put`: missed or late payments, changed terms, bondholders' meetings, covenant breaches, insolvency, buy-backs below
 par, or a payment made), each with its report and the passage that says it.

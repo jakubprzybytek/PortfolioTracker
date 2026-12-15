@@ -1,6 +1,6 @@
-// Bond terms for the Catalyst module (Docs/catalyst.md, "Jobs": catalyst-terms): the coupon as published
+// Bond terms for the Catalyst module (docs/catalyst.md, "Jobs": catalyst-terms): the coupon as published
 // ("zmienne WIBOR 6M + 3.85%", "stałe 7.5%"), and which bonds the terms job reads next. The pages are read by the
-// job only (obligacje.pl blocks AI assistants: Docs/catalyst.md, "Rules for every source").
+// job only (obligacje.pl blocks AI assistants: docs/catalyst.md, "Rules for every source").
 
 import { addDays, type IsoDate } from "../dates.ts";
 import type { CatalystBondItem, CatalystTermsItem } from "./items.ts";
@@ -48,7 +48,7 @@ export const NEW_PERIOD_LAG_DAYS = 7;
  * The listed bonds to read, at most `limit`: first those without terms (corporate first, municipal last), then
  * floating ones whose current interest period started at least a week ago and were read before that, then codes the
  * site didn't have, or pages whose dates didn't add up, a month ago. Last, ended corporate PLN bonds without terms,
- * once (their margins for the premium history: Docs/catalyst-premium-history-plan.md, step A; not tried again).
+ * once (their margins for the premium history: docs/stories/3-catalyst-premium-history-plan.md, step A; not tried again).
  */
 export function termsWork(bonds: CatalystBondItem[], terms: Map<string, CatalystTermsItem>, today: IsoDate, limit: number): CatalystBondItem[] {
   const wanted = bonds.filter((b) => b.status === "listed" && (READ_SEGMENTS.has(b.segment) || (b.segment === "treasury" && /^(WZ|NZ)\d/.test(b.code))));

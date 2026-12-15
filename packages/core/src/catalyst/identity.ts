@@ -1,4 +1,4 @@
-// Who issued a bond (Docs/catalyst.md, "Issuers"; phase 2, N2): bonds are joined to companies through identity,
+// Who issued a bond (docs/catalyst.md, "Issuers"; phase 2, N2): bonds are joined to companies through identity,
 // never by matching names. The bond's ISIN → its issuer's LEI (GLEIF's ISIN mapping, or the LEI on GPW's measures),
 // the LEI record → the company (legal name, KRS number, legal form, status), the KRS extract → its business and
 // register entries. The company id is the KRS number for a company in the Polish register, else `LEI:<lei>`.

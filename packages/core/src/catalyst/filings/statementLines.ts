@@ -1,5 +1,5 @@
 // Ported from CatalystViewer (packages/core/src/bonds/fundamentals/filings/statementLines.ts, 7e8a24c) for the Catalyst module's
-// phase 2 (Docs/catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
+// phase 2 (docs/stories/2-catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
 
 // Every line of a filing's primary statements (balance sheet, income statement, cash flow), stored with
 // each fiscal year so that new metrics can be computed from stored data, without reading the file again.

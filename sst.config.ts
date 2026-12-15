@@ -1,13 +1,13 @@
 /// <reference path="./.sst/platform/config.d.ts" />
 
-// Infrastructure for the portfolio tracker (see Docs/README.md). Everything is serverless and
+// Infrastructure for the portfolio tracker (see docs/architecture.md). Everything is serverless and
 // costs nothing when idle: three DynamoDB tables, one S3 bucket, scheduled Lambdas, an HTTP API and a static site.
 
 const WARSAW = "Europe/Warsaw";
 
 // Login: a form in the app against the existing, shared Cognito user pool (AlbedoUserPool). Other apps use the
 // same pool and anyone can sign up to it, so the API also requires a group, per stage (accessGroups;
-// Docs/ui.md, "Access").
+// docs/ui.md, "Access").
 const COGNITO_POOL_ID = "eu-west-1_IVai0KEAA";
 const TEST_USER = "portfolio-tracker-test@albedoonline.com";
 
@@ -31,7 +31,7 @@ export default $config({
     const { JOBS } = await import("./packages/jobs/src/lib/jobs.ts");
 
     // --- storage ---------------------------------------------------------------------------------
-    // Three tables by lifecycle (Docs/data-storage.md): market data can be rebuilt, transactions can't,
+    // Three tables by lifecycle (docs/data-storage.md): market data can be rebuilt, transactions can't,
     // holdings are computed by valuation.
     const keys = { PK: "string", SK: "string" } as const;
     const primaryIndex = { hashKey: "PK", rangeKey: "SK" };
@@ -83,7 +83,7 @@ export default $config({
     const alertEmail = alerts ? new sst.Secret("AlertEmail") : undefined;
     if (alerts && alertEmail) new aws.sns.TopicSubscription("AlertsEmail", { topic: alerts.arn, protocol: "email", endpoint: alertEmail.value });
 
-    // Each function links only the tables it needs (Docs/data-storage.md, "Access per function"); every one may alert.
+    // Each function links only the tables it needs (docs/data-storage.md, "Access per function"); every one may alert.
     const link = alerts ? [files, alerts] : [files];
     // arm64 (Graviton): all the code is plain JS, and it's ~20 % cheaper than x86_64. Logs as JSON (one object per line,
     // with the request id), so CloudWatch Logs Insights can filter on fields.
@@ -97,11 +97,11 @@ export default $config({
 
     // IBKR Flex Web Service (mark prices of what's held at IBKR): the token is the `IbkrFlexToken` secret, on dev and
     // prod only (nothing at IBKR is tested on int); the query (Open Positions + Prior Period Positions, XML) isn't
-    // secret without it. Docs/data-sources.md, "IBKR Flex Web Service".
+    // secret without it. docs/data-sources.md, "IBKR Flex Web Service".
     const ibkrFlex = ["dev", "prod"].includes($app.stage) ? new sst.Secret("IbkrFlexToken") : undefined;
     const ibkrEnv = { IBKR_FLEX_QUERY_ID: "1688199" };
 
-    // The Catalyst module (Docs/catalyst.md): its own table, queue and worker; its API routes come with PT's below.
+    // The Catalyst module (docs/catalyst.md): its own table, queue and worker; its API routes come with PT's below.
     const { catalystApi, catalystModule } = await import("./infra/catalyst.ts");
     const catalystShared = { defaults: { timeout: defaults.timeout, memory: defaults.memory, architecture: defaults.architecture, logging: defaults.logging }, link, alerts, market: { name: market.name, arn: market.arn }, appUrl: `https://${stageDomain($app.stage)}`, reportTo: alertEmail?.value };
     const catalyst = catalystModule(catalystShared);
@@ -441,7 +441,7 @@ export default $config({
 
     // The spreadsheet feed (IMPORTDATA can't log in): its own token instead of Cognito, checked by the function. Not
     // linked, since a link grants every action on a table: it reads the transactions (GSI1) and FX rates, and may only
-    // write `lastUsedAt` into the token's own item (Docs/ui.md, "Cash flows"; nfr-analysis.md, "Security").
+    // write `lastUsedAt` into the token's own item (docs/ui.md, "Cash flows"; nfr-analysis.md, "Security").
     const sameKey = (key: string) => [{ test: "ForAllValues:StringLike", variable: "dynamodb:LeadingKeys", values: [key] }];
     api.route("GET /feeds/cash-flows.csv", {
       ...defaults,
@@ -456,7 +456,7 @@ export default $config({
       ],
     });
 
-    // Security headers on every response of the site and the API (Docs/ui.md, "Access"). The CSP allows only this
+    // Security headers on every response of the site and the API (docs/ui.md, "Access"). The CSP allows only this
     // origin and Cognito (the login): no inline scripts, no other hosts, so one injected script can't send the tokens
     // (kept in localStorage) anywhere. Styles allow 'unsafe-inline' (attributes set by charts); scripts don't.
     const securityHeaders = new aws.cloudfront.ResponseHeadersPolicy("SecurityHeaders", {

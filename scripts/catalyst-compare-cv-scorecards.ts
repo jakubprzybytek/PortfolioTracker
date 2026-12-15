@@ -1,4 +1,4 @@
-// Compares each company's scorecard with CatalystViewer's (Docs/catalyst-phase2-plan.md, N4), read only on both: the
+// Compares each company's scorecard with CatalystViewer's (docs/stories/2-catalyst-phase2-plan.md, N4), read only on both: the
 // scorecard from the module's stored years against the one CatalystViewer's rows give, both with CatalystViewer's
 // industry for the company (the module has no industries until N5), dimension by dimension, metric by metric.
 // Refinancing differs by design (fresher bond data) and is left out; Financial trend is compared with the arrows.

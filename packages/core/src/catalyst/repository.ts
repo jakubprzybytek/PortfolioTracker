@@ -1,4 +1,4 @@
-// Access to the Catalyst module's table (Docs/catalyst.md, "Storage"). Separate from PT's Repository: the module's
+// Access to the Catalyst module's table (docs/catalyst.md, "Storage"). Separate from PT's Repository: the module's
 // functions link only this table.
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";

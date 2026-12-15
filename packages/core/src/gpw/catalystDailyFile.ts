@@ -1,5 +1,5 @@
 // The Catalyst daily statistics file (gpwcatalyst.pl, pub/CATALYST/statystyki/statystyki_dzienne/catalyst_YYYYMMDD):
-// every listed bond's session, one row per bond and market. Two layouts (Docs/catalyst.md, "Checked 2026-11-06"):
+// every listed bond's session, one row per bond and market. Two layouts (docs/catalyst.md, "Checked 2026-11-06"):
 // .xls until 2026-10-02 and .xlsx from 2026-10-05, the latter with two more average-price columns, so columns are
 // found by their English labels and a missing one fails loudly.
 

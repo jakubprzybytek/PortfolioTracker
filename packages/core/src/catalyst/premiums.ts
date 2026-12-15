@@ -1,4 +1,4 @@
-// The premium history (Docs/catalyst-premium-history-plan.md): each bond's premium on the sessions it traded
+// The premium history (docs/stories/3-catalyst-premium-history-plan.md): each bond's premium on the sessions it traded
 // (sessionPremium in screen.ts), and per session the market index: the median premium of Catalyst's corporate bonds,
 // overall, by coupon type and by industry.
 

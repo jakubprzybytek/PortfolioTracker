@@ -1,4 +1,4 @@
-// GPW's suspensions and exclusions and Catalyst's special markings (Docs/catalyst.md, "Checked 2026-11-07"): why a
+// GPW's suspensions and exclusions and Catalyst's special markings (docs/catalyst.md, "Checked 2026-11-07"): why a
 // bond stopped trading early or was suspended, and markings of an issuer's instruments (bankruptcy, restructuring …).
 // The current page lists the measures in force, the archive everything since 2018, one page each; GPW's robots.txt
 // allows both. Redemptions at maturity aren't listed: they come from the daily-file archive (trackRecord.ts).

@@ -1,4 +1,4 @@
-// Reading a report file of any supported format (Docs/catalyst.md, "Reading reports"): an ESEF package or inline
+// Reading a report file of any supported format (docs/catalyst.md, "Reading reports"): an ESEF package or inline
 // XBRL, an untagged IFRS document, a KRS XML statement; a PDF only with its transcript (the agent copies the lines,
 // transcript.ts checks them). Runs where the file is: the CLI and scripts, on the user's machine; the app only stores
 // the result (financials.ts). From CatalystViewer's importFiling.readFiling, without its model call.

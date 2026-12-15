@@ -8,7 +8,7 @@ import type { AccountSummary, Instrument, Transaction, TransactionRow } from "./
 import { useApi } from "./useApi.ts";
 import { useNarrow } from "./useNarrow.ts";
 
-// The "Add transaction" form (Docs/ui.md): a dialog over the Transactions view, for a new transaction or one
+// The "Add transaction" form (docs/ui.md): a dialog over the Transactions view, for a new transaction or one
 // being edited. The server checks it again (POST/PUT /transactions) and revalues from its date.
 
 const TYPES = ["BUY", "SELL", "COUPON", "DIVIDEND", "REDEMPTION", "WRITE_OFF", "DEPOSIT", "WITHDRAWAL", "INTEREST", "FEE", "TAX", "EXCHANGE", "SPLIT"] as const;

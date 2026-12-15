@@ -1,4 +1,4 @@
-// Linking bonds to companies (Docs/catalyst.md, "Issuers"; core/catalyst/identity.ts): for bonds without a link,
+// Linking bonds to companies (docs/catalyst.md, "Issuers"; core/catalyst/identity.ts): for bonds without a link,
 // GLEIF's ISIN mapping, else the issuer LEI on GPW's measures; the LEI records; the KRS extracts of new Polish
 // companies. Run after the terms job (a few new bonds a day) and once for the backlog (scripts/catalyst-identity.ts).
 

@@ -1,4 +1,4 @@
-// Queues the premium history's (re)build (Docs/catalyst-premium-history-plan.md, step C): the State's curves of every
+// Queues the premium history's (re)build (docs/stories/3-catalyst-premium-history-plan.md, step C): the State's curves of every
 // session, each bond's premium on the sessions it traded, then the market index. The worker writes what it computes
 // over what's there, so running it again is safe (a rule change is a rerun). Run inside the stage's shell:
 //

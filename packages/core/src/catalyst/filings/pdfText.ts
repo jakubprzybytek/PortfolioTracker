@@ -1,5 +1,5 @@
 // Ported from CatalystViewer (packages/core/src/bonds/fundamentals/filings/pdfText.ts, 7e8a24c) for the Catalyst module's
-// phase 2 (Docs/catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
+// phase 2 (docs/stories/2-catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
 
 // Text of a PDF, page by page: items on one baseline are joined into a line, wide gaps between them
 // shown as " | " (table cells). Statement tables come out as "label | note | 2025 | 2024" lines.

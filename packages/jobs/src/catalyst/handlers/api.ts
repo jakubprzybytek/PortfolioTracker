@@ -934,7 +934,7 @@ async function trackOf(group: CatalystBondItem[], issuer: string | undefined, en
 }
 
 /**
- * A bond's premium over the span (Docs/catalyst-premium-history-plan.md): its own on each traded session, its
+ * A bond's premium over the span (docs/stories/3-catalyst-premium-history-plan.md): its own on each traded session, its
  * issuer's other bonds' median, its industry's and the market's index; what moved it; for a fixed coupon, its yield
  * and the State's at the same years. Null when the market index has nothing in the span.
  */

@@ -1,4 +1,4 @@
-// The premium history (Docs/catalyst-premium-history-plan.md, step C): the State's curves of every session, each
+// The premium history (docs/stories/3-catalyst-premium-history-plan.md, step C): the State's curves of every session, each
 // bond's premium on the sessions it traded (core/catalyst/screen.ts, sessionPremium: the screen's own), then the
 // market index of every session (core/catalyst/premiums.ts). Run by the worker on a `premiums` request; when the
 // function's time runs short, the rest goes back on the queue from the last bond done. A run rewrites what it computes,

@@ -1,4 +1,4 @@
-// Links every bond without one to its issuing company (Docs/catalyst-phase2-plan.md, N2): the backlog the terms job
+// Links every bond without one to its issuing company (docs/stories/2-catalyst-phase2-plan.md, N2): the backlog the terms job
 // would take weeks over (it links 60 a run). GLEIF and the KRS register, ~1 s apart: about half an hour for the
 // whole archive. Run inside the stage's shell:
 //

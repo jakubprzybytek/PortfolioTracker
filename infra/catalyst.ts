@@ -1,4 +1,4 @@
-// The Catalyst module (Docs/catalyst.md, Docs/catalyst-phase1-plan.md): the whole Catalyst bond market, apart from the
+// The Catalyst module (docs/catalyst.md, docs/stories/1-catalyst-phase1-plan.md): the whole Catalyst bond market, apart from the
 // portfolio. Its own table, a FIFO queue for the work that doesn't come from a schedule (metrics, backfill), the worker
 // that runs it, and the module's API routes on PT's API. Called from sst.config.ts with what it shares.
 
@@ -28,7 +28,7 @@ export function catalystModule({ defaults, link, alerts, market, appUrl, reportT
   const prod = $app.stage === "prod";
 
   // --- storage ---------------------------------------------------------------------------------
-  // One table, same key schema as PT's (Docs/catalyst.md, "Storage"); job runs expire by TTL.
+  // One table, same key schema as PT's (docs/catalyst.md, "Storage"); job runs expire by TTL.
   const table = new sst.aws.Dynamo("Catalyst", {
     fields: { PK: "string", SK: "string", GSI1PK: "string", GSI1SK: "string" },
     primaryIndex: { hashKey: "PK", rangeKey: "SK" },
@@ -77,7 +77,7 @@ export function catalystModule({ defaults, link, alerts, market, appUrl, reportT
       threshold: 0,
     });
 
-  // --- scheduled jobs (Docs/catalyst.md, "Jobs") -----------------------------------------------
+  // --- scheduled jobs (docs/catalyst.md, "Jobs") -----------------------------------------------
   const job = (handler: string, timeout: "5 minutes" | "15 minutes" = "5 minutes") => ({ ...defaults, handler, timeout, link: [...link, table, queue] });
   // The daily file: in the evening (GPW publishes it between about 19:00 and 20:00: 19:03 on 2026-11-04, 19:51 on
   // 11-05), and a morning recheck (a file published late, a day missed).

@@ -1,4 +1,4 @@
-// Compares the Catalyst module with CatalystViewer bond by bond (Docs/catalyst-phase1-plan.md, M8), read only on both:
+// Compares the Catalyst module with CatalystViewer bond by bond (docs/stories/1-catalyst-phase1-plan.md, M8), read only on both:
 // CatalystViewer's active bonds (its BondDetails table) against the module's listed bonds, terms and screen rows.
 // Checked: the bonds each knows, maturity, nominal, issuer, coupon margin, issue value, and the liquidity measures
 // (CatalystViewer: share of business days traded and average turnover over 30 calendar days, average spread; the

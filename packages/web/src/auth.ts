@@ -1,6 +1,6 @@
 // Login against the shared Cognito user pool with the app's own form (LoginForm.tsx): SRP, so the password
 // never leaves the browser. Amplify keeps the tokens in localStorage and renews them with the refresh token
-// (30 days). Docs/ui.md, "Access".
+// (30 days). docs/ui.md, "Access".
 
 import { Amplify } from "aws-amplify";
 import { fetchAuthSession, signOut } from "aws-amplify/auth";

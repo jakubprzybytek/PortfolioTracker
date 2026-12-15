@@ -1,4 +1,4 @@
-// Storing a report read on the user's machine (Docs/catalyst.md, "Reading reports"; core/catalyst/financials.ts):
+// Storing a report read on the user's machine (docs/catalyst.md, "Reading reports"; core/catalyst/financials.ts):
 // the filing as parsed, checked again here (the balance sheet and its lines add up), the original kept in the files
 // bucket, its years stored with the most recent report winning, the replaced versions kept apart. Used by the API
 // (the CLI's import) and the import scripts.

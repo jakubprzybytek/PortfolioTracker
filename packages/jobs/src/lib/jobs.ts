@@ -2,7 +2,7 @@
 // table its runs are kept in. The Status page lists the same jobs, so a new job shows there once
 // it's added here.
 
-/** Tables that keep job runs: `market` for PT's jobs, `catalyst` for the Catalyst module's (Docs/catalyst.md). */
+/** Tables that keep job runs: `market` for PT's jobs, `catalyst` for the Catalyst module's (docs/catalyst.md). */
 export type JobTable = "market" | "catalyst";
 
 /**

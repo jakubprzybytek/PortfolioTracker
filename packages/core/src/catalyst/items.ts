@@ -1,4 +1,4 @@
-// Items of the Catalyst module's own table (`catalyst`, Docs/catalyst.md, "Storage"). The module is separate from the
+// Items of the Catalyst module's own table (`catalyst`, docs/catalyst.md, "Storage"). The module is separate from the
 // portfolio: nothing here refers to transactions or holdings.
 
 import type { PaymentEvent } from "./paymentEvents.ts";

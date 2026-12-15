@@ -1,4 +1,4 @@
-// gpwcatalyst.pl: the daily statistics file of a session and the quotes pages (Docs/catalyst.md, "Checked
+// gpwcatalyst.pl: the daily statistics file of a session and the quotes pages (docs/catalyst.md, "Checked
 // 2026-11-06"). Allowed by its robots.txt; one request per 2 s, the app's user agent (fetchSource).
 
 import type { CatalystQuotesPage, IsoDate } from "@portfolio/core";

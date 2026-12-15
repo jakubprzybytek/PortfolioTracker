@@ -1,4 +1,4 @@
-// The issuer analysis (Docs/catalyst.md, "Scorecard"): CatalystViewer's scorecard, refinancing and data confidence,
+// The issuer analysis (docs/catalyst.md, "Scorecard"): CatalystViewer's scorecard, refinancing and data confidence,
 // computed from the stored years when read.
 
 export * from "./confidence.ts";

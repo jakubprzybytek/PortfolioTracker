@@ -1,4 +1,4 @@
-// How easily a Catalyst bond trades (Docs/catalyst.md, "Market metrics"): from its sessions (the daily file) and its
+// How easily a Catalyst bond trades (docs/catalyst.md, "Market metrics"): from its sessions (the daily file) and its
 // end-of-session quotes. The level's thresholds are a first guess, to be calibrated on the history (plan, M8).
 
 export type LiquidityLevel = "high" | "medium" | "low" | "none";

@@ -1,5 +1,5 @@
 // Ported from CatalystViewer (packages/core/src/bonds/fundamentals/filings/filedYears.ts, 7e8a24c) for the Catalyst module's
-// phase 2 (Docs/catalyst-phase2-plan.md, N4): functionality kept, imports adapted.
+// phase 2 (docs/stories/2-catalyst-phase2-plan.md, N4): functionality kept, imports adapted.
 
 // Turns stored filing rows into the yearly figures the scorecard takes (ReportedYear, PLN millions,
 // like the AI-collected figures), for one issuer.

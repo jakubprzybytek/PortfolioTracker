@@ -25,7 +25,7 @@ function Conv({ c }: { c: Converted }) {
  * Tax (`#/tax`): per year, what to declare for the accounts whose tax you settle yourself (a foreign broker such as
  * IBKR): PIT-38 section C (sales) with PIT/ZG per country, section G (coupons, redemptions, bills' discounts, interest,
  * with foreign tax credited), and the foreign-currency result for PIT-36. On top, who settles each account's tax.
- * The rules: the Wiki's "Tax on foreign bonds" (Docs/tax-foreign-bonds.md).
+ * The rules: the Wiki's "Tax on foreign bonds" (docs/tax-foreign-bonds.md).
  */
 export function TaxView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
   const data = useApi<TaxReport>("/tax");

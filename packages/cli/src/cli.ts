@@ -1,4 +1,4 @@
-// The commands of `catalyst` (Docs/catalyst.md, "The catalyst CLI"); main.ts runs them. Reading reports, the checks,
+// The commands of `catalyst` (docs/catalyst.md, "The catalyst CLI"); main.ts runs them. Reading reports, the checks,
 // GLEIF and KRS lookups run here; the app is called (through the agent route, with the agent token) only to read
 // stored rows and to write results. JSON by default; `--table` for people; `--dry-run` on every write.
 

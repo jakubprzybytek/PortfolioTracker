@@ -1,8 +1,10 @@
 # Catalyst phase 1: implementation plan
 
-Status: plan (2026-11-06). Phase 1 of the [Catalyst module](catalyst.md): the whole Catalyst bond market with daily data, browsing and filtering, yield to maturity against an alternative, risk premium over treasury bonds, and liquidity. No issuers, scorecard, CLI or agent (phase 2).
+Status: done (2026-11-07, v0.204)
 
-Each milestone is a release: it goes through the usual delivery (int → tests → tag → prod, [Development.md](Development.md)) and leaves the app working. Milestones marked **⚠ approval** create resources holding data or write data on prod: ask before pushing them (Development.md, "Delivery").
+Phase 1 of the [Catalyst module](../catalyst.md): the whole Catalyst bond market with daily data, browsing and filtering, yield to maturity against an alternative, risk premium over treasury bonds, and liquidity. No issuers, scorecard, CLI or agent (phase 2).
+
+Each milestone is a release: it goes through the usual delivery (int → tests → tag → prod, [Development.md](../development.md)) and leaves the app working. Milestones marked **⚠ approval** create resources holding data or write data on prod: ask before pushing them (Development.md, "Delivery").
 
 ## Contents
 
@@ -78,13 +80,13 @@ Changes to PT's shared code, done before the milestones so they only add new cod
 | P4 | Shared parsers of the Catalyst daily statistics file and quotes pages in `core/gpw/` (PT may use them without importing the module) | Done 2026-11-06: `parseCatalystDailyFile` (both layouts), `parseCatalystQuotes` |
 | P5 | PT's corporate-bond backfill stops reading BiznesRadar's paged history (disallowed by its robots.txt), older history from the daily file | **Deferred** (owner, 2026-11-06) |
 | P6 | Sortable columns in `StickyTable` (header click, sort in the URL) | Done 2026-11-06: `SortTh` and `sort.ts` (`sort=<column>` / `-<column>`, empty values last, Polish order); used by Prices. Holdings not yet (its grouped rows need their own rule) |
-| P7 | M0's checks and the fixtures (`packages/core/test/fixtures/catalyst/`) | Done 2026-11-06: findings in [catalyst.md](catalyst.md#checked-2026-11-06) |
+| P7 | M0's checks and the fixtures (`packages/core/test/fixtures/catalyst/`) | Done 2026-11-06: findings in [catalyst.md](../catalyst.md#checked-2026-11-06) |
 
 ## Milestones
 
 ### M0 Checks before building
 
-Done in phase 0 (P7); findings in [catalyst.md](catalyst.md#checked-2026-11-06). Item 5 (WZ margins) moved to M5: obligacje.pl blocks AI assistants, so it's checked by the terms job on dev, not by an agent. No deploy. Findings go into `Docs/catalyst.md` (data sources).
+Done in phase 0 (P7); findings in [catalyst.md](../catalyst.md#checked-2026-11-06). Item 5 (WZ margins) moved to M5: obligacje.pl blocks AI assistants, so it's checked by the terms job on dev, not by an agent. No deploy. Findings go into `docs/catalyst.md` (data sources).
 
 1. **Archive formats.** Download one file per year 2020–2026 (`.xls` before the switch, `.xlsx` after; find the switch date) into a scratch directory; compare the `instrumenty` headers and segment rows. Done when every year's layout is known and the parser's header lookup covers them.
 2. **Quotes pages.** Compare today's six pages with CV's fixtures (`CatalystViewer/tests/fixtures/sources/gpwcatalyst/`); note the session date's place on the page.
@@ -170,7 +172,7 @@ Done when: screen rows for all listed bonds on dev; ten bonds checked by hand (y
 
 ### M7 API and the Bonds view
 
-**Done 2026-11-07.** Routes: `GET /catalyst/bonds` (screen rows with their terms in short, and the curves), `GET /catalyst/bonds/{isin}?from=`, `GET`/`PUT /catalyst/settings/assumptions` (a save queues the metrics), `GET`/`PUT /catalyst/views`; the API reads PT's retail series as the worker does (defaults from the ROR on offer). The monthly export (`catalyst-export`, moved here from M4) writes the assumptions and views. The view: Docs/ui.md, "Catalyst". E2E tests run on a fixed screen through Playwright's request interception (int holds no Catalyst data); integration tests cover the routes. Found on the way: Recharts spreads data fields into the elements it draws, so a series named `ref` broke React (renamed); the panel's tabs shrank away in the panel's flex column (kept their height).
+**Done 2026-11-07.** Routes: `GET /catalyst/bonds` (screen rows with their terms in short, and the curves), `GET /catalyst/bonds/{isin}?from=`, `GET`/`PUT /catalyst/settings/assumptions` (a save queues the metrics), `GET`/`PUT /catalyst/views`; the API reads PT's retail series as the worker does (defaults from the ROR on offer). The monthly export (`catalyst-export`, moved here from M4) writes the assumptions and views. The view: docs/ui.md, "Catalyst". E2E tests run on a fixed screen through Playwright's request interception (int holds no Catalyst data); integration tests cover the routes. Found on the way: Recharts spreads data fields into the elements it draws, so a series named `ref` broke React (renamed); the panel's tabs shrank away in the panel's flex column (kept their height).
 
 - API: `GET /catalyst/bonds` (screen rows with the bond's fields; ETag as PT's large responses), `GET /catalyst/bonds/{isin}` (bond, periods), `GET /catalyst/bonds/{isin}/sessions?from=`, `GET /catalyst/curve`, `GET`/`PUT /catalyst/settings/assumptions`, `GET`/`PUT /catalyst/views`.
 - View `#/catalyst` (design, "UI → Bonds", without the issuer columns: the issuer name as listed, plain text): the table with sticky filters and header (`StickyTable`), sorting by every column, the filters of phase 1 in the URL, chips, "clear filters", "n of m bonds"; saved views; "Columns" for the extra ones; the chart (net yield against years to maturity, curve and alternative as lines, dots by liquidity level until phase 2 adds the dimensions); the row panel (*Price & liquidity*, *Yield* breakdown, *Coupons*); the settings cog (assumptions); placeholders while loading; the phone layout (three-line rows, folded filters).

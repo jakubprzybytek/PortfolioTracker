@@ -1,4 +1,4 @@
-// The AI agent's tokens (Docs/catalyst.md, "The catalyst CLI"): several at once, one per machine or routine, each
+// The AI agent's tokens (docs/catalyst.md, "The catalyst CLI"): several at once, one per machine or routine, each
 // with a name to tell it apart. Each is made here and shown once, kept by the CLI in that machine's profile
 // (`! npx catalyst login --stage <stage>`); the app keeps only its SHA-256. Revoking one stops it at once (the others
 // go on), so it asks first.

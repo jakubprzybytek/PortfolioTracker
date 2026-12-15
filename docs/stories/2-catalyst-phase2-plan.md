@@ -1,10 +1,12 @@
 # Catalyst phase 2: implementation plan
 
-Status: plan (2026-11-07). Phase 2 of the [Catalyst module](catalyst.md): who stands behind each bond and whether they can pay. It covers company identity, filed reports read by code, the 6-dimension scorecard with refinancing and data confidence, the repayment track record, and the CLI through which an AI agent does the work that needs reading or judgement. It ends with interim (quarterly, half-year) reports. Design steps 8–12 ([catalyst.md](catalyst.md#plan)), plus [Interim reports](catalyst.md#interim-reports).
+Status: in progress
 
-Phase 1 is done (v0.204, [catalyst-phase1-plan.md](catalyst-phase1-plan.md)). CatalystViewer (CV) keeps running its issuer analysis until this phase replaces it; nothing of CV is switched off or deleted without the owner (AGENTS.md).
+Phase 2 of the [Catalyst module](../catalyst.md): who stands behind each bond and whether they can pay. It covers company identity, filed reports read by code, the 6-dimension scorecard with refinancing and data confidence, the repayment track record, and the CLI through which an AI agent does the work that needs reading or judgement. It ends with interim (quarterly, half-year) reports. Design steps 8–12 ([catalyst.md](../catalyst.md#plan)), plus [Interim reports](../catalyst.md#interim-reports).
 
-Each milestone is a release: it goes through the usual delivery (int → tests → tag → prod, [Development.md](Development.md)) and leaves the app working. Milestones marked **⚠ approval** write data on prod that can't be rebuilt, change access, or create resources holding data: ask before pushing them.
+Phase 1 is done (v0.204, [catalyst-phase1-plan.md](1-catalyst-phase1-plan.md)). CatalystViewer (CV) keeps running its issuer analysis until this phase replaces it; nothing of CV is switched off or deleted without the owner (AGENTS.md).
+
+Each milestone is a release: it goes through the usual delivery (int → tests → tag → prod, [Development.md](../development.md)) and leaves the app working. Milestones marked **⚠ approval** write data on prod that can't be rebuilt, change access, or create resources holding data: ask before pushing them.
 
 ## Contents
 
@@ -45,7 +47,7 @@ These settle details the design leaves open. Where the design differs, the desig
 | Computed on read | Scorecard, refinancing, confidence and track record computed by pure functions from the rows; `catalyst-metrics` runs them once per company per run and copies the signals into the screen rows | Design ("Derived values aren't stored"); the bond table's filters need them in one query |
 | After a company write | The API queues `{ kind: "metrics" }`; the worker coalesces a burst into one full run (12 s today) | No per-company path to maintain; one run is cheap |
 | Companies without KRS or LEI | `entityId` = `ZZ:<slug of the legal name>`, replaced by the KRS or LEI when found (names re-pointed, rows moved) | The design's open question; as PT's `ZZ` ISINs |
-| Methodology | `CatalystViewer/docs/fundamental-analysis-methodology.md` moves to `Docs/catalyst-methodology.md` in N4 with the scorecard code; from then on PT's copy is the reference and CV's is frozen | One description, next to the code it describes |
+| Methodology | `CatalystViewer/docs/fundamental-analysis-methodology.md` moves to `docs/catalyst-methodology.md` in N4 with the scorecard code; from then on PT's copy is the reference and CV's is frozen | One description, next to the code it describes |
 | Track record before identity | N1 groups past bonds by the issuer name as listed; N2's names join them to companies | The exits data stands on its own; no wait for identity |
 | Backup | `catalyst-export` gains each milestone's items (names, companies, years, interim periods, filings' metadata, known answers, checklist, collected figures, analyses) in the CLI's input formats | Design ("Backup"): a restore is a re-import |
 
@@ -95,7 +97,7 @@ packages/cli/                                  `catalyst` (bin), commands, login
 packages/web/src/catalyst/
   IssuersView.tsx, IssuerDialog.tsx, Scorecard.tsx, Financials.tsx, Checklist.tsx
 .claude/skills/catalyst-analyst/SKILL.md       the agent's procedure (design, "Agent skill")
-Docs/catalyst-methodology.md                   moved from CV in N4
+docs/catalyst-methodology.md                   moved from CV in N4
 scripts/catalyst-migrate-cv.ts                 N5 (read only on CV)
 ```
 
@@ -113,13 +115,13 @@ Small changes before the milestones. None of them adds resources or changes data
 
 ### N0 Checks before building
 
-**Done 2026-11-07.** Findings in [catalyst.md](catalyst.md#checked-2026-11-07-phase-2-n0):
+**Done 2026-11-07.** Findings in [catalyst.md](../catalyst.md#checked-2026-11-07-phase-2-n0):
 - **Exits:** GPW's exits archive is one page since 2018 with the issuer's LEI on every row, but it lists only early ends and suspensions. Ends at maturity come from the daily-file archive. Board resolutions aren't needed.
 - **Identity:** GLEIF's ISIN mapping found 36 of 40 sampled issuers, and the KRS API gives PKD codes and liquidation entries.
 - **Interim reports:** every Catalyst bond issuer must publish a half-year report (3 months) and an annual one (5 months); companies with listed shares also publish quarterly.
 - **CatalystViewer:** 171 identities, 128 years of 43 companies, 85 originals.
 
-No deploy. Findings go into `Docs/catalyst.md` (data sources, open questions).
+No deploy. Findings go into `docs/catalyst.md` (data sources, open questions).
 
 1. **GPW exits:** the suspensions and exclusions page, Catalyst notices and special markings (`/1`–`/23`): their URLs, layout and depth back to 2018; robots.txt (CV §11 says allowed).
 2. **GLEIF and KRS APIs from Lambda:** reachable, rate limits, a KRS extract's fields (name, legal form, PKD, register dates).
@@ -225,7 +227,7 @@ Done when: every one of CV's 40 known-answer reports imports on dev with the sam
 - **Company fields:** `industry` (the fixed list), `financeRuleSet`, `ruleSetOverride`, set through `PUT /catalyst/entities/{id}`. CatalystViewer's name lists still apply until N5 moves them onto the companies.
 - **The company view** (`GET /catalyst/entities/{id}`) adds `analysis`.
 - **The metrics** copy each company's signals into its listed bonds' screen rows (`issuer`). On dev: 332 bonds, 148 of them scored.
-- **The methodology** moved to `Docs/catalyst-methodology.md`.
+- **The methodology** moved to `docs/catalyst-methodology.md`.
 
 **Compared with CatalystViewer** (`scripts/catalyst-compare-cv-scorecards.ts`, its industry for both, refinancing aside), 37 companies with years on dev:
 - **27** are equal dimension by dimension and metric by metric.
@@ -235,7 +237,7 @@ Done when: every one of CV's 40 known-answer reports imports on dev with the sam
 - `scope.ts`, `scorecard.ts`, `refinancing.ts`, `confidence.ts` ported. Rule sets (general, developer, contractor, consumer and services, collector, leasing and factoring, investment firm) with their thresholds; the finance map and overrides now live on the company items.
 - `GET /catalyst/entities/{id}` adds the scorecard, refinancing, confidence and track record, computed on read.
 - `catalyst-metrics`: per company, once a run, the signals (six colours, trend arrows, rule set, confidence, "no report", "not scored") copied into its bonds' screen rows. A company write queues the metrics.
-- `Docs/catalyst-methodology.md` moved from CV (state v1.75) with section numbers kept; the design's "§" references point to it.
+- `docs/catalyst-methodology.md` moved from CV (state v1.75) with section numbers kept; the design's "§" references point to it.
 - Tests: CV's scorecard tests (sectors, finance, confidence, maturities) unchanged in substance; a screen row carrying its company's signals.
 
 Done when: for the companies imported in N3, every dimension's colour and metric equals CV's for the same year (CV's trend colour against the arrows), or the difference is explained (fresher bonds data from phase 1, for example) and written down.

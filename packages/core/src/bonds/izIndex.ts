@@ -1,5 +1,5 @@
 // Indexation of Polish inflation-linked treasury bonds (IZ series), following the Ministry of
-// Finance method. Verified to the 5th decimal against the MF's published ratios (see Docs/data-sources.md).
+// Finance method. Verified to the 5th decimal against the MF's published ratios (see docs/data-sources.md).
 
 import { daysInMonth, shiftMonth, type IsoDate } from "../dates.ts";
 

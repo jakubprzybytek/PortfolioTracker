@@ -1,4 +1,4 @@
-// The Catalyst backfill (Docs/catalyst-phase1-plan.md, M3): a range of the daily-file archive, newest session first
+// The Catalyst backfill (docs/stories/1-catalyst-phase1-plan.md, M3): a range of the daily-file archive, newest session first
 // (so a bond seen first in an older file has ended: core/catalyst/daily.ts). Days already loaded are skipped, so a
 // range can be run again. When the function's time runs short, the rest of the range goes back on the queue.
 

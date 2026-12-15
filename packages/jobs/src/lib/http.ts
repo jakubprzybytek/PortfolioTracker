@@ -1,6 +1,6 @@
 // Outbound HTTP for the source adapters: every request gets a timeout, so a hung connection fails the request
 // instead of eating the whole Lambda (and its retries); requests to a data source also carry one user agent and,
-// for scraped sites, keep one request per host every POLITE_INTERVAL_MS (Docs/catalyst.md, "Rules for every source").
+// for scraped sites, keep one request per host every POLITE_INTERVAL_MS (docs/catalyst.md, "Rules for every source").
 
 /** Default timeout per request; the Ministry and GUS files get longer (FILE_TIMEOUT_MS). */
 export const TIMEOUT_MS = 20_000;

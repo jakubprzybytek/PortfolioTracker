@@ -1,4 +1,4 @@
-// Hold or sell a bond (Docs/ui.md, "Hold or sell"): is a bond worth more kept to maturity, or sold today with the
+// Hold or sell a bond (docs/ui.md, "Hold or sell"): is a bond worth more kept to maturity, or sold today with the
 // money put into an alternative (by default the retail treasury bond on offer with the nearest term) until that day?
 // What was paid doesn't matter, only what the bond still pays from today against what selling it brings today.
 //
@@ -489,7 +489,7 @@ export function holdOrSell(input: HoldSellInput): { rows: HoldSellRow[]; skipped
 // --- buy more ------------------------------------------------------------------------------------------
 
 /**
- * "Buy more?" for a bond position held (Docs/ui.md, "Hold or sell", Buy more): what one more bond bought today at its
+ * "Buy more?" for a bond position held (docs/ui.md, "Hold or sell", Buy more): what one more bond bought today at its
  * last price would yield to maturity, before and after tax, after inflation, over the retail bond on offer for a
  * similar term, and how much it reacts to interest rates. Retail series can't be bought again: their row is the
  * series of the same kind on offer today.
@@ -649,7 +649,7 @@ export type Decision = "BUY" | "HOLD" | "SELL" | "MATURES";
 export const MATURES_SOON_DAYS = 90;
 
 /**
- * A bond position in "Buy, hold or sell" (Docs/ui.md): kept to maturity against sold today (`held`, from what a sale
+ * A bond position in "Buy, hold or sell" (docs/ui.md): kept to maturity against sold today (`held`, from what a sale
  * brings) and one more bought today (`bought`, from what a purchase costs), both against the same alternative.
  */
 export interface ReviewRow {

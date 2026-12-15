@@ -1,4 +1,4 @@
-// The Catalyst daily file (Docs/catalyst.md, "Jobs"): every session of the last week not loaded yet, oldest first
+// The Catalyst daily file (docs/catalyst.md, "Jobs"): every session of the last week not loaded yet, oldest first
 // (loadDay.ts); the latest one also ends the bonds that left the market. Then the metrics are queued. Evenings after
 // the session, and a morning recheck (which skips today: its file comes after the close).
 

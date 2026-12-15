@@ -1,5 +1,5 @@
 // Ported from CatalystViewer (packages/core/src/bonds/fundamentals/scope.ts, 7e8a24c) for the Catalyst module's
-// phase 2 (Docs/catalyst-phase2-plan.md, N4): functionality kept, imports adapted.
+// phase 2 (docs/stories/2-catalyst-phase2-plan.md, N4): functionality kept, imports adapted.
 
 // The AI analysis and the general rule sets are built for operating companies, so Finance and Municipal
 // issuers get no AI analysis. Non-bank lenders listed in FINANCE_RULE_SETS (scorecard.ts) are still scored

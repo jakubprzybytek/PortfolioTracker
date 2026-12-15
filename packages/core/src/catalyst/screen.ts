@@ -1,4 +1,4 @@
-// One row of the Catalyst bond screen (Docs/catalyst.md, "Market metrics"): a listed bond's last price, its yield to
+// One row of the Catalyst bond screen (docs/catalyst.md, "Market metrics"): a listed bond's last price, its yield to
 // maturity before and after tax, against the retail bond on offer (the alternative), its premium over the State's
 // curve, and its liquidity. The yield follows "Buy, hold or sell" (core/holdsell): the same flows, the accrued
 // interest paid counted against the first coupon's tax, the gain over the price paid taxed at maturity.
@@ -303,7 +303,7 @@ export interface PremiumSession {
 }
 
 /**
- * A bond's premium over the State on a session (Docs/catalyst.md, "Market metrics"; the premium history and today's
+ * A bond's premium over the State on a session (docs/catalyst.md, "Market metrics"; the premium history and today's
  * screen alike): a floating coupon, its margin adjusted for the price less the WZ curve's at the same years; a fixed
  * one, its yield before tax and commission less the fixed curve's. PLN only; none within 90 days of maturity, for an
  * indexed bond, or without terms or periods.

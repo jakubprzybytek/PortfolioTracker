@@ -1,4 +1,4 @@
-// The issuer dialog's "Prices & events" tab (Docs/catalyst.md, "Prices and events"): its bonds' traded prices since
+// The issuer dialog's "Prices & events" tab (docs/catalyst.md, "Prices and events"): its bonds' traded prices since
 // the archive starts (2017), the median of those traded each session, and its events and GPW's measures marked on
 // the day the market could first react, with how its bonds moved a week and a month after each. For reading the road
 // to a default: which news started the fall.

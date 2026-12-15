@@ -1,4 +1,4 @@
-// The spreadsheet feed's token (GET /feeds/cash-flows.csv?token=…, Docs/ui.md "Cash flows"): one at a time, made in the
+// The spreadsheet feed's token (GET /feeds/cash-flows.csv?token=…, docs/ui.md "Cash flows"): one at a time, made in the
 // app and shown once; only its SHA-256 is stored (setting `feedToken`), so a copy of the table can't be used to read the feed.
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";

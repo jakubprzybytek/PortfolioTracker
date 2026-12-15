@@ -1,4 +1,4 @@
-// HTTP API for the UI (see Docs/ui.md). Reads, plus adding/editing/deleting transactions and adding instruments
+// HTTP API for the UI (see docs/ui.md). Reads, plus adding/editing/deleting transactions and adding instruments
 // (the "Add transaction" form), new values of hand-valued assets, corporate bonds' coupon periods, and notes. Every route needs a Cognito login (checked by API Gateway) in one of the stage's
 // access groups (checked here). The one route without a login, the spreadsheet feed, is a function of its own (feed.ts).
 

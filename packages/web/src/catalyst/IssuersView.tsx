@@ -1,4 +1,4 @@
-// The Issuers view (Docs/catalyst.md, "Issuers"): one row per company with listed bonds, its AI analysis switch, its
+// The Issuers view (docs/catalyst.md, "Issuers"): one row per company with listed bonds, its AI analysis switch, its
 // bonds' amounts and premium, its scorecard in short and its latest judgement's date. A row opens the issuer dialog.
 import { useCallback, useMemo, useState } from "react";
 import { apiSend } from "../api.ts";

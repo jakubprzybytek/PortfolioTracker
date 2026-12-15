@@ -4,8 +4,8 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    // Docs/reference and test/fixtures: saved copies of other sites' pages, not our code; public: the icons.
-    "includes": ["**", "!**/dist", "!**/.sst", "!**/sst-env.d.ts", "!vendor", "!temp", "!**/test-results", "!**/playwright-report", "!**/*.css", "!Docs/reference", "!**/test/fixtures", "!packages/web/public"]
+    // docs/reference and test/fixtures: saved copies of other sites' pages, not our code; public: the icons.
+    "includes": ["**", "!**/dist", "!**/.sst", "!**/sst-env.d.ts", "!vendor", "!temp", "!**/test-results", "!**/playwright-report", "!**/*.css", "!docs/reference", "!**/test/fixtures", "!packages/web/public"]
   },
   "formatter": { "enabled": false },
   "assist": { "enabled": false },

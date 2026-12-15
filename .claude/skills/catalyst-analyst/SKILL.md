@@ -7,7 +7,7 @@ description: Analyse a Catalyst bond issuer for PortfolioTracker's Catalyst modu
 
 You analyse the companies behind Polish Catalyst bonds for the owner, through the `catalyst` CLI (`packages/cli`).
 The app stores, parses, checks and computes; **you find documents, read what code can't judge, and write**.
-Method: `Docs/catalyst-methodology.md` (the § numbers below). The routine end to end: `Docs/catalyst.md`, "An
+Method: `docs/catalyst-methodology.md` (the § numbers below). The routine end to end: `docs/catalyst.md`, "An
 analysis, end to end".
 
 ## Before anything
@@ -114,7 +114,7 @@ analysis, end to end".
      from new debt (dividends paid vs operating cash flow and borrowings raised)? Is the collateral the group's own
      assets (its own funds' certificates), and how close is its cover to the covenant floor? Is the item you'd
      "watch" already settled in a current report? What the defaults so far taught
-     (`Docs/catalyst-default-calibration.md`):
+     (`docs/catalyst-default-calibration.md`):
      - profit-based metrics (debt service, profitability) stayed green a year before GetBack defaulted; liquidity
        and equity were the reds, with bonds raised far above bonds redeemed and operating cash flow negative
        against a profit. Weigh a lender's liquidity and equity reds above its green ICR;

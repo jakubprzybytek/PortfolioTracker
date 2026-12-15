@@ -1,4 +1,4 @@
-// The Catalyst module's monthly backup (Docs/catalyst.md, "Storage"): what exists nowhere else, its settings (the
+// The Catalyst module's monthly backup (docs/catalyst.md, "Storage"): what exists nowhere else, its settings (the
 // assumptions and the saved views) and the issuers (companies with your switches and names, listed names with their
 // links and confirmations, each bond's link; per company its years with their lines, filings, judgements, collected
 // figures and documents; the known answers and the reports checklist), to exports/<date>/catalyst/ in the files

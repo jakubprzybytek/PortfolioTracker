@@ -1,4 +1,4 @@
-// CatalystViewer's reports into the module (Docs/catalyst-phase2-plan.md, N3 on dev, N5 on prod): every original in
+// CatalystViewer's reports into the module (docs/stories/2-catalyst-phase2-plan.md, N3 on dev, N5 on prod): every original in
 // its Filings bucket (read only) is read again here with the ported parsers and stored for its company, never
 // downloaded from the sources again; each year is compared with CatalystViewer's stored row. Its hand-read figures
 // (scripts/check-filings/expected.json) become known answers. PDFs need their transcripts: left for N5. A dry run

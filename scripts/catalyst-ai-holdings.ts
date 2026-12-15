@@ -1,4 +1,4 @@
-// Switches AI analysis on for the companies whose bonds you hold (Docs/catalyst.md, "AI analysis per company": on
+// Switches AI analysis on for the companies whose bonds you hold (docs/catalyst.md, "AI analysis per company": on
 // from the start for them). Reads PT's transactions (read only), finds the bonds held today, their companies (the
 // links made by scripts/catalyst-identity.ts) and switches on those not switched yet; a company switched off by you
 // is left alone. A dry run unless --write. Run inside the stage's shell:

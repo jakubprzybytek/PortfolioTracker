@@ -1,4 +1,4 @@
-// Corporate bonds' coupon periods (Docs/data-sources.md, "Accrued interest"): accrued interest from each period's
+// Corporate bonds' coupon periods (docs/data-sources.md, "Accrued interest"): accrued interest from each period's
 // rate, the rates your coupons imply, and how a fresh copy of the terms from obligacje.pl is merged into what's stored.
 // Interest is ACT/365, as in the terms of issue of Catalyst corporate bonds: nominal × rate × days / 365, per bond,
 // rounded to the grosz.

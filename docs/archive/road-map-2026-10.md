@@ -1,27 +1,8 @@
-# PortfolioTracker – design notes
+# Road map and outstanding work, October 2026
 
-A simple personal portfolio tracker. **You enter your own transactions** (buys, sells, coupons, redemptions, fees); the app collects prices, values the portfolio every day and shows it as a table and charts.
+> Archived 2026-12-15. Current state: [../README.md](../README.md) (what the app covers, open items) and [../architecture.md](../architecture.md).
 
-Asset types: Polish treasury and corporate bonds (GPW / Catalyst), Polish retail treasury bonds (obligacje detaliczne), UCITS ETFs on EU exchanges, EU government bonds at IBKR, plus manually valued assets and cash.
-
-Status (2026-10-29, `v0.168`): **the whole portfolio is in production** at https://portfoliotracker.albedoonline.com: every account and asset type from the reference sheet, priced daily (GPW, BiznesRadar, Yahoo, onvista, the Ministry's retail rates, NBP), valued every day with accrued interest (corporate bonds too, from their coupon periods), with today's prices on demand ("Update prices"), and judged against inflation and benchmarks (WIG, MSCI World, 40/60 World/EDO) in Performance. Transactions are entered in the app. Every push to `main` goes through `int` to `prod` automatically. What's left: "Outstanding work" below. See the root [README](../README.md) for how to run it.
-
-| Document | Contents |
-|---|---|
-| [data-sources.md](data-sources.md) | Where each price comes from, per holding; IZ indexation; accrued interest |
-| [data-storage.md](data-storage.md) | DynamoDB tables (`market`, `transactions`, `holdings`): items, keys, access patterns |
-| [ingestion.md](ingestion.md) | Scheduled daily jobs, valuation, data quality rules |
-| [backfill.md](backfill.md) | How history is loaded: triggers and order per source |
-| [ui.md](ui.md) | Visualisation: holdings table and charts |
-| [Development.md](Development.md) | Running locally, checking changes in the browser, tests, continuous delivery (every change goes to prod; when to ask first) |
-| [tax-foreign-bonds.md](tax-foreign-bonds.md) | Polish tax on foreign bonds at a foreign broker: settled rules (exchange-rate day, sale, coupon, redemption, discount, US/DE withholding) each with its source, open questions, what it means for the app |
-| [catalyst.md](catalyst.md) | Catalyst module (proposal): the whole Catalyst bond market with yields, risk premium and liquidity; issuer analysis (CV's methodology: filed reports read by code, 7-dimension scorecard) with an AI agent working through a CLI |
-| [catalyst-phase1-plan.md](catalyst-phase1-plan.md) | Catalyst phase 1 implementation plan: decisions, code layout, milestones M0–M8, tests, risks |
-| [catalyst-methodology.md](catalyst-methodology.md) | How a Catalyst bond issuer is judged: identity, reports, statement lines, rule sets, thresholds, refinancing, data confidence, the judgement (moved from CatalystViewer, v1.75) |
-| [catalyst-default-calibration.md](catalyst-default-calibration.md) | Testing the scorecard on past Catalyst defaults (Ghelamco, Kemberton, GetBack, Kania, Medius, Gant): what is on dev and prod, the survivors' colours, findings, how to resume |
-| [catalyst-phase2-plan.md](catalyst-phase2-plan.md) | Catalyst phase 2 implementation plan (issuers, scorecard, CLI and agent, interim reports): decisions, what's ported from CV, milestones N0–N9, tests, risks |
-| [nfr-analysis.md](nfr-analysis.md) | Non-functional review (observability, resilience, performance, security, durability, maintainability): findings and a suggested order of work |
-| [reference/ReferenceFeatures.md](reference/ReferenceFeatures.md) | Feature inventory of the Google Sheets tracker the app reproduces (with its Apps Script code) |
+The design notes' scope, decisions to verify and outstanding work as they stood at the end of October 2026 (`v0.168`), with what was done about each item since. Kept for the reasons and numbers behind the current design; names and figures may no longer match the code.
 
 ## Scope
 
@@ -30,89 +11,6 @@ Status (2026-10-29, `v0.168`): **the whole portfolio is in production** at https
 | 1 – Polish bonds | Done: treasury bonds on GPW (fixed and inflation-linked IZ), Catalyst corporate bonds, retail bonds (EDO, COI, ROD); transactions (import, then the app's form); daily valuation incl. accrued interest; table + charts |
 | 2 – ETFs | Done: Yahoo end-of-day prices and backfill (EODHD as paid fallback); NBP FX; today's prices on demand ("Update prices": ETFs and every listed bond) |
 | 3 – IBKR, FX | Done: foreign bonds (Börse Stuttgart closes via onvista; IBKR's mark prices via Flex for US T-bills), cash per currency, NBP rates; IBKR's history from its activity statements. Later: IBKR Flex for new trades |
-
-## Architecture
-
-```
-                    ┌──────────────────────────── AWS (SST v4) ─────────────────────────────┐
-CronV2 (Warsaw) ────┼─► eod-etf       19:00 (+07:00)    ETFs (Yahoo)                         │
-                    ├─► eod-catalyst  19:30 (+08:00)    corporate bonds (BiznesRadar)        │
-                    ├─► eod-gpw       20:30, 22:00 (+07:15 final)  treasury bonds (GPW XLS)  ├─► DynamoDB: market,
-                    ├─► eod-bonds     22:10             IBKR bonds (Börse Frankfurt)         │   transactions, holdings
-                    ├─► coupons       09:00             coupon periods (obligacje.pl)        │
-                    ├─► fx            12:30, 16:30      NBP table A                          │
-                    ├─► monthly       16th 10:00        CPI, IZ index, retail rates          │
-                    ├─► export        1st 04:00         backup → S3 exports/<date>/          │
-                    └─► valuation     22:30, 07:30 ──┐                                       │
-                                                     ▼                                       │
-  import, backfill, fx, monthly, coupons, api, live ──► ValuationQueue (FIFO, one at a time) ──► valuation
-                                                     └─ 3 failures → ValuationDeadLetter     │
-S3 upload imports/… ──► import (instruments, transactions, MF files) ──► backfill (history)  │
-every job ──► S3 raw archive (write-only originals)                                          │
-                                                                                             │
-<stage>.portfoliotracker.albedoonline.com (Router/CloudFront)   login: Cognito (shared pool) │
-   ├─ /*     ──► React UI (StaticSite)                                                       │
-   └─ /api/* ──► ApiGatewayV2 ──► api ───────────────────────────────────────────────────────┘
-                                  └─ POST /prices/refresh ──► live (today's quotes) ──► ValuationQueue
-```
-
-## Stack
-
-Latest versions as of 2026-10-10; check `npm view <pkg> version` before adding anything new.
-
-| Part | Choice | Version |
-|---|---|---|
-| Infra-as-code | SST | 4.17.2 |
-| Language | TypeScript, Node 24 | 7.0.2 |
-| Data | DynamoDB + S3 via `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` | 3.1149.0 |
-| XLS parsing | SheetJS (`xlsx`, vendored tarball from cdn.sheetjs.com) | 0.20.3 |
-| UI | Vite + React | 8.3.4 / 19.3.0 |
-| Charts | Recharts (table is plain React: TanStack Table v9 has a new API not worth adopting for one table) | 3.10.1 |
-| Tests | Vitest / Playwright | 5.0.3 / 1.64.0 |
-
-Repo layout:
-
-```
-packages/core   parsers (GPW, Catalyst), IZ ratio, accrued interest, retail bonds, valuation – pure functions, tested
-packages/jobs   Lambda handlers (daily jobs, live, valuation, backfill, import, export, api) + source clients
-packages/web    Vite + React UI
-sst.config.ts
-Docs/
-```
-
-## Delivery
-
-GitHub Actions on `main`: deploy `int` → integration + E2E tests → tag `v0.N` → deploy `prod` from the tag (see the root README).
-
-| Stage | Deployed by | Data | URL |
-|---|---|---|---|
-| `prod` | CD, after `int` passes | yours (starts empty) | https://portfoliotracker.albedoonline.com |
-| `int` | CD, every push to `main` | sample data, re-seeded by the tests | https://int.portfoliotracker.albedoonline.com |
-| `dev` | you (`npm run dev -- --stage dev` or `npm run deploy -- --stage dev`) | sample data | https://dev.portfoliotracker.albedoonline.com |
-
-Each stage has one domain: the site at `/`, the API at `/api/*` (CloudFront Router, same origin). Versions are minor tags `v0.1`, `v0.2`, …; the deployed version shows in the page footer.
-
-## Key decisions
-
-1. **DynamoDB on-demand is the only database.** No idle cost, no cold start; Aurora Serverless was rejected because polling keeps it awake. Volume is tiny.
-   Three tables by lifecycle: `market` (instruments, prices, reference data; rebuildable), `transactions` (your input; the only irreplaceable data) and `holdings` (snapshots computed by valuation). See [data-storage.md](data-storage.md).
-2. **Transactions are entered by you.** The history came from file imports (the spreadsheet, converted; IBKR from its activity statements); new ones are added in the app ("Add transaction" form on Transactions, Docs/ui.md), which is now the record. Sources: data-sources.md, "Where transactions come from". Coupon payments you enter are also used to check the calculated accrued interest.
-3. **Accrued interest is computed, not fetched.** It comes from each bond's terms. Corporate bonds keep their interest periods with a rate each: the dates and the current rate come from obligacje.pl, past rates from your coupons or typed in; a period without a rate gives no accrued interest (see data-sources.md).
-4. **ISIN is the internal key.** Each source's code/ticker is a mapping on the instrument.
-5. **Store raw, unadjusted prices**; events (coupons, redemptions, splits, dividends) are stored separately.
-6. **One code path for daily and backfill.** Every source adapter is `fetch → archive → parse → validate → upsert`; only the trigger and date range differ.
-7. **Every job is idempotent and repairs gaps** over a look-back window (Catalyst bonds too: BiznesRadar's history page covers the last ~50 sessions).
-8. **Keep every downloaded original in S3** (write-only) so parsers can be fixed and re-run.
-9. **Values are recorded from day one.** Where no free history exists, the app's own database becomes the history.
-
-## Estimated running cost
-
-| Item | Monthly |
-|---|---|
-| DynamoDB (≈ 10k writes, few k reads, < 1 GB) | < $0.10 |
-| Lambda, EventBridge, HTTP API, static site | ≈ $0 (free tier) |
-| S3 raw archive | < $0.10 |
-| EODHD (only if Yahoo gets blocked) | ≈ $20 |
 
 ## Open decisions / to verify
 

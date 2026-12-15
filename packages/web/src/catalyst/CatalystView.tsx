@@ -1,4 +1,4 @@
-// The Catalyst view (Docs/ui.md, "Catalyst"): the bond table, its filters, the chart and the panel.
+// The Catalyst view (docs/ui.md, "Catalyst"): the bond table, its filters, the chart and the panel.
 import { useCallback, useMemo, useState } from "react";
 import { ChartPanel } from "../ChartPanel.tsx";
 import { FilterBar, FilterSelect, FilterText, FilterToggle } from "../Filters.tsx";
@@ -26,7 +26,7 @@ import { CONFIDENCE_FILTERS, DIMENSIONS, IssuerSignalsCell, RULE_SETS, SCORECARD
 import { IssuerDialog } from "./IssuerDialog.tsx";
 
 /**
- * The Catalyst market (Docs/catalyst.md, "UI"): every listed bond with its yield against the safe alternative, its
+ * The Catalyst market (docs/catalyst.md, "UI"): every listed bond with its yield against the safe alternative, its
  * premium over the State's curve and its liquidity; filters and the sort in the URL, saved views, a yield-against-
  * maturity chart, a row's panel (price and liquidity, the yield's make-up, coupons), the assumptions.
  */

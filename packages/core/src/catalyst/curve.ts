@@ -1,4 +1,4 @@
-// The treasury curves the Catalyst premiums are measured against (Docs/catalyst.md, "Market metrics"): the yield of
+// The treasury curves the Catalyst premiums are measured against (docs/catalyst.md, "Market metrics"): the yield of
 // the State's fixed-rate bonds by years to maturity (DS, PS, WS, OK), and the price-adjusted margin of its floating
 // ones (WZ, margin 0) for floating corporate bonds. Both from the day's GPW closes in the daily file; no other source.
 

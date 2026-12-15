@@ -1,5 +1,5 @@
 // Ported from CatalystViewer (packages/core/src/bonds/fundamentals/filings/AiPdfExtractor.ts, 7e8a24c) for the Catalyst module's
-// phase 2 (Docs/catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
+// phase 2 (docs/stories/2-catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
 
 // Reads the primary statements from a PDF annual report through a transcript, verified in code. In PT the app has no
 // AI: the agent (Claude Code, through the `catalyst` CLI) writes the transcript; CatalystViewer's Bedrock call isn't

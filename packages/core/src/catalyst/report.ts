@@ -1,4 +1,4 @@
-// The daily e-mail of bonds that joined or left the market (Docs/catalyst.md, "Daily report"), as CatalystViewer's
+// The daily e-mail of bonds that joined or left the market (docs/catalyst.md, "Daily report"), as CatalystViewer's
 // "Catalyst Update Report": what's new since the last report, and what ended and how. Pure: the job
 // (jobs/catalyst/handlers/report.ts) reads the table, picks the bonds with `reportChanges` and sends `renderReport`.
 

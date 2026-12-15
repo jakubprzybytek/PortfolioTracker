@@ -1,4 +1,4 @@
-// CatalystViewer's issuer data into the Catalyst module (Docs/catalyst-phase2-plan.md, N5), read only on CatalystViewer.
+// CatalystViewer's issuer data into the Catalyst module (docs/stories/2-catalyst-phase2-plan.md, N5), read only on CatalystViewer.
 // A dry run unless --write; dev first, a review of the report, then prod with the owner's approval.
 //
 // 1. Companies: CatalystViewer's identities (all confirmed there) point the listed names at their companies; a company

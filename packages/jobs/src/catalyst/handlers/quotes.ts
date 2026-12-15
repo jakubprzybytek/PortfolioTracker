@@ -1,4 +1,4 @@
-// The Catalyst quotes (Docs/catalyst.md, "Jobs"): the six quotes pages at the end of the session, archived, and the
+// The Catalyst quotes (docs/catalyst.md, "Jobs"): the six quotes pages at the end of the session, archived, and the
 // best bid and ask of every known bond that has one, stored for that session (core/catalyst/quotes.ts). The morning
 // run fills a session the evening missed and leaves a stored one alone. A missed session can't be fetched later (the
 // pages show only the last one), so a failure alerts (runJob).

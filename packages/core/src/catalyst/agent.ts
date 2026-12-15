@@ -1,4 +1,4 @@
-// The AI agent's side of the module (Docs/catalyst.md, "The catalyst CLI"): what it may send (the inputs, checked
+// The AI agent's side of the module (docs/catalyst.md, "The catalyst CLI"): what it may send (the inputs, checked
 // the same way by the CLI before sending and by the API on arrival), what it may reach through its token (the
 // allow-list), and what needs doing (`catalyst work`), only for companies and names with AI analysis on.
 

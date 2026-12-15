@@ -1,4 +1,4 @@
-// Imports CatalystViewer's bid/ask history into the Catalyst table (Docs/catalyst-phase1-plan.md, M8): its
+// Imports CatalystViewer's bid/ask history into the Catalyst table (docs/stories/1-catalyst-phase1-plan.md, M8): its
 // BondStatistics table (read only) holds, per bond, market and month, the day's quote as CatalystViewer last saw it
 // during the session (three snapshots a day, the last at 16:00 Warsaw time), since 2023. The quotes pages show only the
 // current session, so this is the only bid/ask history there is. Stored as end-of-session quotes (`Q#<date>#<market>`)

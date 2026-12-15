@@ -1,5 +1,5 @@
 // Ported from CatalystViewer (packages/core/src/bonds/fundamentals/maturities.ts, 7e8a24c) for the Catalyst module's
-// phase 2 (Docs/catalyst-phase2-plan.md, N4): functionality kept, imports adapted.
+// phase 2 (docs/stories/2-catalyst-phase2-plan.md, N4): functionality kept, imports adapted.
 
 // Bond maturities vs cash: an issuer's listed bonds due in the next 12 and 24 months against the cash
 // and operating cash flow of its latest imported report. Design: docs/superpowers/specs/2026-11-03-bond-maturities-vs-cash-design.md

@@ -1,5 +1,5 @@
 // A bond's premium over the State through time, against its issuer's other bonds, its sector's and the market's
-// (Docs/catalyst-premium-history-plan.md), and for a fixed coupon its yield over the State's: the bond panel's
+// (docs/stories/3-catalyst-premium-history-plan.md), and for a fixed coupon its yield over the State's: the bond panel's
 // "Premium" and "Yield" views. Pointing at a day shows its figures in the header, as the price view.
 import { useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";

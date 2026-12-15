@@ -1,5 +1,5 @@
 // Ported from CatalystViewer (packages/core/src/bonds/fundamentals/filings/EsefParser.ts, 7e8a24c) for the Catalyst module's
-// phase 2 (Docs/catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
+// phase 2 (docs/stories/2-catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
 
 // Parses an IFRS annual report in the European Single Electronic Format (ESEF): inline XBRL (iXBRL)
 // tagged with the IFRS taxonomy, as listed companies publish them (consolidated statements are tagged).

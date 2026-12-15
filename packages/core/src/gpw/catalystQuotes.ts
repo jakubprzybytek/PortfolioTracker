@@ -1,7 +1,7 @@
 // The Catalyst quotes pages (gpwcatalyst.pl/notowania-obligacji-<segment>): the current (or last) session of every
 // bond of a segment, with the best bid and ask. One table per trading currency; one row per bond and market. The
 // page has no session date: the last-trade cell shows a time for trades in that session and a date for older ones,
-// so the caller decides which session the page shows (Docs/catalyst.md, "Checked 2026-11-06").
+// so the caller decides which session the page shows (docs/catalyst.md, "Checked 2026-11-06").
 
 import type { IsoDate } from "../dates.ts";
 

@@ -1,5 +1,5 @@
 // Börse Frankfurt's price API (unofficial, no key: the data behind boerse-frankfurt.de), used for the foreign
-// government bonds held at IBKR (Docs/data-sources.md, "Foreign bonds at IBKR"). One call per bond:
+// government bonds held at IBKR (docs/data-sources.md, "Foreign bonds at IBKR"). One call per bond:
 //   GET api.boerse-frankfurt.de/v1/data/price_information/single?isin=<isin>&mic=XFRA
 // gives the last price and when it was set (trading 08:00 – 17:30 Frankfurt time). Prices are % of nominal (clean).
 // No history: the site's history calls need its signed client headers, which this app doesn't imitate; IBKR's marks

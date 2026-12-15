@@ -51,7 +51,7 @@ export interface TableNames {
 
 type Table = keyof TableNames;
 
-/** Typed access to the three tables (see Docs/data-storage.md). Table names are injected so core stays free of SST imports. */
+/** Typed access to the three tables (see docs/data-storage.md). Table names are injected so core stays free of SST imports. */
 export class Repository {
   private readonly doc: DynamoDBDocumentClient;
   private readonly tables: TableNames;

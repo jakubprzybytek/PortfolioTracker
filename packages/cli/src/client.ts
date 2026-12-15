@@ -1,5 +1,5 @@
 // The CLI's way into the app: the agent route of a stage's API with the agent token kept in the user's profile
-// (Docs/catalyst.md, "The catalyst CLI": `catalyst login --stage <stage>` stores it; the agent never sees it).
+// (docs/catalyst.md, "The catalyst CLI": `catalyst login --stage <stage>` stores it; the agent never sees it).
 
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

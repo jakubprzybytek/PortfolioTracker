@@ -1,4 +1,4 @@
-// Rows of the Prices view (Docs/ui.md): latest price of each held instrument, how old it is, and the change
+// Rows of the Prices view (docs/ui.md): latest price of each held instrument, how old it is, and the change
 // over a year. Bonds: clean price in % of nominal. Retail bonds have no market price: their row shows the
 // current period's interest rate and the previous one instead (`rate`).
 

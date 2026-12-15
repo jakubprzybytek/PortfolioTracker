@@ -1,4 +1,4 @@
-// Interim reports in the scorecard (Docs/catalyst.md, "Interim reports"; plan N8). The latest interim period newer
+// Interim reports in the scorecard (docs/catalyst.md, "Interim reports"; plan N8). The latest interim period newer
 // than the last full year, of the same scope and standard:
 // 1. its balance sheet replaces the year end's point-in-time items (debt, cash, equity, assets …);
 // 2. its flows become the trailing 12 months: the full year + the year to date − the same period a year earlier (the

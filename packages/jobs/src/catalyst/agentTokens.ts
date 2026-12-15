@@ -1,4 +1,4 @@
-// The AI agent's tokens (Docs/catalyst.md, "The catalyst CLI"): several at once, one per machine or routine, each with
+// The AI agent's tokens (docs/catalyst.md, "The catalyst CLI"): several at once, one per machine or routine, each with
 // a name you give it so you can tell them apart and revoke one without the others. Each is shown once; only its
 // SHA-256 is stored, in the module's setting `agentTokens` (a list). The single token of before (setting `agentToken`)
 // keeps working: it's listed as an unnamed one, and moved into the list at the next make or revoke.

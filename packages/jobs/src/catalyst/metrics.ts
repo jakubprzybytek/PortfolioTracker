@@ -1,4 +1,4 @@
-// The Catalyst metrics (Docs/catalyst.md, "Market metrics"): for the latest session loaded, the State's curves, then
+// The Catalyst metrics (docs/catalyst.md, "Market metrics"): for the latest session loaded, the State's curves, then
 // a screen row per listed bond (core/catalyst/screen.ts) from its last 90 sessions, 30 quotes, terms and interest
 // periods. Run by the worker when the daily job, a backfill or a change of assumptions asks for it.
 
@@ -114,7 +114,7 @@ export async function computeMetrics(): Promise<{ itemsWritten: number; note: st
   const withYield = rows.filter((r) => r.yieldNet !== null).length;
   const withPremium = rows.filter((r) => r.premium !== null).length;
 
-  // The premium history (Docs/catalyst-premium-history-plan.md, step D): the day's premium of each bond traded that
+  // The premium history (docs/stories/3-catalyst-premium-history-plan.md, step D): the day's premium of each bond traded that
   // day (the screen's is the history's own), then the day's market index. Not for the State's bonds (their premium is
   // the curve).
   const bondBy = new Map(listed.map((b) => [b.isin, b]));

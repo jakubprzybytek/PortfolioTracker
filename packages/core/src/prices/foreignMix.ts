@@ -1,4 +1,4 @@
-// The composite venue of foreign bonds (FOREIGN-MIX, Docs/data-sources.md): no single free source covers them, so
+// The composite venue of foreign bonds (FOREIGN-MIX, docs/data-sources.md): no single free source covers them, so
 // each source keeps its prices under its own venue and the composite series holds, day by day, the price of the best
 // venue that has one. The instrument's venue is FOREIGN-MIX, so the valuation, charts and checks read that series.
 // Pure: the jobs read the venues' rows, this decides what the composite holds.

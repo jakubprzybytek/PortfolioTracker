@@ -1,4 +1,4 @@
-// Financial years read from reports (Docs/catalyst.md, "Reading reports"): a parsed filing (filings/, read on the
+// Financial years read from reports (docs/catalyst.md, "Reading reports"): a parsed filing (filings/, read on the
 // user's machine) becomes one row per year it shows, its own and the comparative one. The most recent report wins: a
 // year in two reports keeps the newer report's figures (companies restate), the replaced row is kept apart. The app
 // checks what it's sent again before storing (the parsers aren't in its functions): the balance sheet adds up, its

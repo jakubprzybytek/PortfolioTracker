@@ -1,4 +1,4 @@
-// The repayment track record (Docs/catalyst.md, "Repayment track record"): how an issuer's past bonds ended, from the
+// The repayment track record (docs/catalyst.md, "Repayment track record"): how an issuer's past bonds ended, from the
 // daily-file archive (when a bond stopped trading, its last price) and GPW's exits (why it stopped early, suspensions,
 // markings). What the archive only suggests is labelled inferred: "left at maturity, trading near par" reads as
 // repaid, but only the issuer's reports confirm a payment.

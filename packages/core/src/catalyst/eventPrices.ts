@@ -1,4 +1,4 @@
-// An issuer's bond prices against what was said about it (Docs/catalyst.md, "Prices and events"): the issuer's own
+// An issuer's bond prices against what was said about it (docs/catalyst.md, "Prices and events"): the issuer's own
 // events (paymentEvents.ts) and GPW's measures on its bonds, each on the day the market could first react (the
 // report's publication; an event recorded without one, on its own date), and how its bonds' prices moved after it.
 // Built for the road to a default: which news started the fall. A handful of cases on thinly traded bonds: read it

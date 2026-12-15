@@ -1,4 +1,4 @@
-// The reports checklist (Docs/catalyst.md, "Issuers"): reports the agent can't fetch, waiting for you to download
+// The reports checklist (docs/catalyst.md, "Issuers"): reports the agent can't fetch, waiting for you to download
 // from the KRS financial documents repository (no API, bot protection), with the KRS number to copy and their state.
 import { useState } from "react";
 import { apiSend } from "../api.ts";

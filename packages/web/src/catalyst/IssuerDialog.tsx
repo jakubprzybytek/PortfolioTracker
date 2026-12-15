@@ -1,4 +1,4 @@
-// The issuer dialog (Docs/catalyst.md, "Issuer dialog"): one company's scorecard with its metrics, its bonds falling
+// The issuer dialog (docs/catalyst.md, "Issuer dialog"): one company's scorecard with its metrics, its bonds falling
 // due against cash, the track record and the judgement; tabs for its bonds, years, past bonds, judgements and reports.
 // Opened from any issuer name (`issuer=<entityId>` in the URL); full screen on a phone.
 import { Icon } from "../Icons.tsx";

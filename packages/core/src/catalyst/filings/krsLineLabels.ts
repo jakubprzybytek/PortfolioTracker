@@ -1,5 +1,5 @@
 // Ported from CatalystViewer (packages/core/src/bonds/fundamentals/filings/krsLineLabels.ts, 7e8a24c) for the Catalyst module's
-// phase 2 (Docs/catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
+// phase 2 (docs/stories/2-catalyst-phase2-plan.md, N3): functionality kept, imports adapted.
 
 // Labels of the KRS XML statement lines, per scope and statement, from the Ministry of Finance schemas
 // (JednostkaInnaStrukturyDanychSprFin_v1-0.xsd, SkonsolidowanaJednostkaInnaStrukturyDanychSprFin_v1-0.xsd at

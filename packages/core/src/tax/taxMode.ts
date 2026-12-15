@@ -1,4 +1,4 @@
-// Who settles an account's tax (the Tax view, Docs/tax-foreign-bonds.md): a Polish broker (it withholds the flat tax and
+// Who settles an account's tax (the Tax view, docs/tax-foreign-bonds.md): a Polish broker (it withholds the flat tax and
 // sends a PIT-8C), you (a foreign broker such as IBKR: no Polish payer, you declare everything), or nobody (IKE/IKZE).
 
 /** IKE and IKZE accounts (by name): no tax on what they earn. Without imports, so the web app can use it. */

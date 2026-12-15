@@ -1,4 +1,4 @@
-// The daily e-mail of bonds that joined or left the market (Docs/catalyst.md, "Daily report"). Mornings after the
+// The daily e-mail of bonds that joined or left the market (docs/catalyst.md, "Daily report"). Mornings after the
 // terms (09:30) and GPW's measures (10:00), so a new bond has its coupon and an ended one the reason it left. It covers
 // the sessions loaded since the last report (setting `report`), and sends only when there is something to say. Only
 // prod sends (SES, to the `AlertEmail` secret); other stages log the e-mail instead.

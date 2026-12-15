@@ -1,5 +1,5 @@
 // Access check for the API. API Gateway has already verified the Cognito token (signature, expiry, our
-// client); the pool is shared, so the user must also be in the access group (Docs/ui.md, "Access").
+// client); the pool is shared, so the user must also be in the access group (docs/ui.md, "Access").
 
 type Claims = Record<string, string | number | boolean | string[]> | undefined;
 

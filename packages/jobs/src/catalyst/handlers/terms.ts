@@ -1,4 +1,4 @@
-// The Catalyst bond terms (Docs/catalyst.md, "Jobs"): obligacje.pl's page of each bond the table has no terms for
+// The Catalyst bond terms (docs/catalyst.md, "Jobs"): obligacje.pl's page of each bond the table has no terms for
 // (core/catalyst/terms.ts, termsWork: corporate first), and floating bonds a week into a new interest period. Each
 // page is archived; its issuer, issue value, security and coupon go into the bond's terms item, its interest periods
 // into its coupon periods (PT's rules: missing periods and rates added, nothing stored changed). Only this job reads

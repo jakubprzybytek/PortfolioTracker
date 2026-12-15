@@ -1,4 +1,4 @@
-// The Catalyst exits (Docs/catalyst.md, "Jobs"): GPW's suspensions and exclusions (the current page and the archive
+// The Catalyst exits (docs/catalyst.md, "Jobs"): GPW's suspensions and exclusions (the current page and the archive
 // since 2018, one request each) and Catalyst's special markings, archived raw; the measures on the bonds the table
 // holds, the markings' history and what's in force now (core/catalyst/exits.ts). The archive page doubles as the
 // backfill. Queues the metrics, whose flags ("suspended", "marked") read what's in force.

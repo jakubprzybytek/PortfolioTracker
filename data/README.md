@@ -1,6 +1,6 @@
 # Import files
 
-Upload a file to the bucket under `imports/<kind>/` and the `Import` Lambda loads it (see `Docs/backfill.md`):
+Upload a file to the bucket under `imports/<kind>/` and the `Import` Lambda loads it (see `docs/backfill.md`):
 
 | Kind | Path | Contents |
 |---|---|---|
@@ -23,7 +23,7 @@ Transaction fields: `date`, `account`, `type` (`BUY`, `SELL`, `COUPON`, `REDEMPT
 
 Corporate bonds (Catalyst): `"type": "BOND_CORPORATE"`, `"venue": "CATALYST"`, `"sourceIds": { "biznesradar": "KRU0827" }`, `"nominal": 100`. Prices are clean % of the nominal; accrued interest comes from the bond's coupon periods (`coupons` above). A bond no longer quoted: `"venue": "MANUAL"`, no source, prices from `imports/prices/` (% of nominal).
 
-Foreign government bonds at IBKR (EUR Bunds, OATs …, and US T-bills) are priced through the composite venue (Docs/data-sources.md, "composite venue FOREIGN-MIX"): `"type": "BOND_IBKR"`, `"venue": "FOREIGN-MIX"`, `"nominal": 1000`, `currency` of the bond, and a `pricePath` with your trade price (it prices the trade day, which IBKR reports only from settlement). One listed in Frankfurt adds `"sourceIds": { "boerse-frankfurt": "XFRA" }` (its daily close from Börse Frankfurt); one that isn't (US T-bills) `"sourceIds": { "ibkr": "<conid>" }` (IBKR's id, in the Flex statement or the contract details). IBKR's mark prices are stored for both. Importing one (or switching an existing one to this venue) loads IBKR's prices from the first trade, at most a year back, and builds the composite series. Matured bonds: `"venue": "CALC"`, no source, a `pricePath` (below).
+Foreign government bonds at IBKR (EUR Bunds, OATs …, and US T-bills) are priced through the composite venue (docs/data-sources.md, "composite venue FOREIGN-MIX"): `"type": "BOND_IBKR"`, `"venue": "FOREIGN-MIX"`, `"nominal": 1000`, `currency` of the bond, and a `pricePath` with your trade price (it prices the trade day, which IBKR reports only from settlement). One listed in Frankfurt adds `"sourceIds": { "boerse-frankfurt": "XFRA" }` (its daily close from Börse Frankfurt); one that isn't (US T-bills) `"sourceIds": { "ibkr": "<conid>" }` (IBKR's id, in the Flex statement or the contract details). IBKR's mark prices are stored for both. Importing one (or switching an existing one to this venue) loads IBKR's prices from the first trade, at most a year back, and builds the composite series. Matured bonds: `"venue": "CALC"`, no source, a `pricePath` (below).
 
 Older setups, still read: `"venue": "IBKR"` with `"sourceIds": { "ibkr": "<conid>" }` (IBKR's marks alone, no composite series), and `"venue": "XSTU"` with `"sourceIds": { "onvista": "STU" }` (onvista, which no longer answers: switch such a bond to `FOREIGN-MIX`).
 
@@ -35,7 +35,7 @@ Any instrument may have an `assetClass` (`SHARES`, `BONDS`, `CASH`, `OTHER`) for
 
 ## Restoring from a backup
 
-The `Export` job writes `exports/<date>/{accounts,instruments,prices,coupons,transactions,notes}.json` on the 1st of every month (Docs/data-storage.md). Each file is in the format above, so a restore is uploading them, in this order, after the MF calculator and the retail-bond file:
+The `Export` job writes `exports/<date>/{accounts,instruments,prices,coupons,transactions,notes}.json` on the 1st of every month (docs/data-storage.md). Each file is in the format above, so a restore is uploading them, in this order, after the MF calculator and the retail-bond file:
 
 ```sh
 D=exports/2026-11-01
@@ -63,7 +63,7 @@ The first import of that history was built from an older "Bonds 2010-2015" sheet
 
 ## IBKR transactions from activity statements
 
-`scripts/ibkr-statements-to-transactions.ts` converts IBKR activity statements (Client Portal → Performance & Reports → Statements → Activity, CSV, at most a year each) into the IBKR account's transactions, in its currencies (rules: [Docs/data-sources.md](../Docs/data-sources.md)):
+`scripts/ibkr-statements-to-transactions.ts` converts IBKR activity statements (Client Portal → Performance & Reports → Statements → Activity, CSV, at most a year each) into the IBKR account's transactions, in its currencies (rules: [docs/data-sources.md](../docs/data-sources.md)):
 
 ```sh
 node scripts/ibkr-statements-to-transactions.ts ~/Downloads/statement-2024.csv ~/Downloads/statement-2025.csv ~/Downloads/statement-2026.csv
