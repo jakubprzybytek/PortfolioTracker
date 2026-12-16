@@ -1,6 +1,6 @@
 # Catalyst phase 2: implementation plan
 
-Status: in progress
+Status: done (2026-12-16): N0–N8 on prod; N9 (handing over CatalystViewer) removed from scope
 
 Phase 2 of the [Catalyst module](../catalyst.md): who stands behind each bond and whether they can pay. It covers company identity, filed reports read by code, the 6-dimension scorecard with refinancing and data confidence, the repayment track record, and the CLI through which an AI agent does the work that needs reading or judgement. It ends with interim (quarterly, half-year) reports. Design steps 8–12 ([catalyst.md](../catalyst.md#plan)), plus [Interim reports](../catalyst.md#interim-reports).
 
@@ -25,7 +25,7 @@ Each milestone is a release: it goes through the usual delivery (int → tests �
   - [N6 Issuers view and the issuer dialog](#n6-issuers-view-and-the-issuer-dialog)
   - [N7 CLI, agent token and the agent skill ⚠](#n7-cli-agent-token-and-the-agent-skill--approval)
   - [N8 Interim reports](#n8-interim-reports)
-  - [N9 CatalystViewer handed over](#n9-catalystviewer-handed-over)
+  - [N9 CatalystViewer handed over (removed from scope)](#n9-catalystviewer-handed-over-removed-from-scope)
 - [Tests](#tests)
 - [Risks](#risks)
 - [Done when](#done-when)
@@ -55,7 +55,7 @@ These settle details the design leaves open. Where the design differs, the desig
 
 1. **obligacje.pl's `ai-input=no` and the CLI.** Agreed (2026-11-07): the agent sees only figures the app derived (amount owed, maturity, coupon as numbers, yields), never the site's text or pages.
 2. **Agent runs:** by hand in Claude Code only, for now (2026-11-07). No scheduled routine.
-3. **CatalystViewer:** not switched off for now, at all (2026-11-07). N9 is on hold; CV keeps running alongside.
+3. **CatalystViewer:** not switched off for now, at all (2026-11-07). N9 was on hold, then removed from scope (2026-12-16); CV keeps running alongside, in maintenance mode.
 4. **Interim reports:** go (2026-11-07), as suggested: the half-year balance sheet, on demand (bonds due within 24 months, a yellow or red in debt service, liquidity or refinancing, or asked); trailing 12 months later, if useful.
 5. **AI analysis per company** (new requirement, 2026-11-07): off by default, shown as "AI analysis off" instead of the scorecard, switched on by you in the issuer dialog; only then does `catalyst work` list the company. On from the start: issuers of bonds you hold, and companies with reports (CV's 43). Design: "AI analysis per company".
 
@@ -298,9 +298,9 @@ This adds a new way into the API (access).
 - `.claude/skills/catalyst-analyst/SKILL.md`: the design's eight steps, the limits (N companies a session, never market data, never `--force` without asking) and the robots.txt rules (obligacje.pl and the KRS repository never fetched by the agent).
 - Tests: integration on `int` with a test token (each allowed write, each refused route, a revoked token, no PT route reachable); the CLI against `int`.
 
-Done when: an agent session in Claude Code takes one item from `catalyst work` through to a stored judgement on dev, then on prod after your approval of the token's scope. From then on analyses are made in PT; CV keeps running (N9 on hold).
+Done when: an agent session in Claude Code takes one item from `catalyst work` through to a stored judgement on dev, then on prod after your approval of the token's scope. From then on analyses are made in PT; CV keeps running (N9 removed from scope).
 
-**Built 2026-11-08 on dev** (not pushed: prod waits for your approval of the token's scope, after an agent session on dev):
+**Built 2026-11-08 on dev; on prod since v0.222 (2026-11-08)**, after your approval of the token's scope. The `catalyst-analyst` skill works on prod by default since 2026-11-14.
 - **Token and agent route** as above: reads of the module (not the token's own route) and the writes in `AGENT_WRITES` (names, company descriptions, filings and their uploads, judgements, collected figures, known answers, checklist entries). Refused (403): the AI analysis switches, a lender's kind and overrides, year reviews, assumptions, saved views, the token; PT isn't reachable. Every write records `agent (<model>)`.
 - **`catalyst work`** (`core/catalyst/agent.ts`, `workItems`): names switched on to resolve or confirm; descriptions missing; the annual report due (year end + 5 months) and not stored or on the checklist; companies on collected figures; judgements missing or older than the latest import; GPW measures (distress, attention) after the judgement; a Finance company of no known kind (yours); checklist downloads (yours). Half-year reports come with N8.
 - **CLI:** login (hidden prompt, checked with the stage, last four characters shown), logout, where, work, bonds, bond, entity (`--lines`), entity set, identity resolve (the name's bonds' ISINs and a GLEIF full-text search, KRS extracts), identity set (`--lei` makes the company; `--financials`), checklist (`--add`, `--set`), filings pages, filings import (`--transcript`, `--dry-run`, `--force`), known put, figures put, analysis put, schema (and `transcript`). Not yet: `filings sort`, `filings check` through the API.
@@ -332,15 +332,9 @@ Done when: for the issuers in scope that publish interim reports, the latest one
 - **Page finder (2026-11-09):** headings with a section number between their lines (Archicom), "sprawozdanie z zysków lub strat" (Vindexus), and segment notes laid out like statements skipped (Echo). Still missed: a statement whose heading sits low on a page after another statement, and a continuation page with no heading (AOW H1 2026: liabilities on p. 9, income statement mid-p. 10); those are read by hand.
 - **Gaps found:** some sites block agents (echo.com.pl's robots.txt, PAP Biznes' bot protection): Bankier's announcement pages carry the same attachments. A stored document's details (title, source link) can't be corrected through the CLI: Lokum's H1 2026 management report carries a source link with a stray dot before ".pdf".
 
-### N9 CatalystViewer handed over
+### N9 CatalystViewer handed over (removed from scope)
 
-**On hold** (owner, 2026-11-07: CV is not switched off for now). When it's taken up, proposed to you once N7 has run for a few weeks:
-
-- switch off CV's issuer jobs and its bonds updater (phase 1's parts);
-- keep CV read-only for a month;
-- then delete its stacks, tables and buckets.
-
-Each step is your call. This plan only prepares them: it checks that every CV table has been migrated or deliberately left behind, and keeps a final export of CV's tables in PT's files bucket.
+**Removed from scope** (owner, 2026-12-16). It was on hold since 2026-11-07. CatalystViewer keeps running in maintenance mode; switching it off, and deleting its stacks, tables and buckets, is a separate decision for the owner, outside this plan.
 
 ## Tests
 
@@ -372,5 +366,5 @@ Each step is your call. This plan only prepares them: it checks that every CV ta
 - Every company in scope has a scorecard from its latest full year (and interim period, after N8), with its confidence, refinancing and track record. Otherwise it is listed in `catalyst work`.
 - The bonds table filters and colours by the scorecard. The issuer dialog shows each figure's lines and source.
 - An agent in Claude Code keeps it current through the CLI, and you check its work in the app.
-- CV's issuer data is migrated (CV keeps running; switching it off is on hold).
+- CV's issuer data is migrated (CV keeps running; switching it off is outside this plan).
 - The design, the methodology document and the ui, data-storage, ingestion and data-sources docs describe what was built.

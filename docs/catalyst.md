@@ -1,6 +1,6 @@
 # Catalyst module (design)
 
-Status: in progress: phase 1 and the premium history are built, phase 2 is under way ([stories](stories/)). It moves the functionality of CatalystViewer (CV) into PortfolioTracker as a separate module: the whole Catalyst bond market, not the bonds you hold. Functionality is migrated, not CV's solutions: sources, storage and mechanics follow PT.
+Status: built: phase 1, the premium history and phase 2 are done ([stories](stories/)); handing CatalystViewer over is out of scope, and CV stays in maintenance mode. It moves the functionality of CatalystViewer (CV) into PortfolioTracker as a separate module: the whole Catalyst bond market, not the bonds you hold. Functionality is migrated, not CV's solutions: sources, storage and mechanics follow PT.
 
 The **methodology** ([catalyst-methodology.md](catalyst-methodology.md), moved from CatalystViewer on 2026-11-08 at its state v1.75) is the reference for phase 2: identity, reports, statement lines, rule sets, thresholds, refinancing, data confidence, the judgement and the known exceptions. Section numbers below (§) point there.
 

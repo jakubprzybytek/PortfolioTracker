@@ -33,7 +33,7 @@ The index of every document is [docs/README.md](docs/README.md). Start with:
 
 ## Status
 
-The whole portfolio is in the app: every account and asset type from the reference spreadsheet, priced daily and valued with accrued interest and inflation indexation; transactions are entered in the app. The Catalyst module (the whole Catalyst bond market and issuer analysis, moving over from CatalystViewer) is in progress: [docs/catalyst.md](docs/catalyst.md), phase 2 in [docs/stories/](docs/stories/2-catalyst-phase2-plan.md).
+The whole portfolio is in the app: every account and asset type from the reference spreadsheet, priced daily and valued with accrued interest and inflation indexation; transactions are entered in the app. The Catalyst module (the whole Catalyst bond market and issuer analysis, moved over from CatalystViewer) is built: [docs/catalyst.md](docs/catalyst.md), plans in [docs/stories/](docs/stories/). CatalystViewer keeps running in maintenance mode.
 
 Open items, not planned now:
 
