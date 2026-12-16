@@ -74,7 +74,7 @@ How the portfolio did over time (`PerformanceView.tsx`; until 2026-10-21 on the 
 
 ## Status
 
-**Data quality** (`GET /quality`, the daily `quality` job, ingestion.md "Data quality rules"): when it last checked, how many held instruments and over which days, and each issue: instrument (the ISIN on hover), problem (price stopped, out of range, jump, missing prices; the first three in red) and detail; "No problems found." or "not checked yet". Below it the last run of each scheduled job (`GET /status`): when, ok or failed, its note. Opened from the link next to the app's version (the menu's foot) and from the Dashboard's failed-jobs banner.
+**Data quality** (`GET /quality`, the daily `quality` job, ingestion.md "Data quality rules"): when it last checked, how many held instruments and over which days, and each issue: instrument (the ISIN on hover), problem (price stopped, out of range, jump, missing prices; the first three in red) and detail; "No problems found." or "not checked yet". Below it the last run of each scheduled job (`GET /status`): when, ok or failed, its note. Opened from the link next to the app's version (the menu's foot) and from the Dashboard's failed-jobs banner. On a phone (≤ 720 px) its three tables (data quality, jobs, changes to transactions) have no header row and each row is a two-line card: the short cells on top (instrument and problem; job, time and status; change and time), the detail, note or transaction full width below, so nothing scrolls sideways.
 
 ## Holdings
 

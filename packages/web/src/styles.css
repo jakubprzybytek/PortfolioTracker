@@ -271,6 +271,20 @@ td.indent { padding-left: 26px; }
 td.wrap { white-space: normal; min-width: 160px; }
 /* A phone: a date and time on two lines, so a wrapping column (a note, a change) keeps room to be read. */
 @media (max-width: 720px) { td.when { white-space: normal; width: 6rem; } td.wrap { min-width: 11rem; } }
+/* Status view tables on a phone: each row a two-line card (the short cells on top, the long text below, full width),
+   so nothing scrolls sideways. Cells name their place with a class (s-a, s-b, s-c on top; s-long below). */
+@media (max-width: 720px) {
+  table.stack, table.stack tbody { display: block; width: 100%; }
+  table.stack thead { display: none; }
+  table.stack tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "a b c" "long long long"; gap: 3px 10px; align-items: baseline; padding: 9px 6px; border-bottom: 1px solid var(--line); }
+  table.stack tr:last-child { border-bottom: 0; }
+  table.stack td { padding: 0; border: 0; min-width: 0; width: auto; max-width: none !important; }
+  table.stack td.s-a { grid-area: a; overflow-wrap: anywhere; white-space: normal; font-weight: 600; }
+  table.stack td.s-b { grid-area: b; white-space: nowrap; font-size: var(--fs-12); }
+  table.stack td.s-c { grid-area: c; white-space: nowrap; }
+  table.stack td.s-long { grid-area: long; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-13); }
+  table.stack td[colspan] { grid-column: 1 / -1; grid-row: 1; }
+}
 /* A note: one line, cut with an ellipsis (all of it in the tooltip). */
 td.note { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
 /* Instrument: one line; a long name is cut with "…" (the full name in its tooltip). */

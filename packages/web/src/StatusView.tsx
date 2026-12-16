@@ -25,7 +25,7 @@ function DataQuality() {
       </h2>
       {q.error && <p className="error">{q.error}</p>}
       <div className="table-wrap">
-        <table data-testid="quality-table" className="static">
+        <table data-testid="quality-table" className="static stack">
           <thead>
             <tr>
               <th className="left">Instrument</th>
@@ -44,11 +44,11 @@ function DataQuality() {
             )}
             {issues.map((i) => (
               <tr key={`${i.kind}|${i.isin}|${i.date}`} data-testid="quality-row" data-kind={i.kind}>
-                <td className="left" title={i.isin}>
+                <td className="left s-a" title={i.isin}>
                   {i.code}
                 </td>
-                <td className={`left ${i.kind === "gap" ? "" : "status-failed"}`}>{KIND_LABELS[i.kind]}</td>
-                <td className="left muted" style={{ whiteSpace: "normal" }}>
+                <td className={`left s-c ${i.kind === "gap" ? "" : "status-failed"}`}>{KIND_LABELS[i.kind]}</td>
+                <td className="left muted s-long" style={{ whiteSpace: "normal" }}>
                   {i.detail}
                 </td>
               </tr>
@@ -80,7 +80,7 @@ export function StatusView() {
 
       <h2>Jobs</h2>
       <div className="table-wrap">
-        <table data-testid="jobs-table" className="static">
+        <table data-testid="jobs-table" className="static stack">
           <thead>
             <tr>
               <th className="left">Job</th>
@@ -93,10 +93,10 @@ export function StatusView() {
             {!status.data && status.loading && <SkeletonRows rows={9} cols={4} />}
             {Object.entries(status.data?.jobs ?? {}).map(([name, j]) => (
               <tr key={name} data-testid={`job-${name}`}>
-                <td className="left">{name}</td>
-                <td className="left muted when">{(j?.finishedAt ?? j?.startedAt)?.replace("T", " ").slice(0, 16) ?? "never"}</td>
-                <td className={`left ${j?.status === "failed" ? "status-failed" : j?.status === "ok" ? "status-ok" : "muted"}`}>{j?.status ?? "–"}</td>
-                <td className="left muted wrap" style={{ maxWidth: 600 }}>
+                <td className="left s-a">{name}</td>
+                <td className="left muted when s-b">{(j?.finishedAt ?? j?.startedAt)?.replace("T", " ").slice(0, 16) ?? "never"}</td>
+                <td className={`left s-c ${j?.status === "failed" ? "status-failed" : j?.status === "ok" ? "status-ok" : "muted"}`}>{j?.status ?? "–"}</td>
+                <td className="left muted wrap s-long" style={{ maxWidth: 600 }}>
                   {j?.note ?? ""}
                 </td>
               </tr>
@@ -139,7 +139,7 @@ function TransactionLog() {
       <h2>Changes to transactions</h2>
       {log.error && <p className="error">{log.error}</p>}
       <div className="table-wrap">
-        <table data-testid="tx-log" className="static">
+        <table data-testid="tx-log" className="static stack">
           <thead>
             <tr>
               <th className="left">When</th>
@@ -158,9 +158,9 @@ function TransactionLog() {
             )}
             {log.data?.map((e) => (
               <tr key={`${e.at}/${(e.after ?? e.before)?.id}`} data-testid="tx-log-row">
-                <td className="left muted when">{e.at.replace("T", " ").slice(0, 16)}</td>
-                <td className="left">{e.action}</td>
-                <td className="left wrap">
+                <td className="left muted when s-b">{e.at.replace("T", " ").slice(0, 16)}</td>
+                <td className="left s-a">{e.action}</td>
+                <td className="left wrap s-long">
                   {changes(e)}
                 </td>
               </tr>

@@ -241,7 +241,7 @@ export default $config({
     // Foreign government bonds at IBKR (composite venue FOREIGN-MIX): the day's close in Frankfurt (trading ends 17:30)
     // before the 22:30 valuation; IBKR's marks (EodIbkr, next morning) fill the days without one.
     new sst.aws.CronV2("EodBonds", {
-      function: { ...defaults, handler: "packages/jobs/src/handlers/eodBonds.handler" },
+      function: { ...defaults, handler: "packages/jobs/src/handlers/eodBonds.handler", link: [...link, market, valuationQueue] },
       schedule: JOBS["eod-bonds"].schedules.EodBonds,
       timezone: WARSAW,
       retries: 2,
@@ -250,7 +250,7 @@ export default $config({
     // valuation. Not on int (no token).
     if (ibkrFlex)
       new sst.aws.CronV2("EodIbkr", {
-        function: { ...defaults, handler: "packages/jobs/src/handlers/eodIbkr.handler", link: [...link, market, ibkrFlex], environment: ibkrEnv },
+        function: { ...defaults, handler: "packages/jobs/src/handlers/eodIbkr.handler", link: [...link, market, valuationQueue, ibkrFlex], environment: ibkrEnv },
         schedule: JOBS["eod-ibkr"].schedules.EodIbkr,
         timezone: WARSAW,
         retries: 2,
