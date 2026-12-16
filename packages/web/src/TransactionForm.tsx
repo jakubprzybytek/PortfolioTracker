@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, apiSend } from "./api.ts";
 import { InfoTip } from "./InfoTip.tsx";
 import { InstrumentPicker } from "./InstrumentPicker.tsx";
+import { limitHint, useLimits } from "./Limits.tsx";
 import { TX_TYPE_LABELS, addDays, fmtMoney, fmtNum, parseNum, today, typeLabel } from "./format.ts";
 import type { AccountSummary, Instrument, Transaction, TransactionRow } from "./types.ts";
 import { useApi } from "./useApi.ts";
@@ -109,6 +110,8 @@ export function TransactionForm({ editing, onClose, onSaved }: { editing?: Trans
   const [toAmount, setToAmount] = useState(str(editing?.toAmount));
   const [toCurrency, setToCurrency] = useState(editing?.toCurrency ?? "");
   const [note, setNote] = useState(editing?.note ?? "");
+  const [limitTransfer, setLimitTransfer] = useState(editing?.limitTransfer ?? false);
+  const limits = useLimits();
   const [showAll, setShowAll] = useState(false);
   // A retail bond's interest start (valueDate): empty = the buy's date, so it follows the date until set by hand.
   const [interestFrom, setInterestFrom] = useState(editing?.valueDate && editing.valueDate !== editing.date ? editing.valueDate : "");
@@ -196,6 +199,13 @@ export function TransactionForm({ editing, onClose, onSaved }: { editing?: Trans
   }, [inst, type, q, p, fx, f, cur, accrued]);
   const amountShown = amountTouched ? amount : str(suggested);
   const size = parseNum(amountShown);
+  // An IKE or IKZE deposit or withdrawal: the transfer box, and for a deposit what's left of the year's limit.
+  const acctName = account === NEW_ACCOUNT ? newAccount.trim() : account;
+  const limitAccount = /\bIKZ?E\b/i.test(acctName);
+  const showTransfer = limitAccount && (type === "DEPOSIT" || type === "WITHDRAWAL");
+  const limitNote = limitAccount
+    ? limitHint(limits.data, { account: acctName, type, date, amountPln: cur === "PLN" && size !== undefined && Number.isFinite(size) ? Math.abs(size) : undefined, transfer: limitTransfer, editing })
+    : undefined;
   // With tax paid, the amount typed is the gross and the net is stored.
   const taxed = TAXED.has(type);
   const taxPaid = taxed ? parseNum(tax) : undefined;
@@ -297,6 +307,7 @@ export function TransactionForm({ editing, onClose, onSaved }: { editing?: Trans
         currency: cur,
         ...(t ? { tax: t } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
+        ...(showTransfer && limitTransfer ? { limitTransfer: true } : {}),
       };
       if (editing) await apiSend("PUT", `/transactions/${editing.id}`, tx, { account: editing.account, date: editing.date });
       else if (interestGross) {
@@ -555,7 +566,17 @@ export function TransactionForm({ editing, onClose, onSaved }: { editing?: Trans
                             ? "Gross amount (before tax)"
                             : "Amount"
                 }
-                hint={bondHint && <span data-testid="tx-accrued-hint">{bondHint}</span>}
+                hint={
+                  bondHint ? (
+                    <span data-testid="tx-accrued-hint">{bondHint}</span>
+                  ) : (
+                    limitNote && (
+                      <span className={limitNote.over ? "status-failed" : undefined} data-testid="tx-limit-hint">
+                        {limitNote.text}
+                      </span>
+                    )
+                  )
+                }
               >
                 <div className="with-currency">
                   <input
@@ -616,6 +637,12 @@ export function TransactionForm({ editing, onClose, onSaved }: { editing?: Trans
                 </Field>
               )}
             </>
+          )}
+          {showTransfer && (
+            <label className="form-check wide" data-testid="tx-limit-transfer">
+              <input type="checkbox" checked={limitTransfer} onChange={(e) => setLimitTransfer(e.target.checked)} />
+              Transfer from or to another IKE/IKZE: doesn't count towards the limit
+            </label>
           )}
           <Field label="Note" wide>
             <textarea rows={noteRows(note)} value={note} onChange={(e) => setNote(e.target.value)} data-testid="tx-note" />

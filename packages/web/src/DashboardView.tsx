@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { InfoTip } from "./InfoTip.tsx";
 import { fmtPct, fmtPln, fmtTime, rangeFrom, signClass, today, type RangeKey } from "./format.ts";
 import { AccountsTable, type AccountsResponse } from "./AccountsTable.tsx";
+import { LimitsSummary } from "./Limits.tsx";
 import { Allocation } from "./Allocation.tsx";
 import { Skeleton } from "./Placeholders.tsx";
 import { PortfolioChart } from "./PortfolioChart.tsx";
@@ -156,6 +157,7 @@ export function DashboardView() {
 
       <h2>Accounts</h2>
       <AccountsTable data={summaries} />
+      <LimitsSummary />
 
       <h2>
         Regions <span className="muted chart-legend">shares by where the companies are; bond ETFs left out</span>

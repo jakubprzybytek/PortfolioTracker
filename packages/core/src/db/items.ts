@@ -236,6 +236,8 @@ export interface TransactionItem {
   /** Currency of `amount` and `fee`: what was actually paid or received (PLN, EUR, USD …). */
   currency: string;
   note?: string;
+  /** DEPOSIT/WITHDRAWAL of an IKE or IKZE: money moved from or to another IKE or IKZE, not counted towards the yearly limit (core/limits). */
+  limitTransfer?: boolean;
   source: string;
 }
 

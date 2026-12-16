@@ -7,6 +7,7 @@
 //   imports/coupons/*.json         coupon periods of corporate bonds [{ isin, start, end, recordDate, paymentDate, rate … }]
 //   imports/transactions/*.json    your transactions
 //   imports/notes/*.json           notes [{ id, title, body, createdAt, updatedAt }] (the backup's notes.json)
+//   imports/limits/*.json          IKE/IKZE limits [{ year, IKE?, IKZE? }] (the backup's limits.json; replaces the setting)
 
 import type { S3Event } from "aws-lambda";
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
@@ -20,6 +21,8 @@ import {
   parseManualPrices,
   parseMfCalculator,
   parseNotesFile,
+  parseLimitsFile,
+  LIMITS_SETTING,
   parseRetailRates,
   parseTransactionFile,
   type BondTerms,
@@ -210,6 +213,11 @@ export async function importKey(bucket: string, key: string): Promise<{ itemsWri
     case "notes": {
       const n = await repo.putNotes(parseNotesFile(content.toString("utf8")));
       return { itemsWritten: n, note: `${key}: ${n} notes`, revalue: undefined };
+    }
+    case "limits": {
+      const limits = parseLimitsFile(content.toString("utf8"));
+      await repo.putSetting(LIMITS_SETTING, limits);
+      return { itemsWritten: limits.length, note: `${key}: ${limits.length} years of IKE/IKZE limits`, revalue: undefined };
     }
     default:
       throw new Error(`Unknown import kind "${kind}" in ${key}`);

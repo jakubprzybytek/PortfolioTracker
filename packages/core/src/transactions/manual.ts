@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { BondTerms } from "../bonds/terms.ts";
 import { listingFromTicker } from "../instruments/listing.ts";
 import type { InstrumentInput } from "../instruments/schema.ts";
+import { limitKindOf } from "../limits/limits.ts";
 import { privateAssetId } from "../prices/manual.ts";
 import type { RetailTerms } from "../mf/retailRates.ts";
 import { TransactionInput } from "./schema.ts";
@@ -58,6 +59,7 @@ export function checkManualTransaction(t: ManualTransaction, knownIsins: Set<str
   if ((t.type === "BUY" || t.type === "FEE" || t.type === "TAX" || t.type === "WITHDRAWAL" || t.type === "EXCHANGE") && t.amount > 0) problems.push(`${t.type}: the amount is money out, so negative`);
   if ((t.type === "SELL" || t.type === "DEPOSIT" || t.type === "COUPON" || t.type === "INTEREST" || t.type === "DIVIDEND" || t.type === "REDEMPTION") && t.amount < 0)
     problems.push(`${t.type}: the amount is money in, so positive`);
+  if (t.limitTransfer && ((t.type !== "DEPOSIT" && t.type !== "WITHDRAWAL") || !limitKindOf(t.account))) problems.push("limitTransfer: only for a deposit or withdrawal of an IKE or IKZE account");
   return problems;
 }
 

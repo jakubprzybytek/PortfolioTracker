@@ -727,6 +727,34 @@ describe(`API ${API}`, () => {
     expect((await get<Body>("/targets")).body.targets).toBeNull();
   });
 
+  it("IKE/IKZE limits: PUT /limits/{year} sets a year's limits, GET /limits counts deposits without transfers", async () => {
+    type K = { limit?: number; paidIn: number; left?: number; transfers: number };
+    type Body = { years: { year: number; IKE: K; IKZE: K }[]; accounts: { IKE: string[]; IKZE: string[] } };
+    const account = "IKE api-test";
+    expect((await send("PUT", "/limits/2099", { IKE: -5 })).status).toBe(400);
+    const put = await send<Body>("PUT", "/limits/2099", { IKE: 1000, IKZE: null });
+    expect(put.status).toBe(200);
+    expect(put.body.years.find((y) => y.year === 2099)?.IKE.limit).toBe(1000);
+    const ids: string[] = [];
+    try {
+      for (const t of [{ amount: 400 }, { amount: 300, limitTransfer: true }]) {
+        const r = await send<{ id: string }>("POST", "/transactions", { date: "2099-01-02", account, type: "DEPOSIT", currency: "PLN", ...t });
+        expect(r.status).toBe(201);
+        ids.push(r.body.id);
+      }
+      const bad = await send<{ error: string }>("POST", "/transactions", { date: "2099-01-02", account: "api-test", type: "DEPOSIT", amount: 1, limitTransfer: true });
+      expect(bad.status).toBe(400);
+      expect(bad.body.error).toContain("limitTransfer");
+      const { body } = await get<Body>("/limits");
+      expect(body.accounts.IKE).toContain(account);
+      expect(body.years.find((y) => y.year === 2099)?.IKE).toEqual({ limit: 1000, paidIn: 400, left: 600, transfers: 300 });
+    } finally {
+      for (const id of ids) await send("DELETE", `/transactions/${id}?account=${encodeURIComponent(account)}&date=2099-01-02`);
+      const removed = await send<Body>("PUT", "/limits/2099", {});
+      expect(removed.body.years.some((y) => y.year === 2099)).toBe(false);
+    }
+  });
+
   it("PUT /instruments/{isin}/regions keeps a fund's regions with today's date, GET /regions returns them; null removes them", async () => {
     type Body = { funds: Record<string, { regions: Record<string, number>; regionsAsOf: string }>; targets: unknown };
     await send("PUT", `/instruments/${SPXS}/regions`, { regions: null });

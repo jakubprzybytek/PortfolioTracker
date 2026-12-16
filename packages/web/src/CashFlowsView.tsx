@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, LabelList, Rectangle, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CashFlowReport, CashFlowRow, YearCashFlows } from "@portfolio/core";
 import { API_URL, apiSend } from "./api.ts";
+import { LimitsPanel } from "./Limits.tsx";
 import { fmtCompact, fmtInt, fmtPln, fmtTime, signClass, today } from "./format.ts";
 import { ChartBusy, ChartPlaceholder, SkeletonRows } from "./Placeholders.tsx";
 import { stepTicks } from "./ticks.ts";
@@ -67,6 +68,8 @@ export function CashFlowsView({ params, setParams }: { params: Record<string, st
         <h3>Net deposits per year</h3>
         <YearsChart years={data.data?.byYear ?? []} selected={Number(year)} thisYear={Number(thisYear)} loading={data.loading} onSelect={(y) => setParams({ year: y === Number(thisYear) ? undefined : String(y) })} />
       </section>
+
+      <LimitsPanel />
 
       {narrow ? (
         <ul className="hs-list panel" data-testid="cf-table">

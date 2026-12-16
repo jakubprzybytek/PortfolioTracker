@@ -397,6 +397,8 @@ export default $config({
     api.route("GET /hold-sell", apiHandler, auth);
     api.route("PUT /hold-sell/assumptions", apiHandler, auth);
     api.route("GET /targets", apiHandler, auth);
+    api.route("GET /limits", apiHandler, auth);
+    api.route("PUT /limits/{year}", apiHandler, auth);
     api.route("GET /sales", apiHandler, auth);
     api.route("GET /tax", apiHandler, auth);
     api.route("PUT /accounts/{account}/tax-mode", apiHandler, auth);

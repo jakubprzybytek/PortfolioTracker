@@ -37,6 +37,8 @@ export const TransactionInput = z.object({
   settleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   currency: z.string().length(3).default("PLN"),
   note: z.string().optional(),
+  /** DEPOSIT/WITHDRAWAL of an IKE or IKZE: a transfer from or to another IKE or IKZE, not counted towards the yearly limit. */
+  limitTransfer: z.boolean().optional(),
   /** Where the row came from ("app", an import file): kept by a backup, so a restore doesn't relabel app entries. */
   source: z.string().optional(),
 });

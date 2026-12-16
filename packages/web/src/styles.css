@@ -1366,3 +1366,29 @@ tr.sale-pair .tax-breakdown tr.result td { font-weight: 600; border-top: 3px dou
   .tax-breakdown td.wrap { min-width: 4.5rem; }
 }
 @media (max-width: 720px) { .tax-accounts, .tax-section { padding: 10px 12px; width: auto; } }
+
+/* IKE/IKZE limits (Limits.tsx): the panel in Cash flows, the Dashboard's block, the form's transfer box. */
+.cf-limits { margin-bottom: 14px; }
+.cf-limits h3 { font-size: var(--fs-12); font-weight: 600; margin: 0 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.cf-limits > p { margin: 6px 0 8px; font-size: var(--fs-14); max-width: 70rem; }
+.cf-limits .table-wrap { box-shadow: none; border: 0; padding: 0; }
+.limits-table td { vertical-align: top; }
+.limits-table td:first-child { font-weight: 600; width: 4rem; }
+.limit-cell { display: grid; gap: 3px; min-width: 9rem; font-variant-numeric: tabular-nums; }
+.limit-cell small { font-size: var(--fs-12); }
+.limit-bar { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; width: 100%; max-width: 12rem; }
+.limit-bar > span { display: block; height: 100%; background: var(--cf-in); }
+.limit-bar.over > span { background: var(--neg, #dc2626); }
+.limit-edit input { font: inherit; width: 8rem; max-width: 100%; padding: 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--fg); }
+.limit-actions { display: flex; gap: 10px; align-items: center; }
+.limits-summary { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 10px; padding: 10px 14px; color: var(--fg); text-decoration: none; font-size: var(--fs-14); }
+.limits-summary:hover { border-color: var(--accent); }
+.limits-summary-row { display: inline-flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.limits-summary-row .limit-bar { width: 6rem; }
+.form-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-14); }
+@media (max-width: 720px) {
+  .limit-cell { min-width: 0; }
+  .limits-table th, .limits-table td { padding-left: 4px; padding-right: 4px; }
+  .limits-table td { white-space: normal; }
+  .limits-summary { flex-direction: column; }
+}

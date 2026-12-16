@@ -2626,3 +2626,62 @@ test.describe("tax", () => {
     }
   });
 });
+
+test.describe("IKE and IKZE limits", () => {
+  /** Removes a year's limits in the panel (edit, empty both, save); nothing when none are set. */
+  async function clearYear(page: import("@playwright/test").Page, y: number) {
+    const row = page.getByTestId("limits-panel").locator(`[data-testid="limit-row"][data-year="${y}"]`);
+    if ((await row.count()) === 0 || (await row.getByTestId("limit-edit-button").textContent()) === "Set") return;
+    await row.getByTestId("limit-edit-button").click();
+    await page.getByTestId("limit-input-IKE").fill("");
+    await page.getByTestId("limit-input-IKZE").fill("");
+    await page.getByTestId("limit-save").click();
+    await expect(page.getByTestId("limit-edit")).toHaveCount(0);
+  }
+
+  test("set in Cash flows per year; the Dashboard shows this year's; the form says what's left for an IKE deposit", async ({ page }) => {
+    const year = new Date().getFullYear();
+    await page.goto("/#/cash-flows");
+    const panel = page.getByTestId("limits-panel");
+    await expect(panel.locator(`[data-testid="limit-row"][data-year="${year}"]`)).toBeVisible();
+    // Left by an interrupted run: start from no limits
+    for (const y of [year + 1, year]) await clearYear(page, y);
+    try {
+      // This year's limit, typed in its row
+      const row = panel.locator(`[data-testid="limit-row"][data-year="${year}"]`);
+      await row.getByTestId("limit-edit-button").click();
+      await panel.getByTestId("limit-input-IKE").fill("1000000");
+      await panel.getByTestId("limit-input-IKZE").fill("");
+      await panel.getByTestId("limit-save").click();
+      await expect(row.getByTestId("limit-IKE")).toContainText("of 1 000 000 zł");
+      await expect(row.getByTestId("limit-IKE-left")).toContainText("left");
+      await expect(row.getByTestId("limit-IKZE")).toContainText("no limit set");
+      // The coming year's, from the button under the table
+      await panel.getByTestId("limit-next").click();
+      await panel.getByTestId("limit-input-IKE").fill("5000");
+      await panel.getByTestId("limit-save").click();
+      await expect(panel.locator(`[data-testid="limit-row"][data-year="${year + 1}"]`).getByTestId("limit-IKE-left")).toHaveText("5 000 zł left");
+
+      await page.goto("/");
+      await expect(page.getByTestId("limits-summary-IKE")).toContainText(`IKE ${year}`);
+      await expect(page.getByTestId("limits-summary-IKE")).toContainText("of 1 000 000 zł paid in");
+
+      await page.goto("/#/transactions");
+      await page.getByTestId("tx-add").click();
+      await page.getByTestId("tx-account").selectOption("ike");
+      await page.getByTestId("tx-type").selectOption("DEPOSIT");
+      await expect(page.getByTestId("tx-limit-transfer")).toBeVisible();
+      await page.getByTestId("tx-amount").fill("2000000");
+      await expect(page.getByTestId("tx-limit-hint")).toContainText(`Over the IKE ${year} limit`);
+      await page.getByTestId("tx-limit-transfer").locator("input").check();
+      await expect(page.getByTestId("tx-limit-hint")).toHaveCount(0);
+      await page.getByTestId("tx-account").selectOption("broker");
+      await expect(page.getByTestId("tx-limit-transfer")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    } finally {
+      await page.goto("/#/cash-flows");
+      await expect(panel.locator(`[data-testid="limit-row"][data-year="${year}"]`)).toBeVisible();
+      for (const y of [year + 1, year]) await clearYear(page, y);
+    }
+  });
+});

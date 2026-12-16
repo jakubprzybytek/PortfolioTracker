@@ -12,6 +12,7 @@ Upload a file to the bucket under `imports/<kind>/` and the `Import` Lambda load
 | `coupons` | `imports/coupons/<name>.json` | Coupon periods of corporate bonds ([coupons.sample.json](coupons.sample.json)): `[{ "isin", "start", "end", "recordDate", "paymentDate", "datesSource", "rate": 0.0713, "rateSource": "manual" }]`. Easier in the app (its settings: the cog in its chart panel); the `coupons` job adds the dates from obligacje.pl. Mostly for restoring a backup. |
 | `transactions` | `imports/transactions/<name>.json` | Your transactions ([transactions.sample.json](transactions.sample.json) shows the format). Re-importing the same file is safe: ids are derived from the row contents. |
 | `notes` | `imports/notes/<name>.json` | Notes (Markdown): `[{ "id", "title", "body", "createdAt", "updatedAt" }]`. Written in the app (Notes view); for restoring a backup. Same id = the same note, replaced. |
+| `limits` | `imports/limits/<name>.json` | IKE/IKZE limits per year, PLN: `[{ "year": 2026, "IKE": 28260, "IKZE": 16956 }]` (either kind may be missing). Set in the app (Cash flows); for restoring a backup. Replaces the stored limits as a whole. |
 
 ```sh
 BUCKET=$(node -e "console.log(require('./.sst/outputs.json').files)")
@@ -35,11 +36,11 @@ Any instrument may have an `assetClass` (`SHARES`, `BONDS`, `CASH`, `OTHER`) for
 
 ## Restoring from a backup
 
-The `Export` job writes `exports/<date>/{accounts,instruments,prices,coupons,transactions,notes}.json` on the 1st of every month (docs/data-storage.md). Each file is in the format above, so a restore is uploading them, in this order, after the MF calculator and the retail-bond file:
+The `Export` job writes `exports/<date>/{accounts,instruments,prices,coupons,transactions,notes,limits}.json` on the 1st of every month (docs/data-storage.md). Each file is in the format above, so a restore is uploading them, in this order, after the MF calculator and the retail-bond file:
 
 ```sh
 D=exports/2026-11-01
-for k in accounts instruments prices coupons transactions notes; do aws s3 cp s3://$BUCKET/$D/$k.json s3://$BUCKET/imports/$k/restore-$k.json; done
+for k in accounts instruments prices coupons transactions notes limits; do aws s3 cp s3://$BUCKET/$D/$k.json s3://$BUCKET/imports/$k/restore-$k.json; done
 ```
 
 Transactions keep their ids and sources, so restoring into a table that still has them changes nothing.
