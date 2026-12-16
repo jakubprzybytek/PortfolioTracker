@@ -1386,9 +1386,23 @@ tr.sale-pair .tax-breakdown tr.result td { font-weight: 600; border-top: 3px dou
 .limits-summary-row { display: inline-flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
 .limits-summary-row .limit-bar { width: 6rem; }
 .form-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-14); }
+.limit-next { margin-top: 8px; }
+/* Phone: a card per year, the year and Edit on top, then a row per kind (its name, then paid in, the bar, left). */
+.limit-cards { list-style: none; margin: 0; padding: 0; }
+.limit-card { padding: 10px 2px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.limit-card-head { display: flex; justify-content: space-between; align-items: baseline; }
+.limit-card-head strong { font-size: var(--fs-15, 15px); }
+.limit-kind { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 8px; align-items: start; font-size: var(--fs-14); }
+.limit-kind-name { color: var(--muted); font-weight: 600; font-size: var(--fs-12); letter-spacing: 0.03em; padding-top: 2px; }
+.limit-card .limit-bar { max-width: none; }
+.limit-card.limit-edit .limit-kind { align-items: center; }
+.limit-card.limit-edit input { font: inherit; width: 100%; box-sizing: border-box; height: var(--ctl); padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--fg); }
 @media (max-width: 720px) {
   .limit-cell { min-width: 0; }
-  .limits-table th, .limits-table td { padding-left: 4px; padding-right: 4px; }
-  .limits-table td { white-space: normal; }
-  .limits-summary { flex-direction: column; }
+  .cf-limits > p { font-size: var(--fs-13); }
+  .limits-summary { display: grid; gap: 10px; padding: 10px 12px; }
+  .limits-summary-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: baseline; }
+  .limits-summary-row > strong { grid-row: span 2; }
+  .limits-summary-row .limit-bar { width: 100%; grid-column: 2; }
+  .limits-summary-row > span:last-child { grid-column: 2; font-size: var(--fs-13); }
 }

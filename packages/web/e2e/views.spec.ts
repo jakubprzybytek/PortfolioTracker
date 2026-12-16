@@ -2653,18 +2653,18 @@ test.describe("IKE and IKZE limits", () => {
       await panel.getByTestId("limit-input-IKE").fill("1000000");
       await panel.getByTestId("limit-input-IKZE").fill("");
       await panel.getByTestId("limit-save").click();
-      await expect(row.getByTestId("limit-IKE")).toContainText("of 1 000 000 zł");
+      await expect(row.getByTestId("limit-IKE")).toContainText("of 1 000 000,00 zł");
       await expect(row.getByTestId("limit-IKE-left")).toContainText("left");
       await expect(row.getByTestId("limit-IKZE")).toContainText("no limit set");
       // The coming year's, from the button under the table
       await panel.getByTestId("limit-next").click();
       await panel.getByTestId("limit-input-IKE").fill("5000");
       await panel.getByTestId("limit-save").click();
-      await expect(panel.locator(`[data-testid="limit-row"][data-year="${year + 1}"]`).getByTestId("limit-IKE-left")).toHaveText("5 000 zł left");
+      await expect(panel.locator(`[data-testid="limit-row"][data-year="${year + 1}"]`).getByTestId("limit-IKE-left")).toHaveText("5 000,00 zł left");
 
       await page.goto("/");
       await expect(page.getByTestId("limits-summary-IKE")).toContainText(`IKE ${year}`);
-      await expect(page.getByTestId("limits-summary-IKE")).toContainText("of 1 000 000 zł paid in");
+      await expect(page.getByTestId("limits-summary-IKE")).toContainText("of 1 000 000,00 zł paid in");
 
       await page.goto("/#/transactions");
       await page.getByTestId("tx-add").click();
