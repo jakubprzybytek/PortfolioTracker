@@ -175,11 +175,46 @@ No free source covers these bonds alone: onvista's history stopped answering on 
 ### IBKR Flex Web Service – IBKR's mark prices (used, 2026-10-28)
 - **What:** IBKR's own end-of-day mark price of every position held at IBKR, from an Activity Flex Query run by the `eod-ibkr` job (`jobs/lib/ibkrFlex.ts`, parsing in `core/prices/ibkrFlex.ts`). Prices only; transactions still come from the app.
 - **Query** (Client Portal → Performance & Reports → Flex Queries, id 1688199, XML): Open Positions (Summary; ISIN, Conid, Symbol, Description, Asset Class, Currency, Report Date, Quantity, Mark Price, Position Value, Accrued Interest, Expiry, Level of Detail) and Prior Period Positions (ISIN, Conid, Symbol, Description, Asset Class, Currency, Expiry, Date, Price). The query's period is "Last Business Day"; the job asks for a range (`fd`/`td`, at most 365 days).
-- **Token:** Flex Web Service token in the SST secret `IbkrFlexToken` on `dev` and `prod` (not `int`: nothing at IBKR is tested there). It expires on the date set when it was made: a new one is set with `npx sst secret set IbkrFlexToken --stage prod` (and dev); the job fails (alert e-mail) until then.
+- **Token:** Flex Web Service token in the SST secret `IbkrFlexToken` on `dev` and `prod` (not `int`: nothing at IBKR is tested there). **It expires** on the date chosen when it was made, so it has to be renewed from time to time (see [Renewing the token](#renewing-the-ibkr-flex-token) below).
 - **Calls:** `SendRequest?t=<token>&q=<query>&v=3[&fd=yyyymmdd&td=yyyymmdd]` answers a reference code and the URL to collect it; `GetStatement?t=<token>&q=<reference>&v=3` returns the statement after a few seconds (error 1019 until then). A `User-Agent` header is required. Plain HTTPS from Lambda, no gateway.
 - **Prices:** % of nominal (bonds and bills), in the position's currency; one per US business day the position was held (no price on US holidays, e.g. 2026-07-03, 2026-09-07; also none on 2026-05-01 and 2026-07-16). A position appears from its settlement day: the trade day before it gets the trade price (the instrument's `pricePath`).
 - **Used for:** the foreign bonds of the composite venue (`FOREIGN-MIX`, above; matched by ISIN) and instruments with venue `IBKR` and their conid in `sourceIds.ibkr`: `PX#IBKR#<date>`, source `ibkr` (the trade day: `trade`), always under the venue `IBKR`; the composite series takes them on the days Frankfurt has no close. Positions at IBKR that aren't instruments in the app go into the job's note (Status page). The comparison with the exchanges' closes is the composite series' (above). Until 2026-12-15 IBKR's marks of the onvista-priced bonds were written under `XSTU` (source `ibkr`) from 2026-12-04; the migration moved them to `IBKR`.
 - **Not used:** TWS API / Client Portal Web API (need an always-on gateway with 2FA re-login, which doesn't fit the serverless design). IBKR trades from Flex: possible with a query with trades and cash, not built (road map 11).
+
+#### Renewing the IBKR Flex token
+
+**When:** the token expires on the date chosen when it was made. After that, every `eod-ibkr` run fails with `IBKR Flex SendRequest: 1012 Token has expired.` The prod failure triggers an alert e-mail and shows on the Status page and the Dashboard banner. Until it's renewed, no new IBKR marks are stored, and the composite series uses Frankfurt's closes alone (the US T-bills fall back to calculated prices). Last expired: 2026-12-17. Renew it before it runs out by picking the longest validity offered and noting its expiry date in your calendar.
+
+**1. Generate a new token at IBKR**
+
+1. Sign in to the IBKR Client Portal.
+2. Open **Performance & Reports → Flex Queries**.
+3. Open **Flex Web Service Configuration**: the gear (⚙) or info icon next to the Flex Queries heading. It shows the current token's status and expiry date.
+4. Make sure **Flex Web Service Status** is on.
+5. Choose **Generate New Token**. Pick the longest **expiration** offered. Leave the **IP address restriction** empty: the job runs in AWS Lambda, whose outgoing address isn't fixed.
+6. Copy the token. A new token replaces the old one, which stops working.
+
+The Flex Query itself (id 1688199) stays as it is: the token belongs to the account, not to the query.
+
+**2. Store it in the app**
+
+From the repo root, with the AWS region set (`export AWS_REGION=eu-west-1`). Each command asks for the value, so the token isn't left in the shell history:
+
+```bash
+npx sst secret set IbkrFlexToken --stage prod
+npx sst secret set IbkrFlexToken --stage dev
+```
+
+**3. Redeploy, so the functions use it**
+
+An SST secret is put into the function bundles at deploy time, so setting it changes nothing until the next deploy:
+
+- **prod:** through the pipeline, never `sst deploy --stage prod` by hand. Re-run the **Deploy prod** job of the latest green Continuous Delivery run: `gh run rerun <run id> --job <Deploy prod job id>`, or **Re-run job** on that job in GitHub Actions. Any push to `main` that releases also redeploys prod.
+- **dev:** `npx sst deploy --stage dev`.
+
+**4. Check**
+
+The next `eod-ibkr` run (07:05 Warsaw time, Tue–Sat) should succeed: the Status page shows it `ok` with the number of marks written, and a recovery e-mail arrives. To check at once, invoke the prod `EodIbkrHandler` function (`portfolio-tracker-prod-EodIbkrHandlerFunction-…`) from the Lambda console with an empty event `{}`; it is safe to repeat (it rewrites the last 14 days).
 
 ### NBP API – exchange rates
 - `api.nbp.pl/api/exchangerates/rates/a/{code}/{from}/{to}/` – table A mid rates, free, no key, max 93 days per request; a range without a table answers 404. Table A as a series starts on 2002-01-02 (EUR 3.5496). Client: `jobs/lib/nbp.ts`.
