@@ -212,6 +212,8 @@ An SST secret is put into the function bundles at deploy time, so setting it cha
 - **prod:** through the pipeline, never `sst deploy --stage prod` by hand. Re-run the **Deploy prod** job of the latest green Continuous Delivery run: `gh run rerun <run id> --job <Deploy prod job id>`, or **Re-run job** on that job in GitHub Actions. Any push to `main` that releases also redeploys prod.
 - **dev:** `npx sst deploy --stage dev`.
 
+The deploy must start after both secrets are set. A deploy already running picks up the value from before, and the job then fails with `1015 Token is invalid`: deploy again (seen 2026-12-18).
+
 **4. Check**
 
 The next `eod-ibkr` run (07:05 Warsaw time, Tue–Sat) should succeed: the Status page shows it `ok` with the number of marks written, and a recovery e-mail arrives. To check at once, invoke the prod `EodIbkrHandler` function (`portfolio-tracker-prod-EodIbkrHandlerFunction-…`) from the Lambda console with an empty event `{}`; it is safe to repeat (it rewrites the last 14 days).
