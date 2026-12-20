@@ -183,7 +183,7 @@ No free source covers these bonds alone: onvista's history stopped answering on 
 
 #### Renewing the IBKR Flex token
 
-**When:** the token expires on the date chosen when it was made. After that, every `eod-ibkr` run fails with `IBKR Flex SendRequest: 1012 Token has expired.` The prod failure triggers an alert e-mail and shows on the Status page and the Dashboard banner. Until it's renewed, no new IBKR marks are stored, and the composite series uses Frankfurt's closes alone (the US T-bills fall back to calculated prices). Last expired: 2026-12-17. Renew it before it runs out by picking the longest validity offered and noting its expiry date in your calendar.
+**When:** the token expires on the date chosen when it was made. After that, every `eod-ibkr` run fails with `IBKR Flex SendRequest: 1012 Token has expired.` The prod failure triggers an alert e-mail and shows on the Status page and the Dashboard banner. Until it's renewed, no new IBKR marks are stored, and the composite series uses Frankfurt's closes alone (the US T-bills fall back to calculated prices). Last expired: 2026-12-17; the current one expires on the date in `packages/jobs/src/lib/ibkrToken.ts`. On prod the watchdog e-mails 14, 7, 3 and 1 days before that date and shows the remaining days in its note on the Status page.
 
 **1. Generate a new token at IBKR**
 
@@ -192,7 +192,7 @@ No free source covers these bonds alone: onvista's history stopped answering on 
 3. Open **Flex Web Service Configuration**: the gear (⚙) or info icon next to the Flex Queries heading. It shows the current token's status and expiry date.
 4. Make sure **Flex Web Service Status** is on.
 5. Choose **Generate New Token**. Pick the longest **expiration** offered. Leave the **IP address restriction** empty: the job runs in AWS Lambda, whose outgoing address isn't fixed.
-6. Copy the token. A new token replaces the old one, which stops working.
+6. Copy the token and note its expiry date. A new token replaces the old one, which stops working.
 
 The Flex Query itself (id 1688199) stays as it is: the token belongs to the account, not to the query.
 
@@ -205,14 +205,14 @@ npx sst secret set IbkrFlexToken --stage prod
 npx sst secret set IbkrFlexToken --stage dev
 ```
 
-**3. Redeploy, so the functions use it**
+**3. Set the new expiry date and redeploy, so the functions use the token**
 
-An SST secret is put into the function bundles at deploy time, so setting it changes nothing until the next deploy:
+Change `IBKR_TOKEN_EXPIRES` in `packages/jobs/src/lib/ibkrToken.ts` to the new token's expiry date (IBKR's API doesn't tell it, and the warning before the next expiry depends on it), commit and push to `main`. An SST secret is put into the function bundles at deploy time, so setting it changes nothing until the next deploy:
 
-- **prod:** through the pipeline, never `sst deploy --stage prod` by hand. Re-run the **Deploy prod** job of the latest green Continuous Delivery run: `gh run rerun <run id> --job <Deploy prod job id>`, or **Re-run job** on that job in GitHub Actions. Any push to `main` that releases also redeploys prod.
+- **prod:** through the pipeline, never `sst deploy --stage prod` by hand. The push with the new date does it.
 - **dev:** `npx sst deploy --stage dev`.
 
-The deploy must start after both secrets are set. A deploy already running picks up the value from before, and the job then fails with `1015 Token is invalid`: deploy again (seen 2026-12-18).
+The deploy must start after both secrets are set. A deploy already running picks up the value from before, and the job then fails with `1015 Token is invalid`: deploy again (seen 2026-12-18), by re-running the **Deploy prod** job of the latest green Continuous Delivery run: `gh run rerun <run id> --job <Deploy prod job id>`, or **Re-run job** on that job in GitHub Actions.
 
 **4. Check**
 
