@@ -22,7 +22,7 @@ On a phone (≤ 720 px) the valuation date ("as of …") and "Update prices" (on
 
 ## Navigation
 
-A menu with the coin logo and the app's name: a sidebar on a computer; on a phone a slim bar on top whose ☰ button opens the menu over the page (any choice, a tap outside or Escape closes it), with the user and "Log out" at its foot.
+A menu with the coin logo and the app's name: a sidebar on a computer; on a phone a slim bar on top whose ☰ button opens the menu over the page (any choice, a tap outside or Escape closes it), with the user, "Log out" and the version with the Status link at its foot. The open menu is at most the screen's height and scrolls on its own, so its foot stays reachable on a short phone.
 
 Hash routes, so the static site stays one page (no CloudFront rewrites) and every view, including its filters, can be bookmarked:
 

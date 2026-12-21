@@ -436,6 +436,22 @@ test.describe("on a phone", () => {
     await expect(page.getByTestId("nav-menu")).toBeHidden();
   });
 
+  test("the open menu fits the screen and scrolls: its footer (Log out, Status) stays reachable on a short phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.goto("/");
+    await page.getByTestId("menu-toggle").click();
+    const menu = page.getByTestId("nav-menu");
+    await expect(menu).toBeVisible();
+    const fits = await menu.evaluate((m) => ({ bottom: m.getBoundingClientRect().bottom, scrolls: m.scrollHeight > m.clientHeight }));
+    expect(fits.bottom).toBeLessThanOrEqual(600);
+    expect(fits.scrolls).toBe(true);
+    await page.getByTestId("nav-status").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("nav-status")).toBeInViewport();
+    await page.getByTestId("nav-status").click();
+    await expect(page).toHaveURL(/#\/status$/);
+    await expect(menu).toBeHidden();
+  });
+
   test("'Add transaction' is a + next to the menu button; it opens the sheet of types", async ({ page }) => {
     await page.goto("/");
     const add = page.getByTestId("tx-add");

@@ -145,7 +145,9 @@ h1.brand { margin: 0; font-size: var(--fs-18); letter-spacing: -0.01em; }
   .topbar { position: relative; z-index: 2; }
   .menu-toggle { display: grid; }
   .nav-menu { display: none; }
-  .nav-menu.open { display: flex; position: absolute; top: 100%; left: 0; right: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--border); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12); padding: 8px; }
+  /* At most the screen below the bar (100% = the bar's height), scrolling on its own: the bar is sticky, so the page's
+     scroll never reaches a menu taller than the screen, and its footer (Log out, the Status link) was cut off. */
+  .nav-menu.open { display: flex; position: absolute; top: 100%; left: 0; right: 0; z-index: 2; max-height: calc(100dvh - 100%); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-bottom: 1px solid var(--border); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12); padding: 8px; }
   .nav-menu.open ul a { padding: 11px 12px; font-size: var(--fs-15); gap: 12px; }
   .nav-menu.open footer { margin-top: 6px; padding: 10px 12px 4px; border-top: 1px solid var(--border); font-size: var(--fs-13); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .nav-menu.open footer .logout { grid-row: span 2; align-self: center; font-size: var(--fs-15); }
