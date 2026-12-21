@@ -193,7 +193,7 @@ All transactions from `GET /transactions`.
 
 ### The form (`TransactionForm.tsx`)
 
-- Date, type (buy, sell, coupon, dividend, redemption, write-off, deposit, withdrawal, interest, fee, tax, split), account (or a new one).
+- Date, type, grouped by what happens, the most frequent first: *Trades* (buy, sell, redemption), *Income* (coupon, dividend, interest), *Cash* (deposit, withdrawal, currency exchange), *Costs* (fee, tax), *Corporate events* (split, write-off). Account: those in use, or a new one; a closed account (nothing left in it) is offered only when editing one of its transactions.
 - **Instrument** for buys, sells, coupons, dividends, redemptions, write-offs and splits (optional for interest): the tracked ones first, then those no longer held, then **New instrument…**:
   - *Treasury bond by code*: "Find" (or Enter, or leaving the field) looks it up (`GET /instruments/lookup`): retail series (EDO1036) from the Ministry file, listed ones (DS1030) from the MF calculator terms; a retail code not stored yet makes the server download the Ministry file again first. Added on save, its terms and prices follow; until then the series found prices the form as a tracked one would (suggested amount, 100 zł a retail bond, "Interest from").
   - *ETF*: ticker with exchange (AMS:VWRL, FRA:EUNK, LON:CSPX …), ISIN, name, currency: priced from Yahoo.

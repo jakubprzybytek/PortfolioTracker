@@ -448,6 +448,25 @@ test.describe("adding transactions", () => {
     await expect(row).toHaveCount(0);
   });
 
+  test("the form groups the types and offers only accounts in use (a closed one when editing its transaction)", async ({ page }) => {
+    await page.goto("/#/transactions");
+    await expect(page.getByTestId("transaction-row").first()).toBeVisible();
+    await page.getByTestId("tx-add").click();
+    const type = page.getByTestId("tx-type");
+    expect(await type.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.getAttribute("label")))).toEqual(["Trades", "Income", "Cash", "Costs", "Corporate events"]);
+    await expect(type.locator("option").first()).toHaveText("Buy");
+    await expect(type.locator("option")).toHaveCount(13);
+    const account = page.getByTestId("tx-account");
+    await expect(account.locator("option", { hasText: "broker" })).toHaveCount(1);
+    await expect(account.locator('option[value="closed"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await page.getByTestId("transaction-row").filter({ hasText: "2025-07-01" }).filter({ hasText: "closed" }).click();
+    await expect(account).toHaveValue("closed");
+    await expect(account.locator('option[value="closed"]')).toHaveCount(1);
+    await page.keyboard.press("Escape");
+  });
+
   test("editing shows the transaction's account while the accounts are still loading", async ({ page }) => {
     await page.goto("/#/transactions");
     const row = page.getByTestId("transaction-row").filter({ hasText: "2025-02-05" }).filter({ hasText: "broker" });

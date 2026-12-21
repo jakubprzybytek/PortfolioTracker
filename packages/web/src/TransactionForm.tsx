@@ -14,6 +14,14 @@ import { useNarrow } from "./useNarrow.ts";
 
 const TYPES = ["BUY", "SELL", "COUPON", "DIVIDEND", "REDEMPTION", "WRITE_OFF", "DEPOSIT", "WITHDRAWAL", "INTEREST", "FEE", "TAX", "EXCHANGE", "SPLIT"] as const;
 type TxType = (typeof TYPES)[number];
+/** The Type dropdown: by what happens, the most frequent first (each type in one group). */
+const TYPE_GROUPS: { label: string; types: TxType[] }[] = [
+  { label: "Trades", types: ["BUY", "SELL", "REDEMPTION"] },
+  { label: "Income", types: ["COUPON", "DIVIDEND", "INTEREST"] },
+  { label: "Cash", types: ["DEPOSIT", "WITHDRAWAL", "EXCHANGE"] },
+  { label: "Costs", types: ["FEE", "TAX"] },
+  { label: "Corporate events", types: ["SPLIT", "WRITE_OFF"] },
+];
 /** Money out: stored as a negative amount (the form takes the size only). */
 const MONEY_OUT = new Set<string>(["BUY", "FEE", "TAX", "WITHDRAWAL", "EXCHANGE"]);
 /** Currencies money can be in (plus an instrument's own). */
@@ -87,7 +95,8 @@ export function TransactionForm({ editing, onClose, onSaved }: { editing?: Trans
   const txs = useApi<TransactionRow[]>("/transactions");
   // On a phone the instrument is chosen in a sheet of its own (the native dropdown can't be styled).
   const narrow = useNarrow();
-  const accounts = useMemo(() => (summaries.data?.accounts ?? []).map((a) => a.account), [summaries.data]);
+  // Accounts in use: a closed one (nothing left in it) only when the transaction being edited is in it (added below).
+  const accounts = useMemo(() => (summaries.data?.accounts ?? []).filter((a) => !a.closed).map((a) => a.account), [summaries.data]);
   const [date, setDate] = useState(editing?.date ?? today());
   const [account, setAccount] = useState(editing?.account ?? accounts[0] ?? "");
   const [newAccount, setNewAccount] = useState("");
@@ -387,16 +396,20 @@ export function TransactionForm({ editing, onClose, onSaved }: { editing?: Trans
             }
           >
             <select value={type} onChange={(e) => setType(e.target.value as TxType)} data-testid="tx-type">
-              {TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {TX_TYPE_LABELS[t] ?? t}
-                </option>
+              {TYPE_GROUPS.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.types.map((t) => (
+                    <option key={t} value={t}>
+                      {TX_TYPE_LABELS[t] ?? t}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </Field>
           <Field label="Account" wide={account === NEW_ACCOUNT}>
             <select value={account} onChange={(e) => setAccount(e.target.value)} data-testid="tx-account">
-              {/* Before the accounts arrive, the one being edited is an option already (else "New account…" would show). */}
+              {/* The one being edited is always an option: before the accounts arrive (else "New account…" would show), and when closed. */}
               {(account && account !== NEW_ACCOUNT && !accounts.includes(account) ? [account, ...accounts] : accounts).map((a) => (
                 <option key={a} value={a}>
                   {a}
