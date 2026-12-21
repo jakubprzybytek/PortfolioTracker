@@ -365,7 +365,8 @@ test.describe("adding transactions", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/#/transactions");
     await page.getByTestId("tx-add").click();
-    await page.getByTestId("tx-type").selectOption("COUPON");
+    await page.getByTestId("tx-add-type-COUPON").click(); // "+" opens the sheet of types
+    await expect(page.getByTestId("tx-type")).toHaveValue("COUPON");
     await page.getByTestId("tx-account").selectOption("broker");
     await expect(page.getByTestId("tx-instrument")).toHaveCount(0); // no native dropdown
     const trigger = page.getByTestId("tx-instrument-picker");
@@ -446,6 +447,65 @@ test.describe("adding transactions", () => {
     await page.getByTestId("tx-delete").click();
     await page.getByTestId("tx-delete-confirm").click();
     await expect(row).toHaveCount(0);
+  });
+
+  test("Add transaction's ▾ lists every type, grouped; a type opens the form with it chosen", async ({ page }) => {
+    await page.goto("/#/transactions");
+    await page.getByTestId("tx-add-menu").click();
+    const menu = page.getByTestId("tx-type-menu");
+    await expect(menu).toBeVisible();
+    expect(await menu.getByRole("group").evaluateAll((gs) => gs.map((g) => g.getAttribute("aria-label")))).toEqual(["Trades", "Income", "Cash", "Costs", "Corporate events"]);
+    await expect(menu.getByRole("menuitem")).toHaveCount(13);
+    await page.getByTestId("tx-add-type-DIVIDEND").click();
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByTestId("tx-type")).toHaveValue("DIVIDEND");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("tx-form")).toBeHidden();
+
+    // The keyboard: the first type has the focus, arrows move, Enter picks; Escape closes the menu only
+    await page.getByTestId("tx-add-menu").click();
+    await expect(page.getByTestId("tx-add-type-BUY")).toBeFocused();
+    await page.keyboard.press("ArrowUp"); // wraps to the last
+    await expect(page.getByTestId("tx-add-type-WRITE_OFF")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByTestId("tx-add-menu")).toBeFocused();
+    await expect(page.getByTestId("tx-form")).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("tx-type")).toHaveValue("SELL");
+    await page.keyboard.press("Escape");
+
+    // A click outside closes it; the main part still opens a buy
+    await page.getByTestId("tx-add-menu").click();
+    await page.locator("main").click({ position: { x: 5, y: 5 } });
+    await expect(menu).toHaveCount(0);
+    await page.getByTestId("tx-add").click();
+    await expect(page.getByTestId("tx-type")).toHaveValue("BUY");
+    await page.keyboard.press("Escape");
+  });
+
+  test("on a phone '+' opens a sheet of types; a type opens the form with it chosen, Escape or a tap outside closes it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/#/transactions");
+    await expect(page.getByTestId("tx-add-menu")).toHaveCount(0);
+    await page.getByTestId("tx-add").click();
+    const sheet = page.getByTestId("tx-type-sheet");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator("button.type-tile")).toHaveCount(13);
+    // Fits the screen: the last type visible without scrolling
+    await expect(page.getByTestId("tx-add-type-WRITE_OFF")).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await page.getByTestId("tx-add").click();
+    await page.mouse.click(195, 20); // the backdrop above the sheet
+    await expect(sheet).toHaveCount(0);
+    await page.getByTestId("tx-add").click();
+    await page.getByTestId("tx-add-type-DEPOSIT").click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId("tx-type")).toHaveValue("DEPOSIT");
+    await page.keyboard.press("Escape");
   });
 
   test("the form groups the types and offers only accounts in use (a closed one when editing its transaction)", async ({ page }) => {

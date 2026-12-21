@@ -436,7 +436,7 @@ test.describe("on a phone", () => {
     await expect(page.getByTestId("nav-menu")).toBeHidden();
   });
 
-  test("'Add transaction' is a + next to the menu button", async ({ page }) => {
+  test("'Add transaction' is a + next to the menu button; it opens the sheet of types", async ({ page }) => {
     await page.goto("/");
     const add = page.getByTestId("tx-add");
     await expect(add).toBeVisible();
@@ -446,6 +446,7 @@ test.describe("on a phone", () => {
     expect(Math.abs(plus!.y - menu!.y)).toBeLessThan(2);
     expect(menu!.y).toBeLessThan(brand!.y + brand!.height);
     await add.click();
+    await page.getByTestId("tx-add-type-BUY").click(); // "+" opens the sheet of types
     await expect(page.getByTestId("tx-form")).toBeVisible();
   });
 

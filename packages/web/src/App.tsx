@@ -3,11 +3,13 @@ import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Hub } from "aws-amplify/utils";
 import { APP_VERSION, api, apiSend } from "./api.ts";
 import { currentSession, logout, type Session } from "./auth.ts";
+import { AddTransactionButton } from "./AddTransactionButton.tsx";
 import { Icon } from "./Icons.tsx";
 import { LoginForm } from "./LoginForm.tsx";
 import { useRoute, VIEWS } from "./route.ts";
 import { TransactionForm } from "./TransactionForm.tsx";
 import { TxFormContext } from "./txForm.ts";
+import type { TxType } from "./txTypes.ts";
 import type { Status, Transaction } from "./types.ts";
 import { clearApiCache, reloadAll } from "./useApi.ts";
 
@@ -60,7 +62,7 @@ export function App() {
 function Shell({ email }: { email: string }) {
   const [route, setParams] = useRoute();
   // The transaction form, open from any view ("Add transaction", or a row of Transactions to edit it).
-  const [form, setForm] = useState<{ editing?: Transaction } | null>(null);
+  const [form, setForm] = useState<{ editing?: Transaction; type?: TxType } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -150,10 +152,7 @@ function Shell({ email }: { email: string }) {
                 </span>
               </a>
             </h1>
-            <button type="button" className="primary add-tx" onClick={() => setForm({})} aria-label="Add transaction" data-testid="tx-add">
-              <span aria-hidden>+</span>
-              <span className="label"> Add transaction</span>
-            </button>
+            <AddTransactionButton onAdd={(type) => setForm({ type })} />
             <button
               type="button"
               className="menu-toggle"
@@ -235,6 +234,7 @@ function Shell({ email }: { email: string }) {
       {form && (
         <TransactionForm
           editing={form.editing}
+          type={form.type}
           onClose={() => setForm(null)}
           onSaved={(message) => {
             setForm(null);

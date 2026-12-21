@@ -668,6 +668,19 @@ tr.base-row td { color: var(--muted); font-size: 0.9em; border-top: 0; }
 /* "Add transaction" in the menu frame: under the logo on a computer, "+" next to ☰ on a phone. */
 .topbar { flex-wrap: wrap; }
 .add-tx { flex-basis: 100%; margin-top: 4px; }
+/* On a computer a split button (AddTransactionButton.tsx): the main part opens the form, ▾ the menu of types. */
+.add-tx-split { flex-basis: 100%; margin-top: 4px; display: flex; }
+.add-tx-split .add-tx-main { flex: 1; min-width: 0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius) 0 0 var(--radius); }
+.add-tx-split .add-tx-more { flex: none; width: 34px; padding: 0; border-radius: 0 var(--radius) var(--radius) 0; border-left-color: rgba(255, 255, 255, 0.35); font-size: var(--fs-12); }
+.add-tx-menu { position: fixed; z-index: 70; min-width: 200px; max-height: calc(100dvh - 80px); overflow-y: auto; padding: 4px 0; background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); }
+.add-tx-menu-group { padding: 8px 12px 2px; font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.add-tx-menu button { display: block; width: 100%; padding: 6px 12px 6px 20px; border: 0; background: none; color: var(--fg); font: inherit; font-size: var(--fs-14); text-align: left; cursor: pointer; }
+.add-tx-menu button:hover, .add-tx-menu button:focus-visible { background: var(--row); outline: none; }
+/* On a phone the sheet's types: large buttons, two or three a row. */
+.type-sheet-list h4 { margin: 0; }
+.type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; padding: 0 14px 4px; }
+.type-tile { min-height: 48px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); font: inherit; font-size: var(--fs-14); cursor: pointer; }
+.type-tile:active, .type-tile:hover { background: var(--row); border-color: var(--accent); }
 /* "Update prices" next to the valuation date in the view headers. */
 .view-meta { display: inline-flex; align-items: center; gap: 8px; }
 .view-meta > .muted { font-size: var(--fs-14); }
@@ -690,7 +703,6 @@ button.refresh:disabled { cursor: default; color: var(--faint); }
 @keyframes pulse { 50% { opacity: 0.3; } }
 @media (max-width: 720px) {
   button.add-tx { flex: none; margin: 0 0 0 auto; width: var(--ctl); padding: 0; font-size: var(--fs-24); font-weight: 500; line-height: 1; }
-  .add-tx .label { display: none; }
   .topbar .menu-toggle { margin-left: 0; }
   /* One row, however narrow the phone or large its font (Galaxy: 360 px, a wider font): the name gives way first,
      cut with "…"; the buttons keep their size. */

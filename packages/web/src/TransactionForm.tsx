@@ -4,6 +4,7 @@ import { api, apiSend } from "./api.ts";
 import { InfoTip } from "./InfoTip.tsx";
 import { InstrumentPicker } from "./InstrumentPicker.tsx";
 import { limitHint, useLimits } from "./Limits.tsx";
+import { TYPE_GROUPS, type TxType } from "./txTypes.ts";
 import { TX_TYPE_LABELS, addDays, fmtMoney, fmtNum, parseNum, today, typeLabel } from "./format.ts";
 import type { AccountSummary, Instrument, Transaction, TransactionRow } from "./types.ts";
 import { useApi } from "./useApi.ts";
@@ -12,16 +13,6 @@ import { useNarrow } from "./useNarrow.ts";
 // The "Add transaction" form (docs/ui.md): a dialog over the Transactions view, for a new transaction or one
 // being edited. The server checks it again (POST/PUT /transactions) and revalues from its date.
 
-const TYPES = ["BUY", "SELL", "COUPON", "DIVIDEND", "REDEMPTION", "WRITE_OFF", "DEPOSIT", "WITHDRAWAL", "INTEREST", "FEE", "TAX", "EXCHANGE", "SPLIT"] as const;
-type TxType = (typeof TYPES)[number];
-/** The Type dropdown: by what happens, the most frequent first (each type in one group). */
-const TYPE_GROUPS: { label: string; types: TxType[] }[] = [
-  { label: "Trades", types: ["BUY", "SELL", "REDEMPTION"] },
-  { label: "Income", types: ["COUPON", "DIVIDEND", "INTEREST"] },
-  { label: "Cash", types: ["DEPOSIT", "WITHDRAWAL", "EXCHANGE"] },
-  { label: "Costs", types: ["FEE", "TAX"] },
-  { label: "Corporate events", types: ["SPLIT", "WRITE_OFF"] },
-];
 /** Money out: stored as a negative amount (the form takes the size only). */
 const MONEY_OUT = new Set<string>(["BUY", "FEE", "TAX", "WITHDRAWAL", "EXCHANGE"]);
 /** Currencies money can be in (plus an instrument's own). */
@@ -88,7 +79,8 @@ function Field({ label, children, hint, wide }: { label: string; children: React
   );
 }
 
-export function TransactionForm({ editing, onClose, onSaved }: { editing?: Transaction; onClose: () => void; onSaved: (message: string) => void }) {
+/** `type`: the type a new transaction starts as (chosen in the "Add transaction" menu); Buy by default. */
+export function TransactionForm({ editing, type: initialType, onClose, onSaved }: { editing?: Transaction; type?: TxType; onClose: () => void; onSaved: (message: string) => void }) {
   const instruments = useApi<Instrument[]>("/instruments");
   const summaries = useApi<{ accounts: AccountSummary[] }>("/accounts");
   // The same request as the Transactions view's, so usually cached already: which instruments each account has had.
@@ -100,7 +92,7 @@ export function TransactionForm({ editing, onClose, onSaved }: { editing?: Trans
   const [date, setDate] = useState(editing?.date ?? today());
   const [account, setAccount] = useState(editing?.account ?? accounts[0] ?? "");
   const [newAccount, setNewAccount] = useState("");
-  const [type, setType] = useState<TxType>((editing?.type as TxType) ?? "BUY");
+  const [type, setType] = useState<TxType>((editing?.type as TxType) ?? initialType ?? "BUY");
   const [isin, setIsin] = useState(editing?.isin ?? "");
   const [quantity, setQuantity] = useState(str(editing?.quantity));
   const [price, setPrice] = useState(str(editing?.price));
