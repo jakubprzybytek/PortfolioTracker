@@ -1400,9 +1400,10 @@ tr.sale-pair .tax-breakdown tr.result td { font-weight: 600; border-top: 3px dou
 @media (max-width: 720px) {
   .limit-cell { min-width: 0; }
   .cf-limits > p { font-size: var(--fs-13); }
-  .limits-summary { display: grid; gap: 10px; padding: 10px 12px; }
-  .limits-summary-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: baseline; }
+  /* One label column for both rows (subgrid), so IKE's and IKZE's amounts and bars start and end at the same place. */
+  .limits-summary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; padding: 10px 12px; }
+  .limits-summary-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 2px 10px; align-items: baseline; }
   .limits-summary-row > strong { grid-row: span 2; }
-  .limits-summary-row .limit-bar { width: 100%; grid-column: 2; }
+  .limits-summary-row .limit-bar { width: 100%; max-width: none; grid-column: 2; }
   .limits-summary-row > span:last-child { grid-column: 2; font-size: var(--fs-13); }
 }

@@ -2658,6 +2658,26 @@ test.describe("IKE and IKZE limits", () => {
     await expect(page.getByTestId("limit-edit")).toHaveCount(0);
   }
 
+  test("on a phone the Dashboard's IKE and IKZE rows line up, whatever the labels' widths", async ({ page }) => {
+    const year = new Date().getFullYear();
+    const kind = (paidIn: number, limit: number) => ({ paidIn, transfers: 0, limit, left: limit - paidIn });
+    await page.route("**/limits", (route) =>
+      route.fulfill({ json: { years: [{ year, IKE: kind(28260, 28260), IKZE: kind(16956, 16956) }], accounts: { IKE: ["ike"], IKZE: ["ikze"] } } }),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.getByTestId("limits-summary-IKZE")).toContainText(`IKZE ${year}`);
+    const box = async (k: string, sel: string) => (await page.getByTestId(`limits-summary-${k}`).locator(sel).first().boundingBox())!;
+    for (const sel of [":scope > span", ".limit-bar"]) {
+      const [ike, ikze] = [await box("IKE", sel), await box("IKZE", sel)];
+      expect(Math.abs(ike.x - ikze.x)).toBeLessThan(1);
+      expect(Math.abs(ike.width - ikze.width)).toBeLessThan(1);
+    }
+    // The bar as wide as the text column
+    const [text, bar] = [await box("IKE", ":scope > span"), await box("IKE", ".limit-bar")];
+    expect(Math.abs(text.x + text.width - (bar.x + bar.width))).toBeLessThan(1);
+  });
+
   test("set in Cash flows per year; the Dashboard shows this year's; the form says what's left for an IKE deposit", async ({ page }) => {
     const year = new Date().getFullYear();
     await page.goto("/#/cash-flows");
