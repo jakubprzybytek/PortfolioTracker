@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ASSET_CLASSES, defaultAssetClass, type AssetClass } from "@portfolio/core/valuation/history";
 import { apiSend } from "./api.ts";
 import { CLASS_LABELS } from "./Allocation.tsx";
+import { ClassDot } from "./ClassMarks.tsx";
 import { useTxForm } from "./txForm.ts";
 
 /**
@@ -29,6 +30,7 @@ export function AssetClassSelect({ isin, code, type, name, value }: { isin: stri
   return (
     <label className="asset-class" title="Asset class in the Dashboard's allocation">
       <span className="muted">Class</span>
+      <ClassDot cls={pending ?? value} />
       <select value={pending ?? value} disabled={pending !== null} onChange={(e) => void change(e.target.value as AssetClass)} data-testid="asset-class-select">
         {ASSET_CLASSES.map((c) => (
           <option key={c} value={c}>

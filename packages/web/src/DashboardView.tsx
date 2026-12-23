@@ -157,7 +157,7 @@ export function DashboardView() {
       </section>
 
       <h2>Accounts</h2>
-      <AccountsTable data={summaries} />
+      <AccountsTable data={summaries} snapshot={snap} />
       <LimitsSummary />
 
       <h2>

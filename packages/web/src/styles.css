@@ -324,6 +324,13 @@ th { cursor: pointer; user-select: none; color: var(--muted); font-weight: 600; 
 tbody tr:hover { background: var(--row); }
 tbody tr:last-child td { border-bottom: 0; }
 /* Selected row: accent bar on the left edge + light tint (works in light and dark mode). */
+/* The row's asset class as a thin strip at its left edge (ClassMarks.tsx); a selected row's accent takes its place. */
+.class-strips tr.cls-SHARES { --cls: var(--mix-shares); }
+.class-strips tr.cls-BONDS { --cls: var(--mix-bonds); }
+.class-strips tr.cls-CASH { --cls: var(--mix-cash); }
+.class-strips tr.cls-OTHER { --cls: var(--mix-other); }
+tr[class*="cls-"] td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--cls, transparent) 75%, transparent); }
+tr.closed[class*="cls-"]:not(.selected) td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--cls, transparent) 35%, transparent); }
 tr.selected td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .flag { display: inline-block; font-size: var(--fs-12); font-weight: 500; padding: 1px 7px; line-height: 1.3; vertical-align: 1px; border-radius: 999px; border: 1px solid var(--border); background: var(--row); color: var(--muted); margin-left: 4px; }
@@ -592,6 +599,12 @@ td .ccy { color: var(--muted); font-weight: 400; }
 /* Asset classes, everywhere the same: shares blue, bonds red, cash green, other grey (validated for colour blindness: the red dark, the green lighter). */
 :root { --mix-shares: #2563eb; --mix-bonds: #b91c1c; --mix-cash: #22a35a; --mix-other: #6b7280; }
 @media (prefers-color-scheme: dark) { :root { --mix-shares: #3b82f6; --mix-bonds: #c93a3a; --mix-cash: #37b06f; --mix-other: #8b94a3; } }
+.class-dot { width: 8px; height: 8px; margin-right: 7px; vertical-align: 1px; }
+.asset-class .class-dot { margin-right: 0; }
+/* An account's mix of classes: beside its name in Holdings, under it in the Dashboard's Accounts. */
+.class-mix { display: inline-flex; gap: 1px; width: 110px; height: 5px; border-radius: 3px; overflow: hidden; margin-left: 12px; vertical-align: 2px; }
+.class-mix i { flex: 0 1 0; }
+.accounts .class-mix { display: flex; margin: 4px 0 0; }
 .mix-SHARES { background: var(--mix-shares); }
 .mix-BONDS { background: var(--mix-bonds); }
 .mix-CASH { background: var(--mix-cash); }

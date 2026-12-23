@@ -1,11 +1,12 @@
 import { Fragment, useState } from "react";
+import { ClassMix } from "./ClassMarks.tsx";
 import { fmtMoney, fmtPct, fmtPln, signClass } from "./format.ts";
 import { SkeletonRows } from "./Placeholders.tsx";
-import type { AccountSummary } from "./types.ts";
+import type { AccountSummary, Snapshot } from "./types.ts";
 
 const pct = (v: number | null) => (v === null ? "–" : fmtPct(v * 100));
 
-function Row({ a, total = false }: { a: AccountSummary; total?: boolean }) {
+function Row({ a, total = false, snapshot }: { a: AccountSummary; total?: boolean; snapshot?: Snapshot | undefined }) {
   return (
     <tr
       className={total ? "total" : a.closed ? "closed" : ""}
@@ -22,6 +23,7 @@ function Row({ a, total = false }: { a: AccountSummary; total?: boolean }) {
           <>
             {a.closed ? <span className="sub">└ {a.account}</span> : a.account}
             {a.closed && <span className="flag">closed {a.lastDate}</span>}
+            {!a.closed && snapshot && <ClassMix holdings={snapshot.holdings.filter((h) => h.account === a.account)} cash={snapshot.accounts?.[a.account]?.cash ?? 0} />}
           </>
         )}
       </td>
@@ -75,14 +77,15 @@ export interface AccountsData {
   loading: boolean;
 }
 
-export function AccountsTable({ data }: { data: AccountsData }) {
+/** `snapshot`: for each open account's mix of asset classes, a small bar under its name (none until it's loaded). */
+export function AccountsTable({ data, snapshot }: { data: AccountsData; snapshot?: Snapshot | undefined }) {
   const [showClosed, setShowClosed] = useState(false);
   if (data.error) return <p className="error callout">{data.error}</p>;
   const open = data.data?.accounts.filter((a) => !a.closed) ?? [];
   const closed = data.data?.accounts.filter((a) => a.closed) ?? [];
   return (
     <div className="table-wrap">
-      <table data-testid="accounts-table" className="static">
+      <table data-testid="accounts-table" className="static accounts">
         <thead>
           <tr>
             <th className="left">Account</th>
@@ -100,7 +103,7 @@ export function AccountsTable({ data }: { data: AccountsData }) {
           {!data.data && <SkeletonRows rows={6} cols={9} />}
           {open.map((a) => (
             <Fragment key={a.account}>
-              <Row a={a} />
+              <Row a={a} snapshot={snapshot} />
               {a.base && <BaseRow a={a} />}
             </Fragment>
           ))}

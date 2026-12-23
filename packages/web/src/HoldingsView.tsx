@@ -15,6 +15,7 @@ import {
 } from "@portfolio/core/valuation/history";
 import { positionsXirr } from "@portfolio/core/valuation/xirr";
 import { CLASS_LABELS } from "./Allocation.tsx";
+import { ClassDot, ClassMix, classStrip } from "./ClassMarks.tsx";
 import { ChartPanel } from "./ChartPanel.tsx";
 import { InstrumentSettingsButton } from "./InstrumentView.tsx";
 import { DECISION_LABELS, holdSellKey, type HoldSellResponse } from "./HoldSellView.tsx";
@@ -256,7 +257,7 @@ function HoldingRow({
       data-testid="holding-row"
       data-account={account}
       data-isin={h.isin}
-      className={`clickable${selected ? " selected" : ""}`}
+      className={`clickable ${classStrip(assetClassOf(h))}${selected ? " selected" : ""}`}
       onClick={onSelect}
       title={isForeignCash(h) ? FOREIGN_CASH_TITLE : "Show its value over time"}
     >
@@ -366,7 +367,7 @@ function ClosedRow({
       data-testid="closed-row"
       data-account={c.account}
       data-isin={c.isin}
-      className={`clickable closed${selected ? " selected" : ""}`}
+      className={`clickable closed ${classStrip(assetClassOf(c))}${selected ? " selected" : ""}`}
       onClick={onSelect}
       title={`Held ${c.firstDate} – ${c.closedDate}; ${fmtUnits(c.quantity)} units disposed of brought in ${fmtPln(c.proceeds)} against ${fmtPln(c.cost)} cost. Click for its value over time.`}
     >
@@ -448,6 +449,7 @@ function CashRow({
   const foreign = line.currency && line.currency !== "PLN";
   return (
     <tr
+      className={classStrip("CASH")}
       data-testid="cash-row"
       data-account={account}
       data-currency={line.currency ?? "PLN"}
@@ -798,7 +800,7 @@ export function HoldingsView({
       return (
         <tr
           key={g.isin}
-          className={`clickable${isSelected(g.isin, only.account) ? " selected" : ""}`}
+          className={`clickable ${classStrip(assetClassOf(only))}${isSelected(g.isin, only.account) ? " selected" : ""}`}
           data-testid={`instrument-${g.first.code}`}
           data-account={only.account}
           onClick={() => select(g.isin, only.account)}
@@ -824,7 +826,7 @@ export function HoldingsView({
     return (
       <Fragment key={g.isin}>
         <tr
-          className={`clickable${isSelected(g.isin) ? " selected" : ""}`}
+          className={`clickable ${classStrip(assetClassOf(g.first))}${isSelected(g.isin) ? " selected" : ""}`}
           data-testid={`instrument-${g.first.code}`}
           onClick={() => select(g.isin)}
           title="Show its value over time (all accounts)"
@@ -878,6 +880,7 @@ export function HoldingsView({
       <Fragment key={g.cls}>
         <tr className="group account-group" data-testid={`class-${g.cls}`}>
           <td className="left" colSpan={5}>
+            <ClassDot cls={g.cls} />
             {CLASS_LABELS[g.cls]}{" "}
             <span className="muted">
               ·{" "}
@@ -1058,7 +1061,8 @@ export function HoldingsView({
 
       <StickyTable
         testId="holdings-by-account"
-        className="static holdings"
+        // By class the heading says it: no strips on the rows.
+        className={`static holdings${byClass ? "" : " class-strips"}`}
         head={
             <tr>
               <th className="left">Instrument ▲</th>
@@ -1158,6 +1162,7 @@ export function HoldingsView({
                     <td className="left" colSpan={5}>
                       {g.name}{" "}
                       <span className="muted">· {g.holdings.length}</span>
+                      <ClassMix holdings={g.holdings} cash={g.cash ?? 0} />
                     </td>
                     <SumCells s={g.sums} xirr={xirrOf(g.holdings)} />
                   </tr>

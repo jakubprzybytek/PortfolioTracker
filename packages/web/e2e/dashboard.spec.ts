@@ -99,6 +99,8 @@ test.describe("dashboard", () => {
     await expect(base.locator("td").nth(2)).toHaveText("1 275,28 EUR");
     const broker = page.locator('tr[data-testid="account-row"][data-account="broker"]');
     await expect(broker.locator("td").nth(2)).toHaveText("30 000,00 zł"); // net deposits (after cash)
+    await expect(broker.getByTestId("class-mix")).toHaveAttribute("title", /(Shares|Bonds|Cash) (\d+|<1)%/); // what it's made of
+    await expect(page.getByTestId("accounts-total").getByTestId("class-mix")).toHaveCount(0);
     await expect(broker.locator("td").nth(4)).toHaveText(/zł$/); // unrealised
     await expect(broker.locator("td").nth(5)).toHaveText(/^0,00\s*zł$/); // realised: nothing sold
     await expect(broker.locator("td").nth(6)).toHaveText(/%$/); // XIRR
@@ -217,7 +219,7 @@ test.describe("dashboard", () => {
     expect(Math.abs(classes.reduce((s, t) => s + Number(t.replace(/[^\d,]/g, "").replace(",", ".")), 0) - 100)).toBeLessThan(0.5);
     await page.getByTestId("alloc-figures-toggle").click();
     // Zoom into the bonds and back
-    await page.getByTestId("alloc-BONDS").locator("span").click();
+    await page.getByTestId("alloc-BONDS").locator("> span").click();
     await expect(page.getByTestId("alloc-path")).toContainText("Everything ›");
     await expect(page.getByTestId("alloc-path")).toContainText("Bonds");
     await expect(page.locator('[data-testid^="alloc-SHARES"]')).toHaveCount(0);

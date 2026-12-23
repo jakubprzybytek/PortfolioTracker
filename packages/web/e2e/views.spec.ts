@@ -1119,6 +1119,11 @@ test.describe("holdings XIRR and grouped by class", () => {
     await expect(page.getByTestId("holdings-total").getByTestId("xirr")).toHaveText(ikeXirr!);
     await page.getByTestId("filters-reset").click();
 
+    // The row's left edge shows its class (a strip), a selected row the accent instead
+    const strip = () => table.locator("tr.cls-BONDS td:first-child").first().evaluate((td) => getComputedStyle(td).boxShadow);
+    expect(await strip()).toMatch(/3px 0px 0px.*inset/);
+    expect(await strip()).not.toMatch(/ \/ 0\)|rgba\(0, 0, 0, 0\)/);
+
     // By class: one group per class in the asset mix's order; cash holds the accounts' cash and foreign cash, no XIRR
     await page.getByTestId("group-by").getByRole("button", { name: "Class" }).click();
     await expect(page).toHaveURL(/group=class/);
@@ -1127,6 +1132,8 @@ test.describe("holdings XIRR and grouped by class", () => {
     expect(order).toEqual(["class-SHARES", "class-BONDS", "class-CASH", "class-OTHER"]);
     await expect(table.locator("th").nth(1)).toHaveText("Account");
     await expect(page.getByTestId("class-SHARES")).toContainText("Shares · 1");
+    await expect(page.getByTestId("class-SHARES").locator(".class-dot")).toBeVisible(); // the heading's dot; no strips on the rows
+    expect(await strip()).toMatch(/ \/ 0\)|rgba\(0, 0, 0, 0\)/);
     await expect(page.getByTestId("class-BONDS").getByTestId("xirr")).toHaveText(pct);
     await expect(page.getByTestId("class-CASH").getByTestId("xirr")).toHaveCount(0);
     await expect(page.getByTestId("cash-row")).toHaveCount(8); // every account's cash, eur one per currency

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CLASS_LABELS } from "./Allocation.tsx";
+import { ClassDot } from "./ClassMarks.tsx";
 import { ChartPanel } from "./ChartPanel.tsx";
 import { FilterBar, FilterSelect, FilterText, FilterToggle, matchesText, uniqueOptions } from "./Filters.tsx";
 import { addDays, fmtNum, fmtPct, fmtTime, priceAgeTitle, rangeBefore, rangeFrom, signClass, today, typeLabel, type RangeKey } from "./format.ts";
@@ -143,6 +144,7 @@ export function PricesView({ params, setParams }: { params: Record<string, strin
                 </td>
                 <td className="left">{typeLabel(r.type)}</td>
                 <td className="left" title={r.assetClassSet ? "Set by hand (change it in the instrument's settings: the cog in its chart)" : "By the rule: the type; an ETF with “bond” in its name = bonds"} data-testid="price-class">
+                  <ClassDot cls={r.assetClass} />
                   {CLASS_LABELS[r.assetClass]}
                   {r.assetClassSet && <span className="flag" data-testid="class-set">set</span>}
                 </td>
