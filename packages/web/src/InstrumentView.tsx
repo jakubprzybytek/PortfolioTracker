@@ -4,6 +4,7 @@ import { CountrySelect } from "./CountrySelect.tsx";
 import { CouponPeriods } from "./CouponPeriods.tsx";
 import { fmtNum, typeLabel } from "./format.ts";
 import { Icon } from "./Icons.tsx";
+import { IssuerSelect } from "./IssuerSelect.tsx";
 import { ManualValues } from "./ManualValues.tsx";
 import { toHash, type View } from "./route.ts";
 import type { Instrument } from "./types.ts";
@@ -33,7 +34,7 @@ export function InstrumentSettingsButton({ isin, from }: { isin: string; from: V
       onClick={() => {
         window.location.hash = toHash("instrument", { isin, from });
       }}
-      title="Instrument settings: asset class, country, values entered by hand, coupon periods"
+      title="Instrument settings: asset class, issuer, country, values entered by hand, coupon periods"
       aria-label="Instrument settings"
       data-testid="instrument-settings"
     >
@@ -104,6 +105,14 @@ export function InstrumentView({ params }: { params: Record<string, string> }) {
             <p className="muted hint">The class the Dashboard's asset mix and allocation over time count it in. Changing it revalues its history.</p>
             <AssetClassSelect key={inst.isin} isin={inst.isin} code={inst.code} type={inst.type} name={inst.name} value={assetClassOf(inst)} />
           </section>
+
+          {assetClassOf(inst) === "BONDS" && (
+            <section className="panel" data-testid="instrument-issuer">
+              <h3>Issuer</h3>
+              <p className="muted hint">Who owes the money: where the Dashboard's allocation puts the bond, or the bonds a fund holds. Taken from the type, or a fund's name.</p>
+              <IssuerSelect key={inst.isin} isin={inst.isin} code={inst.code} type={inst.type} name={inst.name} value={inst.issuer} />
+            </section>
+          )}
 
           {inst.type !== "CURRENCY" && inst.type !== "CASH" && inst.type !== "FUND_MANUAL" && (
             <section className="panel" data-testid="instrument-country">

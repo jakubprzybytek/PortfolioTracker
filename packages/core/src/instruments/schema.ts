@@ -2,6 +2,7 @@
 // or, for Polish treasury series, resolved from the imported Ministry of Finance calculator by code.
 
 import { z } from "zod";
+import { ISSUERS } from "../allocation/tree.ts";
 import { RegionWeightsInput } from "../regions/regions.ts";
 import { ASSET_CLASSES } from "../valuation/history.ts";
 
@@ -53,6 +54,8 @@ export const InstrumentInput = z.object({
   regionsAsOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** The issuer's country (ISO alpha-2) when the ISIN's prefix doesn't give it (Eurobonds: XS). */
   country: z.string().regex(/^[A-Z]{2}$/).optional(),
+  /** Bonds and bond funds: the issuer, when it differs from the rule (by type; a fund by its name). */
+  issuer: z.enum(ISSUERS).optional(),
 });
 export type InstrumentInput = z.output<typeof InstrumentInput>;
 

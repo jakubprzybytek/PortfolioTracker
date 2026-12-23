@@ -1,4 +1,4 @@
-import { fmtNum, fmtPln, typeLabel } from "./format.ts";
+import { fmtNum, fmtPln } from "./format.ts";
 import type { AssetClass } from "@portfolio/core/valuation/history";
 import type { Snapshot } from "./types.ts";
 
@@ -33,33 +33,23 @@ function Bars({ title, slices, testId }: { title: string; slices: Slice[]; testI
 const sorted = (m: Map<string, Slice>) => [...m.values()].filter((s) => s.value > 0).sort((a, b) => b.value - a.value);
 
 /**
- * Where the money is (latest snapshot): by asset type and by currency. Positions of every account plus the cash of
- * fully tracked accounts (as in the totals). Foreign cash (EUR, USD at IBKR) is cash, in its currency.
+ * Where the money is by currency (latest snapshot): positions of every account plus the cash of fully tracked accounts
+ * (as in the totals), foreign cash in its own currency. By class, origin and issuer: AllocationMap.
  */
-export function Allocation({ snapshot }: { snapshot: Snapshot }) {
-  const byType = new Map<string, Slice>();
+export function CurrencyAllocation({ snapshot }: { snapshot: Snapshot }) {
   const byCurrency = new Map<string, Slice>();
-  const add = (m: Map<string, Slice>, key: string, label: string, value: number) => {
-    const s = m.get(key) ?? { key, label, value: 0 };
+  const add = (key: string, value: number) => {
+    const s = byCurrency.get(key) ?? { key, label: key, value: 0 };
     s.value += value;
-    m.set(key, s);
+    byCurrency.set(key, s);
   };
-  for (const h of snapshot.holdings) {
-    if (!h.value) continue;
-    const type = h.type === "CURRENCY" ? "CASH" : h.type;
-    add(byType, type, typeLabel(type), h.value);
-    add(byCurrency, h.currency, h.currency, h.value);
-  }
-  const cash = snapshot.totals.cash ?? 0;
-  add(byType, "CASH", typeLabel("CASH"), cash);
-  // Cash in its own currency.
+  for (const h of snapshot.holdings) if (h.value) add(h.currency, h.value);
   for (const a of Object.values(snapshot.accounts ?? {})) {
-    if (!a.currencies) add(byCurrency, "PLN", "PLN", a.cash);
-    else for (const [ccy, c] of Object.entries(a.currencies)) add(byCurrency, ccy, ccy, c.value ?? 0);
+    if (!a.currencies) add("PLN", a.cash);
+    else for (const [ccy, c] of Object.entries(a.currencies)) add(ccy, c.value ?? 0);
   }
   return (
     <div className="allocations">
-      <Bars title="By asset type" slices={sorted(byType)} testId="alloc-type" />
       <Bars title="By currency" slices={sorted(byCurrency)} testId="alloc-currency" />
     </div>
   );

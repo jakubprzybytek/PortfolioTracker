@@ -36,6 +36,7 @@ export function instrumentInput(i: InstrumentItem): InstrumentInput {
     ...(i.assetClass ? { assetClass: i.assetClass } : {}),
     ...(i.regions ? { regions: i.regions, ...(i.regionsAsOf ? { regionsAsOf: i.regionsAsOf } : {}) } : {}),
     ...(i.country ? { country: i.country } : {}),
+    ...(i.issuer ? { issuer: i.issuer } : {}),
   };
 }
 

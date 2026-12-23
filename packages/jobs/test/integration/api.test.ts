@@ -555,6 +555,17 @@ describe(`API ${API}`, () => {
     expect((await send("DELETE", `/instruments/${DS}/prices/2026-07-15`)).status).toBe(400);
   });
 
+  it("PUT /instruments/{isin}/issuer sets a bond's issuer by hand; the rule's clears it; GET /holdings labels it", async () => {
+    const DE = "DE0001102523";
+    const label = async () => (await get<{ labels: Record<string, { issuer?: string }> }>("/holdings")).body.labels[DE]?.issuer;
+    expect((await send("PUT", `/instruments/${DE}/issuer`, { issuer: "BANK" })).status).toBe(400);
+    expect((await send("PUT", `/instruments/ZZNOSUCHONE0/issuer`, { issuer: "CORPORATE" })).status).toBe(404);
+    expect((await send("PUT", `/instruments/${DE}/issuer`, { issuer: "CORPORATE" })).body).toEqual({ isin: DE, issuer: "CORPORATE", set: true });
+    expect(await label()).toBe("CORPORATE");
+    expect((await send("PUT", `/instruments/${DE}/issuer`, { issuer: null })).body).toEqual({ isin: DE, issuer: "GOVERNMENT", set: false });
+    expect(await label()).toBeUndefined();
+  });
+
   it("PUT /instruments/{isin}/asset-class sets an instrument's class by hand (revalued), and the rule's class clears it", async () => {
     type Row = { isin: string; assetClass: string; assetClassSet?: boolean };
     const spxsHolding = async () => (await get<SnapshotItem>("/holdings")).body.holdings.find((h) => h.isin === SPXS);

@@ -203,15 +203,40 @@ test.describe("dashboard", () => {
     await expect(page.getByTestId("region-fund-SPXS-edit")).toHaveText("Set");
   });
 
-  test("shows the allocation by asset type and by currency", async ({ page }) => {
-    await expect(page.getByTestId("alloc-type-CASH")).toContainText("Cash");
-    await expect(page.getByTestId("alloc-type-ETF")).toBeVisible();
-    await expect(page.getByTestId("alloc-type-BOND_CORPORATE")).toBeVisible();
+  test("shows the allocation as a treemap down to every asset: zoom, colours, details, figures; and by currency", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await expect(page.getByTestId("alloc-map")).toBeVisible();
+    // Bonds: a corporate one and a retail one, each under its issuer; the asset itself is a tile
+    await expect(page.getByTestId("alloc-BONDS")).toContainText(/Bonds.*\d+,\d%/);
+    await expect(page.locator('[data-testid^="alloc-BONDS/Poland/Corporate/"], [data-testid^="alloc-BONDS/Poland/Government/"]').first()).toBeVisible();
+    await expect(page.locator('[data-testid^="alloc-"][data-testid$="IE00B3YCGJ38"]')).toBeVisible(); // SPXS, the ETF
+    // The classes add up to everything (in the table)
+    await page.getByTestId("alloc-figures-toggle").click();
+    const classes = await page.getByTestId("alloc-figures").locator("tbody tr").filter({ has: page.locator('td.left[style*="padding-left: 8px"]') }).locator("td:nth-child(2)").allTextContents();
+    expect(Math.abs(classes.reduce((s, t) => s + Number(t.replace(/[^\d,]/g, "").replace(",", ".")), 0) - 100)).toBeLessThan(0.5);
+    await page.getByTestId("alloc-figures-toggle").click();
+    // Zoom into the bonds and back
+    await page.getByTestId("alloc-BONDS").locator("span").click();
+    await expect(page.getByTestId("alloc-path")).toContainText("Everything ›");
+    await expect(page.getByTestId("alloc-path")).toContainText("Bonds");
+    await expect(page.locator('[data-testid^="alloc-SHARES"]')).toHaveCount(0);
+    await page.getByTestId("alloc-path").getByRole("button", { name: "Everything" }).click();
+    await expect(page.locator('[data-testid^="alloc-SHARES"]').first()).toBeVisible();
+    // Coloured by return: a tile gives a signed figure or none; its details name the asset
+    await page.getByTestId("alloc-colour-xirr").click();
+    await expect(page.getByTestId("alloc-BONDS")).toContainText(/Bonds.*([+−]\d+,\d%|–)/);
+    await page.locator('[data-testid^="alloc-"][data-testid$="IE00B3YCGJ38"]').hover();
+    await expect(page.getByTestId("alloc-tip")).toContainText("Invesco S&P 500");
+    await expect(page.getByTestId("alloc-tip")).toContainText("Gain with income");
+    // On a phone nothing gets wider than the screen
+    await page.setViewportSize({ width: 390, height: 800 });
+    const box = (await page.getByTestId("alloc-map").boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await expect(page.getByTestId("alloc-currency-PLN")).toBeVisible();
     await expect(page.getByTestId("alloc-currency-EUR")).toContainText(/\d+,\d+%/);
-    const shares = await page.getByTestId("alloc-type").locator(".alloc-pct").allTextContents();
-    const sum = shares.reduce((s, t) => s + Number(t.replace(/[^\d,]/g, "").replace(",", ".")), 0);
-    expect(Math.abs(sum - 100)).toBeLessThan(0.5); // one decimal each
+    expect(errors).toEqual([]);
   });
 
   test("sums up the asset mix: shares, bonds, cash and other", async ({ page }) => {

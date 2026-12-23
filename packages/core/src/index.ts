@@ -49,6 +49,7 @@ export * from "./notes/schema.ts";
 export * from "./holdsell/holdSell.ts";
 export * from "./targets/targets.ts";
 export * from "./regions/regions.ts";
+export * from "./allocation/tree.ts";
 export * from "./valuation/sales.ts";
 export * from "./cashflows/cashFlows.ts";
 export * from "./limits/limits.ts";

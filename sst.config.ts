@@ -414,6 +414,7 @@ export default $config({
     api.route("DELETE /instruments/{isin}/prices/{date}", apiHandler, auth);
     api.route("PUT /instruments/{isin}/asset-class", apiHandler, auth);
     api.route("PUT /instruments/{isin}/country", apiHandler, auth);
+    api.route("PUT /instruments/{isin}/issuer", apiHandler, auth);
     api.route("PUT /instruments/{isin}/regions", apiHandler, auth);
     api.route("GET /instruments/{isin}/coupons", apiHandler, auth);
     api.route("POST /instruments/{isin}/coupons", apiHandler, auth);

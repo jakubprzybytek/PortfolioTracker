@@ -30,6 +30,10 @@ import {
   TAX_MODES,
   defaultTaxMode,
   countryFromIsin,
+  defaultIssuer,
+  ISSUERS,
+  type InstrumentLabels,
+  type Issuer,
   type TaxMode,
   cashFlows,
   contributionLimits,
@@ -361,14 +365,16 @@ const ROUTES: Record<string, Route> = {
   "GET /holdings": async ({ q }) => {
     // `flows`: each position's own cash flows to the snapshot's day (PLN, NBP D-1), for the XIRR of any row or group.
     // `?closed=1`: also the positions held no more (`closed`: realised gain, coupons, open and close dates).
-    const [snap, txs] = await Promise.all([repo.getSnapshot("LATEST"), repo.listTransactions()]);
+    // `labels`: what's set by hand on an instrument and a snapshot doesn't carry (country, issuer), for the treemap.
+    const [snap, txs, instruments] = await Promise.all([repo.getSnapshot("LATEST"), repo.listTransactions(), repo.listInstruments()]);
     if (!snap) return json(404, { error: "No valuation yet" });
     const fx = await fxHistoryOf(txs, today());
     const flows = positionFlows(txs, snap.date, fx);
-    if (q["closed"] !== "1") return json(200, { ...snap, flows });
-    const instruments = await repo.listInstruments();
+    const labels: Record<string, InstrumentLabels> = {};
+    for (const i of instruments) if (i.country || i.issuer) labels[i.isin] = { ...(i.country ? { country: i.country } : {}), ...(i.issuer ? { issuer: i.issuer } : {}) };
+    if (q["closed"] !== "1") return json(200, { ...snap, flows, labels });
     const positions = positionsAt(txs, today(), fx);
-    return json(200, { ...snap, flows, closed: closedPositions(positions.values(), instruments) });
+    return json(200, { ...snap, flows, labels, closed: closedPositions(positions.values(), instruments) });
   },
   "GET /cash-flows": async ({ q }) => {
     // Deposits and withdrawals per account and month of `?year=` (default this year), and the spreadsheet feed's state.
@@ -555,6 +561,21 @@ const ROUTES: Record<string, Route> = {
     const { PK: _p, SK: _s, GSI1PK: _g, GSI1SK: _gs, updatedAt: _u, country: _c, ...rest } = inst;
     if (country !== inst.country) await repo.putInstrument({ ...rest, ...(country ? { country } : {}) });
     return json(200, { isin, country: country ?? rule ?? null, set: !!country });
+  },
+  "PUT /instruments/{isin}/issuer": async ({ event, isin }) => {
+    // { issuer }: a bond's or bond fund's issuer (GOVERNMENT, CORPORATE) for the allocation treemap; the rule's (or
+    // null) clears it. Read at request time (GET /holdings `labels`), so nothing is revalued.
+    if (!isin || !ISIN.test(isin)) return json(400, { error: "Invalid ISIN" });
+    const inst = await repo.getInstrument(isin);
+    if (!inst) return json(404, { error: "Unknown instrument" });
+    const body = bodyOf(event) as { issuer?: unknown } | undefined;
+    const wanted = body?.issuer ?? null;
+    if (wanted !== null && !ISSUERS.includes(wanted as Issuer)) return json(400, { error: `issuer: one of ${ISSUERS.join(", ")} (or null: the rule)` });
+    const rule = defaultIssuer(inst);
+    const issuer = wanted === null || wanted === rule ? undefined : (wanted as Issuer);
+    const { PK: _p, SK: _s, GSI1PK: _g, GSI1SK: _gs, updatedAt: _u, issuer: _i, ...rest } = inst;
+    if (issuer !== inst.issuer) await repo.putInstrument({ ...rest, ...(issuer ? { issuer } : {}) });
+    return json(200, { isin, issuer: issuer ?? rule ?? null, set: !!issuer });
   },
   "PUT /instruments/{isin}/regions": async ({ event, isin }) => {
     // { regions }: the fund's split across world regions (% adding up to 100), typed from its factsheet, kept with

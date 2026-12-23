@@ -509,6 +509,44 @@ button.link.expand { font-size: var(--fs-13); white-space: nowrap; }
 .alloc-bar span { display: block; height: 100%; background: var(--accent); }
 .alloc-pct, .alloc-value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 8px; }
 .allocation .alloc-value { color: var(--faint); }
+/* The allocation treemap (AllocationMap.tsx): groups with a heading, tiles in them, placed by core/allocation/treemap. */
+.tree-panel { padding: 12px 14px; }
+.tree-panel + .allocations { margin-top: 12px; }
+.tree-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 10px; font-size: var(--fs-14); }
+.tree-path { display: flex; flex-wrap: wrap; gap: 2px 6px; }
+.tree-colour { display: inline-flex; align-items: center; gap: 8px; }
+.tree-map { position: relative; height: clamp(520px, 70vh, 740px); font-size: var(--fs-13); line-height: 1.3; }
+.tree-group, .tree-tile { position: absolute; box-sizing: border-box; overflow: hidden; border: 0; border-radius: 3px; margin: 0; padding: 0; color: var(--fg); text-align: left; }
+.tree-group { font: inherit; display: flex; align-items: flex-start; cursor: zoom-in; }
+.tree-group > span { width: 100%; padding: 2px 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tree-group:hover > span { text-decoration: underline; }
+.tree-group:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tree-on-BONDS, .tree-on-SHARES, .tree-on-OTHER { color: #fff; }
+.tree-on-CASH { color: #0b1220; }
+@media (prefers-color-scheme: dark) { .tree-on-SHARES, .tree-on-OTHER { color: #0b1220; } }
+.tree-tile { padding-top: 4px; }
+.tree-tile > span { display: block; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tree-tile > span[hidden], .tree-tag[hidden], .tree-inline[hidden] { display: none; }
+.tree-tile b { font-weight: 600; }
+.tree-tile:hover { box-shadow: inset 0 0 0 2px var(--fg); }
+.tree-small { font-size: var(--fs-12); }
+.tree-small > span { padding: 0 3px; }
+.tree-flat { padding-top: 0; }
+.tree-young { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--panel) 55%, transparent) 0 5px, transparent 5px 10px); }
+.tree-tag { font-style: normal; font-size: 0.72rem; border: 1px solid currentColor; border-radius: 4px; padding: 0 3px; margin-left: 5px; opacity: 0.75; }
+.tree-note { margin: 8px 0 0; }
+.tree-tip { position: fixed; pointer-events: none; }
+.tree-tip > * { display: block; }
+.tree-figures { margin-top: 8px; overflow-x: auto; }
+@media (max-width: 720px) {
+  .tree-panel { padding: 10px; }
+  .tree-map { height: 720px; font-size: var(--fs-12); }
+  .tree-group > span { padding: 2px 3px; }
+  .tree-tile > span { padding: 0 3px; }
+  .tree-colour { width: 100%; }
+  .tree-colour .segmented button { padding: 0 9px; }
+  .tree-figures td, .tree-figures th { padding-left: 4px; padding-right: 4px; font-size: var(--fs-12); }
+}
 /* Loading placeholders (Placeholders.tsx): the space of what's coming, gently pulsing. */
 .skeleton, .skeleton-bar { background: var(--border); animation: skeleton-pulse 1.4s ease-in-out infinite; }
 .skeleton { border-radius: var(--radius-sm); width: 100%; }
@@ -551,9 +589,9 @@ td .ccy { color: var(--muted); font-weight: 400; }
 .mix-legend .muted { color: var(--faint); }
 .mix-legend li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .mix-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-/* Asset classes: their own colors, apart from the accent (orange is the app). Shares a lime, a yellow-green, so it does not read as a gain's emerald. */
-:root { --mix-shares: #65a30d; --mix-bonds: #2563eb; --mix-cash: #eab308; --mix-other: #8b5cf6; }
-@media (prefers-color-scheme: dark) { :root { --mix-shares: #a3e635; --mix-bonds: #3b82f6; --mix-cash: #facc15; --mix-other: #a78bfa; } }
+/* Asset classes, everywhere the same: shares blue, bonds red, cash green, other grey (validated for colour blindness: the red dark, the green lighter). */
+:root { --mix-shares: #2563eb; --mix-bonds: #b91c1c; --mix-cash: #22a35a; --mix-other: #6b7280; }
+@media (prefers-color-scheme: dark) { :root { --mix-shares: #3b82f6; --mix-bonds: #c93a3a; --mix-cash: #37b06f; --mix-other: #8b94a3; } }
 .mix-SHARES { background: var(--mix-shares); }
 .mix-BONDS { background: var(--mix-bonds); }
 .mix-CASH { background: var(--mix-cash); }

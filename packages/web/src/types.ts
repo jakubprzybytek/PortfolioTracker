@@ -1,14 +1,14 @@
 // API response shapes, taken from the core item types (type-only import: nothing from core is bundled).
-import type { AccountSummary, AssetClass, BackfillItem, ClosedPosition, HoldingSnapshot, IndicatorPoint, IndicatorSummary, InstrumentItem, PositionFlow, PriceItem, PriceRow, SnapshotItem, TransactionItem } from "@portfolio/core";
+import type { AccountSummary, AssetClass, BackfillItem, ClosedPosition, HoldingSnapshot, IndicatorPoint, IndicatorSummary, InstrumentItem, InstrumentLabels, PositionFlow, PriceItem, PriceRow, SnapshotItem, TransactionItem } from "@portfolio/core";
 
 export type { AccountSummary, ClosedPosition, IndicatorPoint, IndicatorSummary, PriceRow };
 
 export type Holding = HoldingSnapshot;
 /**
  * `GET /holdings`; `flows`: each position's own cash flows (key `account|isin`), for XIRR; with `?closed=1` also the
- * positions held no more.
+ * positions held no more. `labels`: the country and issuer set by hand, by ISIN.
  */
-export type Snapshot = SnapshotItem & { flows?: Record<string, PositionFlow[]>; closed?: ClosedPosition[] };
+export type Snapshot = SnapshotItem & { flows?: Record<string, PositionFlow[]>; labels?: Record<string, InstrumentLabels>; closed?: ClosedPosition[] };
 /**
  * A day of the portfolio: `total` = positions + cash (fully tracked accounts); `netDeposits` = money put in so far;
  * `byClass` = the value of shares, bonds, cash and other.

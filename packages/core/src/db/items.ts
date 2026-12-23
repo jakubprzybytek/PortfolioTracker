@@ -4,6 +4,7 @@ import type { IsoDate } from "../dates.ts";
 import type { BondTerms } from "../bonds/terms.ts";
 import type { RetailTerms } from "../mf/retailRates.ts";
 import type { RegionWeights } from "../regions/regions.ts";
+import type { Issuer } from "../allocation/tree.ts";
 import type { AssetClass } from "../valuation/history.ts";
 
 export type InstrumentType = "BOND_LISTED" | "BOND_CORPORATE" | "BOND_RETAIL" | "ETF" | "BOND_IBKR" | "FUND_MANUAL" | "CURRENCY" | "CASH";
@@ -43,6 +44,8 @@ export interface InstrumentItem {
    * "XS") or give the wrong one (`countryOf`). Used for tax: PIT/ZG per country and foreign tax.
    */
   country?: string;
+  /** Bonds and bond funds: government or corporate, set by hand when the rule (`defaultIssuer`: by type, a fund by its name) doesn't say or is wrong. */
+  issuer?: Issuer;
   updatedAt: string;
 }
 

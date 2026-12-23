@@ -3,7 +3,8 @@ import { InfoTip } from "./InfoTip.tsx";
 import { fmtPct, fmtPln, fmtTime, rangeFrom, signClass, today, type RangeKey } from "./format.ts";
 import { AccountsTable, type AccountsResponse } from "./AccountsTable.tsx";
 import { LimitsSummary } from "./Limits.tsx";
-import { Allocation } from "./Allocation.tsx";
+import { CurrencyAllocation } from "./Allocation.tsx";
+import { AllocationMap } from "./AllocationMap.tsx";
 import { Skeleton } from "./Placeholders.tsx";
 import { PortfolioChart } from "./PortfolioChart.tsx";
 import { RangePicker } from "./RangePicker.tsx";
@@ -164,8 +165,17 @@ export function DashboardView() {
       </h2>
       {snap ? <RegionsPanel snapshot={snap} /> : holdings.loading && <div className="asset-mix"><Skeleton height={14} testId="region-mix-skeleton" /></div>}
 
-      <h2>Allocation</h2>
-      {snap ? <Allocation snapshot={snap} /> : holdings.loading && <Skeleton height={230} testId="allocation-skeleton" />}
+      <h2>
+        Allocation <span className="muted chart-legend">every asset over all accounts, and cash; click a group's name to zoom in</span>
+      </h2>
+      {snap ? (
+        <>
+          <AllocationMap snapshot={snap} />
+          <CurrencyAllocation snapshot={snap} />
+        </>
+      ) : (
+        holdings.loading && <Skeleton height={620} testId="allocation-skeleton" />
+      )}
     </>
   );
 }

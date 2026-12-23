@@ -140,7 +140,9 @@ export async function importInstruments(json: string) {
     const regions = i.regions ? { regions: i.regions, ...(i.regionsAsOf ? { regionsAsOf: i.regionsAsOf } : {}) } : before?.regions ? { regions: before.regions, ...(before.regionsAsOf ? { regionsAsOf: before.regionsAsOf } : {}) } : {};
     // The country too (set in the app for Eurobonds and the like).
     const country = i.country ? { country: i.country } : before?.country ? { country: before.country } : {};
-    await repo.putInstrument({ ...item, ...regions, ...country });
+    // And a bond fund's issuer.
+    const issuer = i.issuer ?? before?.issuer;
+    await repo.putInstrument({ ...item, ...regions, ...country, ...(issuer ? { issuer } : {}) });
     written++;
     // Start the history backfill for an instrument that never had one (new, or missed before). Instruments
     // without a price source (retail bonds: values are calculated) have no history to load.
