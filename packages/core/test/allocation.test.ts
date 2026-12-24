@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SnapshotItem } from "../src/db/items.ts";
 import { allocationTree, defaultIssuer, findNode, gainWithIncome, issuerOf, type AllocationNode } from "../src/allocation/tree.ts";
-import { squarify, treemap } from "../src/allocation/treemap.ts";
+import { HEADING, squarify, treemap } from "../src/allocation/treemap.ts";
 
 const h = (isin: string, code: string, name: string, type: string, value: number | null, extra: object = {}) => ({ isin, code, name, type, value, account: "A", currency: "PLN", cost: value ?? 0, couponsReceived: 0, ...extra });
 const HY = h("IE00BJK55C48", "AYE2", "iShares EUR High Yield Corp Bond ESG UCITS ETF", "ETF", 300, { currency: "EUR" });
@@ -101,6 +101,11 @@ describe("treemap", () => {
       ["Other", false],
     ]);
     expect(boxes[3]!.node.name).toBe("HOUSE");
+    expect(boxes.map((b) => b.depth)).toEqual([0, 1, 1, 0]);
+    // A tile keeps clear of its group's heading and edge
+    const [g, t1] = boxes;
+    expect(t1!.y).toBeGreaterThan(g!.y + HEADING);
+    expect(t1!.x).toBeGreaterThan(g!.x + 2);
     for (const b of boxes) expect(b.x >= 0 && b.y >= 0 && b.x + b.w <= 800 && b.y + b.h <= 500).toBe(true);
     expect(treemap(t, 0, 0)).toEqual([]);
   });

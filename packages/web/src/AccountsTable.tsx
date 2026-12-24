@@ -1,12 +1,13 @@
 import { Fragment, useState } from "react";
-import { ClassMix } from "./ClassMarks.tsx";
+import { ClassMix, largestMix } from "./ClassMarks.tsx";
 import { fmtMoney, fmtPct, fmtPln, signClass } from "./format.ts";
 import { SkeletonRows } from "./Placeholders.tsx";
 import type { AccountSummary, Snapshot } from "./types.ts";
 
+const mixOf = (snapshot: Snapshot, account: string) => ({ holdings: snapshot.holdings.filter((h) => h.account === account), cash: snapshot.accounts?.[account]?.cash ?? 0 });
 const pct = (v: number | null) => (v === null ? "–" : fmtPct(v * 100));
 
-function Row({ a, total = false, snapshot }: { a: AccountSummary; total?: boolean; snapshot?: Snapshot | undefined }) {
+function Row({ a, total = false, snapshot, largest = 0 }: { a: AccountSummary; total?: boolean; snapshot?: Snapshot | undefined; largest?: number }) {
   return (
     <tr
       className={total ? "total" : a.closed ? "closed" : ""}
@@ -23,7 +24,7 @@ function Row({ a, total = false, snapshot }: { a: AccountSummary; total?: boolea
           <>
             {a.closed ? <span className="sub">└ {a.account}</span> : a.account}
             {a.closed && <span className="flag">closed {a.lastDate}</span>}
-            {!a.closed && snapshot && <ClassMix holdings={snapshot.holdings.filter((h) => h.account === a.account)} cash={snapshot.accounts?.[a.account]?.cash ?? 0} />}
+            {!a.closed && snapshot && <ClassMix {...mixOf(snapshot, a.account)} largest={largest} />}
           </>
         )}
       </td>
@@ -83,6 +84,7 @@ export function AccountsTable({ data, snapshot }: { data: AccountsData; snapshot
   if (data.error) return <p className="error callout">{data.error}</p>;
   const open = data.data?.accounts.filter((a) => !a.closed) ?? [];
   const closed = data.data?.accounts.filter((a) => a.closed) ?? [];
+  const largest = snapshot ? largestMix(open.map((a) => mixOf(snapshot, a.account))) : 0;
   return (
     <div className="table-wrap">
       <table data-testid="accounts-table" className="static accounts">
@@ -103,7 +105,7 @@ export function AccountsTable({ data, snapshot }: { data: AccountsData; snapshot
           {!data.data && <SkeletonRows rows={6} cols={9} />}
           {open.map((a) => (
             <Fragment key={a.account}>
-              <Row a={a} snapshot={snapshot} />
+              <Row a={a} snapshot={snapshot} largest={largest} />
               {a.base && <BaseRow a={a} />}
             </Fragment>
           ))}

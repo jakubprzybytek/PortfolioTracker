@@ -101,6 +101,10 @@ test.describe("dashboard", () => {
     await expect(broker.locator("td").nth(2)).toHaveText("30 000,00 zł"); // net deposits (after cash)
     await expect(broker.getByTestId("class-mix")).toHaveAttribute("title", /(Shares|Bonds|Cash) (\d+|<1)%/); // what it's made of
     await expect(page.getByTestId("accounts-total").getByTestId("class-mix")).toHaveCount(0);
+    // As long as the account's value: the largest account's is the full length
+    const lengths = await page.getByTestId("accounts-table").getByTestId("class-mix").evaluateAll((bars) => bars.map((b) => b.firstElementChild!.getBoundingClientRect().width / b.getBoundingClientRect().width));
+    expect(Math.max(...lengths)).toBeCloseTo(1, 2);
+    expect(Math.min(...lengths)).toBeGreaterThan(0);
     await expect(broker.locator("td").nth(4)).toHaveText(/zł$/); // unrealised
     await expect(broker.locator("td").nth(5)).toHaveText(/^0,00\s*zł$/); // realised: nothing sold
     await expect(broker.locator("td").nth(6)).toHaveText(/%$/); // XIRR
@@ -220,10 +224,10 @@ test.describe("dashboard", () => {
     await page.getByTestId("alloc-figures-toggle").click();
     // Zoom into the bonds and back
     await page.getByTestId("alloc-BONDS").locator("> span").click();
-    await expect(page.getByTestId("alloc-path")).toContainText("Everything ›");
+    await expect(page.getByTestId("alloc-path")).toContainText("All ›");
     await expect(page.getByTestId("alloc-path")).toContainText("Bonds");
     await expect(page.locator('[data-testid^="alloc-SHARES"]')).toHaveCount(0);
-    await page.getByTestId("alloc-path").getByRole("button", { name: "Everything" }).click();
+    await page.getByTestId("alloc-path").getByRole("button", { name: "All" }).click();
     await expect(page.locator('[data-testid^="alloc-SHARES"]').first()).toBeVisible();
     // Coloured by return: a tile gives a signed figure or none; its details name the asset
     await page.getByTestId("alloc-colour-xirr").click();

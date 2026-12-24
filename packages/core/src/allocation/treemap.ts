@@ -15,13 +15,15 @@ export interface TreemapBox extends Box {
   names: string[];
   /** A group's box has a heading and the boxes of what's in it; a tile has none. */
   group: boolean;
-  /** A box of the outermost level. */
-  top: boolean;
+  /** How many boxes it lies in: 0 for the outermost level. */
+  depth: number;
 }
 
 /** Height of a group's heading. */
 export const HEADING = 21;
-const GAP = 1;
+/** Free space around a tile and around a group, so that groups stand apart more than what's in them; and inside a group's edge. */
+const GAP = { tile: 1, group: 2 };
+const INSET = 3;
 
 export function squarify<T extends { value: number }>(items: T[], { x, y, w, h }: Box): [T, Box][] {
   const sum = items.reduce((s, i) => s + i.value, 0);
@@ -64,8 +66,9 @@ export function squarify<T extends { value: number }>(items: T[], { x, y, w, h }
 /** Every box to draw for what's in `root`, outer ones first. A level with one child adds no box of its own. */
 export function treemap(root: AllocationNode, width: number, height: number): TreemapBox[] {
   const out: TreemapBox[] = [];
-  const place = (first: AllocationNode, outer: Box, top: boolean) => {
-    const box = { x: outer.x + GAP, y: outer.y + GAP, w: outer.w - 2 * GAP, h: outer.h - 2 * GAP };
+  const place = (first: AllocationNode, outer: Box, depth: number) => {
+    const gap = first.children.length ? GAP.group : GAP.tile;
+    const box = { x: outer.x + gap, y: outer.y + gap, w: outer.w - 2 * gap, h: outer.h - 2 * gap };
     if (box.w < 1 || box.h < 1) return;
     let node = first;
     const names = [node.name];
@@ -75,13 +78,13 @@ export function treemap(root: AllocationNode, width: number, height: number): Tr
     }
     // A lone asset: the group's name, the asset in the details.
     if (node.children.length === 1) {
-      out.push({ ...box, node: node.children[0]!, names: [names[0]!], group: false, top });
+      out.push({ ...box, node: node.children[0]!, names: [names[0]!], group: false, depth });
       return;
     }
     const group = node.children.length > 0 && box.w >= 26 && box.h >= HEADING + 16;
-    out.push({ ...box, node, names, group, top });
-    if (group) for (const [child, b] of squarify(node.children, { x: box.x + 2, y: box.y + HEADING, w: box.w - 4, h: box.h - HEADING - 2 })) place(child, b, false);
+    out.push({ ...box, node, names, group, depth });
+    if (group) for (const [child, b] of squarify(node.children, { x: box.x + INSET, y: box.y + HEADING + 1, w: box.w - 2 * INSET, h: box.h - HEADING - 1 - INSET })) place(child, b, depth + 1);
   };
-  for (const [child, b] of squarify(root.children, { x: 0, y: 0, w: width, h: height })) place(child, b, true);
+  for (const [child, b] of squarify(root.children, { x: 0, y: 0, w: width, h: height })) place(child, b, 0);
   return out;
 }

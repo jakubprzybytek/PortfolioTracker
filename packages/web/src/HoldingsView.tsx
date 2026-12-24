@@ -15,7 +15,7 @@ import {
 } from "@portfolio/core/valuation/history";
 import { positionsXirr } from "@portfolio/core/valuation/xirr";
 import { CLASS_LABELS } from "./Allocation.tsx";
-import { ClassDot, ClassMix, classStrip } from "./ClassMarks.tsx";
+import { ClassDot, ClassMix, classStrip, largestMix } from "./ClassMarks.tsx";
 import { ChartPanel } from "./ChartPanel.tsx";
 import { InstrumentSettingsButton } from "./InstrumentView.tsx";
 import { DECISION_LABELS, holdSellKey, type HoldSellResponse } from "./HoldSellView.tsx";
@@ -759,6 +759,8 @@ export function HoldingsView({
     cashRows.reduce((s, g) => s + g.cash!, 0),
   );
 
+  const largestAccount = largestMix(groups.map((g) => ({ holdings: g.holdings, cash: g.cash ?? 0 })));
+
   // By class: the same filtered rows, regrouped into shares, bonds, cash (the accounts' cash and foreign cash), other.
   const classGroups = useMemo((): ClassGroup[] => {
     const holdings = groups.flatMap((g) => g.holdings);
@@ -1162,7 +1164,7 @@ export function HoldingsView({
                     <td className="left" colSpan={5}>
                       {g.name}{" "}
                       <span className="muted">· {g.holdings.length}</span>
-                      <ClassMix holdings={g.holdings} cash={g.cash ?? 0} />
+                      <ClassMix holdings={g.holdings} cash={g.cash ?? 0} largest={largestAccount} />
                     </td>
                     <SumCells s={g.sums} xirr={xirrOf(g.holdings)} />
                   </tr>

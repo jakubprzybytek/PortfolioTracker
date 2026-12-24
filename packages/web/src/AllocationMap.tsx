@@ -15,6 +15,8 @@ const YEAR = 365;
 
 const signed = (v: number | null) => (v === null ? "–" : `${v < 0 ? "−" : "+"}${fmtNum(Math.abs(v), 1)}%`);
 const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${Math.round(pct)}%, var(--panel))`;
+/** A group is a card: its outline and heading strip lighter with each level, plain inside, so that levels stay apart. */
+const LEVELS = { class: { edge: [100, 80, 60, 45], strip: [100, 46, 28, 15] }, neutral: { edge: [75, 60, 48, 38], strip: [42, 26, 16, 9] } };
 /** Bonds: the deeper the red, the more credit risk. */
 const bondTint = (key: string) => (key.includes("/Corporate/") ? 42 : key.includes("/Retail/") ? 17 : 25);
 
@@ -62,7 +64,7 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
     return m;
   }, [tree, snapshot]);
 
-  // The zoomed group can be gone after a revaluation: then everything.
+  // The zoomed group can be gone after a revaluation: then all.
   const shown = findNode(tree, zoom) ?? tree;
   const boxes = useMemo(() => treemap(shown, size.w, size.h), [shown, size]);
   const path: AllocationNode[] = [tree];
@@ -86,12 +88,12 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
     return `${signed(x)}${x !== null && isYoung(n) ? "*" : ""}`;
   };
   const figure = (n: AllocationNode) => (colour === "class" ? share(n) : colour === "gain" ? signed(gainWithIncome(n)) : xirrText(n));
-  const fill = (n: AllocationNode, group: boolean, top: boolean) => {
-    if (colour === "class") {
-      const c = CLASS_COLORS[n.assetClass!];
-      return group ? tint(c, top ? 100 : 58) : tint(c, n.assetClass === "BONDS" ? bondTint(n.key) : 28);
-    }
-    if (group) return tint("var(--muted)", top ? 35 : 18);
+  const levelTint = (n: AllocationNode, part: "edge" | "strip", depth: number) => {
+    const steps = LEVELS[colour === "class" ? "class" : "neutral"][part];
+    return tint(colour === "class" ? CLASS_COLORS[n.assetClass!] : "var(--muted)", steps[Math.min(depth, steps.length - 1)]!);
+  };
+  const fill = (n: AllocationNode) => {
+    if (colour === "class") return tint(CLASS_COLORS[n.assetClass!], n.assetClass === "BONDS" ? bondTint(n.key) : 28);
     const v = colour === "gain" ? gainWithIncome(n) : (returns.get(n.key)?.xirr ?? null);
     return v === null ? "var(--border)" : tint(v < 0 ? "var(--sig-red)" : "var(--inc-interest)", 6 + (Math.min(Math.abs(v), STRONGEST[colour]) / STRONGEST[colour]) * 54);
   };
@@ -145,9 +147,7 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
           )}
         </nav>
         <span className="tree-colour">
-          <span className="muted">
-            Colour
-          </span>
+          <span className="muted">Colour</span>
           <span className="segmented" data-testid="alloc-colour">
             {(Object.keys(COLOUR_LABELS) as ColourBy[]).map((k) => (
               <button key={k} type="button" className={k === colour ? "active" : ""} aria-pressed={k === colour} onClick={() => setColour(k)} data-testid={`alloc-colour-${k}`}>
@@ -158,13 +158,13 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
         </span>
       </div>
       <div className="tree-map" ref={map} onPointerLeave={(e) => e.pointerType !== "touch" && setTip(null)}>
-        {boxes.map(({ node: n, names, group, top, x, y, w, h }) => {
-          const style = { left: x, top: y, width: w, height: h, backgroundColor: fill(n, group, top) };
+        {boxes.map(({ node: n, names, group, depth, x, y, w, h }) => {
+          const place = { left: x, top: y, width: w, height: h };
           const name = names.join(" · ");
           if (group)
             return (
-              <button key={n.key} type="button" className={`tree-group ${top && colour === "class" ? `tree-on-${n.assetClass}` : ""}`} style={style} onClick={() => zoomTo(n.key)} onPointerMove={() => setTip(null)} title={`Zoom into ${name}`} data-testid={`alloc-${n.key}`}>
-                <span style={{ height: HEADING }}>
+              <button key={n.key} type="button" className={`tree-group ${depth === 0 ? "tree-outer" : ""} ${depth === 0 && colour === "class" ? `tree-on-${n.assetClass}` : ""}`} style={{ ...place, borderColor: levelTint(n, "edge", depth) }} onClick={() => zoomTo(n.key)} onPointerMove={() => setTip(null)} title={`Zoom into ${name}`} data-testid={`alloc-${n.key}`}>
+                <span style={{ height: HEADING - (depth === 0 ? 2 : 1), backgroundColor: levelTint(n, "strip", depth) }}>
                   {name}
                   <span className="tree-inline"> {figure(n)}</span>
                 </span>
@@ -175,7 +175,7 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
             <div
               key={n.key}
               className={`tree-tile${w < 76 ? " tree-small" : ""}${h < 24 ? " tree-flat" : ""}${colour === "xirr" && isYoung(n) ? " tree-young" : ""}`}
-              style={style}
+              style={{ ...place, backgroundColor: fill(n) }}
               onPointerMove={pointAt(n)}
               onPointerDown={pointAt(n)}
               data-testid={`alloc-${n.key}`}

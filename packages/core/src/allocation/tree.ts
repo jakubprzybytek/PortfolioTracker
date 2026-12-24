@@ -69,7 +69,7 @@ const node = (key: string, name: string, assetClass?: AssetClass): AllocationNod
 
 /** The latest snapshot's positions and the cash of fully tracked accounts (as in the totals), as a tree. */
 export function allocationTree(snapshot: Pick<SnapshotItem, "holdings" | "totals" | "accounts">, labels: Record<string, InstrumentLabels> = {}): AllocationNode {
-  const root = node("", "Everything");
+  const root = node("", "All");
   const put = (assetClass: AssetClass, groups: string[], id: string, name: string, asset: AllocationAsset, value: number, position?: { key: string; cost: number; income: number }) => {
     const add = (n: AllocationNode) => {
       n.value += value;
