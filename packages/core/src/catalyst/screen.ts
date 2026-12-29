@@ -6,7 +6,7 @@
 import { z } from "zod";
 import type { InterestPeriod } from "../bonds/couponPeriods.ts";
 import { INTEREST_TAX } from "../bonds/couponPeriods.ts";
-import { irr, netOfTax, periodFlows, yearlyCouponFlows, yearsBetween, type BondFlow } from "../bonds/yield.ts";
+import { buyersFlows, irr, netOfTax, periodFlows, yearlyCouponFlows, yearsBetween, type BondFlow } from "../bonds/yield.ts";
 import { addDays, type IsoDate } from "../dates.ts";
 import { DEFAULT_ASSUMPTIONS, DEFAULT_COMMISSION, nbpRateFromOffers, nearestOffer, retailOfferYield, type HoldSellAssumptions } from "../holdsell/holdSell.ts";
 import type { RetailTerms } from "../mf/retailRates.ts";
@@ -275,7 +275,7 @@ export function screenRow(input: ScreenInput): ScreenRow {
   const price = (nominal * last.close) / 100 + accrued;
   const commission = a.commission ?? DEFAULT_COMMISSION;
   const cost = price * (1 + commission);
-  const flows = got.flows.filter((f) => f.date > settle).map((f) => ({ t: yearsBetween(settle, f.date), gross: f.perBond, net: netOfTax(f, cost, INTEREST_TAX) }));
+  const flows = buyersFlows(got.flows, settle, last.accruedInterest, base.period).filter((f) => f.date > settle).map((f) => ({ t: yearsBetween(settle, f.date), gross: f.perBond, net: netOfTax(f, cost, INTEREST_TAX) }));
   base.yieldGross = irr(cost, flows.map((f) => ({ t: f.t, amount: f.gross })));
   base.yieldNet = irr(cost, flows.map((f) => ({ t: f.t, amount: f.net })));
   base.projected = got.floating || !!got.extended;
@@ -326,6 +326,6 @@ export function sessionPremium(input: { bond: CatalystBondItem; terms?: Catalyst
   const curve = curveAt(input.fixedCurve, years);
   if (curve === null) return null;
   const price = (nominal * s.close) / 100 + (s.accruedInterest ?? 0);
-  const flows = got.flows.filter((f) => f.date > settle).map((f) => ({ t: yearsBetween(settle, f.date), amount: f.perBond }));
+  const flows = buyersFlows(got.flows, settle, s.accruedInterest, currentPeriod(input.coupons, settle)).filter((f) => f.date > settle).map((f) => ({ t: yearsBetween(settle, f.date), amount: f.perBond }));
   return { premium: round(irr(price, flows) - curve), basis: "fixed-curve" };
 }

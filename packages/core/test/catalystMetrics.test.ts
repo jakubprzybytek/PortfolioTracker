@@ -17,6 +17,11 @@ describe("curves", () => {
     expect(fixedYield({ maturity: "2027-11-10", close: 95, rate: null, accruedInterest: 0, nominal: 1000 }, "2026-11-10")).toBeCloseTo(1 / 0.95 - 1, 3);
   });
 
+  it("a treasury coupon days off with no accrued interest is the seller's (DS1030, 2026-10-21)", () => {
+    const y = fixedYield({ maturity: "2030-10-25", close: 100, rate: 0.05, accruedInterest: 0, nominal: 1000 }, "2026-10-23");
+    expect(y).toBeCloseTo(0.05, 3);
+  });
+
   it("the fixed curve: DS/PS/WS/OK only, by years, nothing under three months", () => {
     const q = (code: string, maturity: string, close: number, rate: number | null) => ({ code, maturity, close, rate, accruedInterest: 0, nominal: 1000 });
     const points = fixedCurve([q("DS0432", "2032-04-25", 82, 0.0175), q("OK1226", "2026-12-25", 99.5, null), q("WZ0330", "2030-03-25", 97, 0.0388), q("PS0130", "2030-01-25", 100, 0.05), q("KRU0829", "2029-08-01", 101, 0.08)], "2026-11-06");
@@ -122,6 +127,22 @@ describe("screenRow", () => {
     expect(currentPeriod(ps, "2030-01-01")).toBeNull();
     const b = bond({ code: "FIX1129" });
     expect(screenRow(input({ bond: b, terms: terms(b, { kind: "FIXED", rate: 0.06 }), coupons: ps, sessions: sessions(b, 100) })).period?.start).toBe("2026-11-09");
+  });
+
+  it("past the record day the running coupon is the seller's: left out of the yield, unless accrued interest is charged", () => {
+    const b = bond({ code: "REC1129" });
+    const settle = settlementDate(DATE); // 2026-11-09
+    // The running period's coupon is paid 2026-11-16; its record day is just before the settlement.
+    const running = { isin: b.isin, start: "2025-11-16", end: "2026-11-16", paymentDate: "2026-11-16", rate: 0.06, datesSource: "obligacje.pl" as const };
+    const later = yearly(b.isin, 0.06).filter((p) => p.start >= settle).map((p) => ({ ...p, start: p.start === "2026-11-09" ? "2026-11-16" : p.start }));
+    const row = (recordDate: string, accruedInterest: number) =>
+      screenRow(input({ bond: b, terms: terms(b, { kind: "FIXED", rate: 0.06 }), coupons: [{ ...running, recordDate }, ...later], sessions: sessions(b, 100).map((s) => ({ ...s, accruedInterest })) }));
+    expect(row("2026-11-06", 0).yieldGross).toBeCloseTo(0.06, 2);
+    expect(row("2026-11-06", 0).premium).toBeCloseTo(0.01, 2);
+    // Settled on the record day, the buyer gets the coupon and pays for it; so too when the record day is wrong but
+    // the exchange still charges accrued interest.
+    expect(row(settle, 58.85).yieldGross).toBeCloseTo(0.06, 2);
+    expect(row("2026-11-06", 58.85).yieldGross).toBe(row(settle, 58.85).yieldGross);
   });
 
   it("below par with accrued interest: every coupon taxed in full, the gain at maturity over price + accrued interest", () => {

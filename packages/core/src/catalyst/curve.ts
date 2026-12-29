@@ -4,7 +4,7 @@
 
 import type { IsoDate } from "../dates.ts";
 import { settlementDate } from "../settlement.ts";
-import { irr, yearlyCouponFlows, yearsBetween } from "../bonds/yield.ts";
+import { buyersFlows, irr, yearlyCouponFlows, yearsBetween } from "../bonds/yield.ts";
 
 export interface CurvePoint {
   years: number;
@@ -33,7 +33,7 @@ const WZ_SERIES = /^WZ\d{4}$/;
 
 /** Yield to maturity before tax and commission: the clean price + accrued interest against coupons and the nominal. */
 export function fixedYield(q: Pick<TreasuryQuote, "maturity" | "close" | "rate" | "accruedInterest" | "nominal">, settle: IsoDate): number {
-  const flows = yearlyCouponFlows(q.nominal, q.rate ?? 0, q.maturity, settle);
+  const flows = buyersFlows(yearlyCouponFlows(q.nominal, q.rate ?? 0, q.maturity, settle), settle, q.accruedInterest);
   return irr((q.nominal * q.close) / 100 + q.accruedInterest, flows.map((f) => ({ t: yearsBetween(settle, f.date), amount: f.perBond })));
 }
 

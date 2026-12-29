@@ -35,6 +35,20 @@ export function parseCoupon(text: string): Coupon {
   return { kind: "OTHER" };
 }
 
+/**
+ * Coupons obligacje.pl publishes wrongly, by ISIN: applied when terms are read, while the page still says `published`
+ * (the stored text stays as published). Each needs the issuer's own document.
+ */
+const COUPON_CORRECTIONS: Record<string, { published: string; correct: string }> = {
+  // DEK0230: "WIBOR 6M powiększony o marżę", paid every 6 months (Dekpol's half-year report H1 2026, series O).
+  PLDEKPL00180: { published: "zmienne WIBOR 3M + 2.5%", correct: "zmienne WIBOR 6M + 2.5%" },
+};
+
+export function correctedTerms<T extends Pick<CatalystTermsItem, "isin" | "coupon" | "couponText">>(terms: T): T {
+  const c = COUPON_CORRECTIONS[terms.isin];
+  return c && terms.couponText === c.published ? { ...terms, couponText: c.correct, coupon: parseCoupon(c.correct) } : terms;
+}
+
 /** Segments whose bonds the terms job reads; treasury bonds only for the floating series (WZ, NZ: their margins). */
 const READ_SEGMENTS = new Set<CatalystBondItem["segment"]>(["corporate", "convertible", "bank", "mortgage-covered", "public-covered", "cooperative", "municipal"]);
 const SEGMENT_ORDER: CatalystBondItem["segment"][] = ["corporate", "convertible", "bank", "mortgage-covered", "public-covered", "cooperative", "treasury", "municipal"];

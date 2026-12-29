@@ -70,6 +70,24 @@ export function periodFlows(
   return { flows, maturity };
 }
 
+/** Without a known record day, a coupon this near with no accrued interest to pay is taken as the seller's. */
+const EX_COUPON_DAYS = 14;
+
+/**
+ * `flows` (oldest first) as a buyer settling on `settle` gets them. After the record day the running period's coupon
+ * goes to the seller, and the exchange charges no accrued interest: that coupon is left out. While accrued interest is
+ * charged the buyer gets the coupon, whatever the record day says (VID0730's was listed a day early, 2026-12-28).
+ * `period`: the one whose coupon is still to be paid (none for the treasury's yearly coupons: then only a coupon at
+ * most two weeks off counts, so that a new period's first day isn't mistaken for the old one's end).
+ */
+export function buyersFlows(flows: BondFlow[], settle: IsoDate, accrued: number | null, period?: { recordDate?: IsoDate; paymentDate: IsoDate } | null): BondFlow[] {
+  if (accrued) return flows;
+  const next = flows.find((f) => f.kind === "coupon" && f.date > settle);
+  if (!next || (period && period.paymentDate !== next.date)) return flows;
+  const sellers = period?.recordDate ? settle > period.recordDate : daysBetween(settle, next.date) <= EX_COUPON_DAYS;
+  return sellers ? flows.filter((f) => f !== next) : flows;
+}
+
 /** The flows of one bond paying `coupon` (a fraction of `nominal`) yearly on its maturity's day, after `today`. */
 export function yearlyCouponFlows(nominal: number, coupon: number, maturity: IsoDate, today: IsoDate): BondFlow[] {
   const flows: BondFlow[] = [];

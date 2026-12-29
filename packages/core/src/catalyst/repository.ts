@@ -7,6 +7,7 @@ import type { IsoDate } from "../dates.ts";
 import { JobRunStore } from "../db/jobRuns.ts";
 import type { InterestPeriod } from "../bonds/couponPeriods.ts";
 import { catalystKeys, type CatalystBondItem, type CatalystCouponItem, type CatalystAnalysisItem, type CatalystCollectedFiguresItem, type CatalystChecklistItem, type CatalystDocumentItem, type CatalystPaymentEventItem, type CatalystEntityItem, type CatalystEventItem, type CatalystFilingItem, type CatalystKnownItem, type CatalystYearItem, type CatalystExitsNowItem, type CatalystLinkItem, type CatalystMarkingItem, type CatalystNameItem, type CatalystCurveItem, type CatalystPremiumsItem, type CatalystPremiumIndexItem, type CatalystDayItem, type CatalystQuoteDayItem, type CatalystQuoteItem, type CatalystScreenItem, type CatalystSessionItem, type CatalystTermsItem, type CatalystScheduleItem } from "./items.ts";
+import { correctedTerms } from "./terms.ts";
 import type { ScreenRow } from "./screen.ts";
 import type { FinancialYear } from "./financials.ts";
 import type { BondPremiums, PremiumIndex } from "./premiums.ts";
@@ -239,11 +240,11 @@ export class CatalystRepository {
 
   /** Every bond's terms (one query on the index). */
   listTerms(): Promise<CatalystTermsItem[]> {
-    return this.queryAll<CatalystTermsItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "TERMS" } });
+    return this.queryAll<CatalystTermsItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "TERMS" } }).then((ts) => ts.map(correctedTerms));
   }
 
   getTerms(isin: string): Promise<CatalystTermsItem | undefined> {
-    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.terms(isin) })).then((r) => r.Item as CatalystTermsItem | undefined);
+    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.terms(isin) })).then((r) => (r.Item ? correctedTerms(r.Item as CatalystTermsItem) : undefined));
   }
 
   async putTerms(item: Omit<CatalystTermsItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">): Promise<void> {

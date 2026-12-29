@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalystKeys, type CatalystBondItem, type CatalystTermsItem } from "../src/catalyst/items.ts";
-import { currentPeriodStart, parseCoupon, termsWork } from "../src/catalyst/terms.ts";
+import { correctedTerms, currentPeriodStart, parseCoupon, termsWork } from "../src/catalyst/terms.ts";
 
 describe("parseCoupon", () => {
   it("reads floating, fixed and zero-coupon terms as obligacje.pl writes them", () => {
@@ -77,5 +77,16 @@ describe("currentPeriodStart", () => {
     ];
     expect(currentPeriodStart(periods, "2026-11-06")).toBe("2026-08-12");
     expect(currentPeriodStart(periods, "2026-11-12")).toBeUndefined();
+  });
+});
+
+describe("correctedTerms", () => {
+  const dek = { isin: "PLDEKPL00180", couponText: "zmienne WIBOR 3M + 2.5%", coupon: parseCoupon("zmienne WIBOR 3M + 2.5%") };
+  it("corrects a coupon known to be published wrongly, only while the page still says so", () => {
+    expect(correctedTerms(dek)).toMatchObject({ couponText: "zmienne WIBOR 6M + 2.5%", coupon: { kind: "FLOATING", base: "WIBOR 6M", margin: 0.025 } });
+    const changed = { ...dek, couponText: "zmienne WIBOR 6M + 2.6%" };
+    expect(correctedTerms(changed)).toBe(changed);
+    const other = { ...dek, isin: "PLOTHER00001" };
+    expect(correctedTerms(other)).toBe(other);
   });
 });
