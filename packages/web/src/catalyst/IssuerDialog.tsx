@@ -10,6 +10,7 @@ import { useApi } from "../useApi.ts";
 import { TrackTab } from "./BondPanel.tsx";
 import { EventPricesTab } from "./EventPrices.tsx";
 import { ARROW, ARROW_LABEL, DIMENSIONS, RULE_SETS, SIGNAL_LABEL } from "./issuer.tsx";
+import { groupName } from "./filters.ts";
 import { pct, pp, webHref } from "./labels.ts";
 import { LiquidityDots } from "./parts.tsx";
 import { lineShapes } from "./statementTree.ts";
@@ -95,6 +96,9 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
   const ai = c?.aiAnalysis.on ?? false;
   const own = rows.filter((r) => r.entityId === entityId);
   const latest = d?.analyses[0];
+  // The group whose reports judge it, or the issuers it stands behind.
+  const group = own[0] && groupName(own[0]);
+  const issuers = [...new Set(rows.filter((r) => r.groupId === entityId && r.entityId !== entityId).map((r) => r.issuerShort ?? r.issuer ?? ""))].filter(Boolean);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click outside the dialog closes it; Escape does the same from the keyboard
@@ -105,7 +109,7 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
             <h2 data-testid="issuer-name">{c?.shortName ?? (detail.loading ? "Loading…" : entityId)}</h2>
             {c && (
               <p className="muted cat-facts">
-                {[c.legalName, c.country, c.krs && `KRS ${c.krs}`, c.lei && `LEI ${c.lei}`, c.industry].filter(Boolean).join(" · ")}
+                {[c.legalName, c.country, c.krs && `KRS ${c.krs}`, c.lei && `LEI ${c.lei}`, c.industry, group && `group: ${group}`, issuers.length > 0 && `group of ${issuers.join(", ")}`].filter(Boolean).join(" · ")}
                 {a && ` · ${RULE_SETS[a.ruleSet] ?? a.ruleSet} rules`}
                 {a?.scorecard?.confidence && ` · ${a.scorecard.confidence.level} confidence`}
               </p>

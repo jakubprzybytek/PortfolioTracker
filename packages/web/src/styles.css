@@ -1351,6 +1351,8 @@ tr.outside:hover td { opacity: 0.85; }
 .cat-toggle-dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; flex: none; }
 .cat-toggle.on .cat-toggle-dot { background: currentColor; }
 .filters .cat-companies-found .muted { margin-left: auto; white-space: nowrap; }
+.cat-companies-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cat-also { color: var(--muted); }
 .cat-period-now { margin: 0 0 8px; padding: 10px 12px 0; }
 .cat-period-now > p { margin: 6px 0 0; }
 

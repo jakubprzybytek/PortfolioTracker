@@ -13,8 +13,8 @@ import { useApi } from "../useApi.ts";
 import { useNarrow } from "../useNarrow.ts";
 import type { BondRow, Screen } from "./types.ts";
 import { FLAG_LABEL, FLAG_TITLE, SEGMENTS, SORT_KEYS, baseOf, couponLabel, liquidityTitle, pct, pp, sortValue } from "./labels.ts";
-import { FILTER_KEYS, LIQUIDITY, MATURITIES, MIN_PREMIUM, MIN_YIELD, NOMINALS, companyList, companyName, companyParam, inList, matches, opt, toggleCompany } from "./filters.ts";
-import { CompaniesFilter, companiesOf } from "./CompaniesFilter.tsx";
+import { FILTER_KEYS, LIQUIDITY, MATURITIES, MIN_PREMIUM, MIN_YIELD, NOMINALS, companiesOf, companyKey, companyLabel, companyList, companyName, companyParam, groupName, inList, matches, opt, toggleCompany } from "./filters.ts";
+import { CompaniesFilter } from "./CompaniesFilter.tsx";
 import { BondTitle, LiquidityDots, PeriodBar } from "./parts.tsx";
 import { YieldChart } from "./YieldChart.tsx";
 import { BondPanel } from "./BondPanel.tsx";
@@ -66,7 +66,9 @@ export function CatalystView({ params, setParams }: { params: Record<string, str
     setParams({ ...params, co: companyParam(next), cm: next.length ? params["cm"] : undefined });
   };
   const companyTitle = (r: BondRow) => {
-    const name = companyName(r);
+    // A group's button acts on all its issuers: name them.
+    const c = companies.find((x) => x.key === companyKey(r));
+    const name = c ? companyLabel(c) : companyName(r);
     if (out) return `Hide ${name}'s bonds in this view`;
     if (inList(r, list)) return `${name} is in this view's companies: click to take it off`;
     return list.length ? `Add ${name} to this view's companies` : `Show only ${name}'s bonds (this view's companies)`;
@@ -226,7 +228,7 @@ export function CatalystView({ params, setParams }: { params: Record<string, str
                       </span>
                     ))}
                 </td>
-                <td className="left cat-issuer" title={[r.issuerLegal ?? r.issuer, r.industry].filter(Boolean).join(" · ")}>
+                <td className="left cat-issuer" title={[r.issuerLegal ?? r.issuer, groupName(r) && `group: ${groupName(r)}`, r.industry].filter(Boolean).join(" · ")}>
                   {r.entityId ? (
                     <button
                       type="button"
@@ -241,6 +243,12 @@ export function CatalystView({ params, setParams }: { params: Record<string, str
                     </button>
                   ) : (
                     (r.issuer ?? <span className="muted">–</span>)
+                  )}
+                  {groupName(r) && (
+                    <span className="muted" data-testid="catalyst-group">
+                      {" · "}
+                      {groupName(r)}
+                    </span>
                   )}
                   {companyName(r) && (
                     <button

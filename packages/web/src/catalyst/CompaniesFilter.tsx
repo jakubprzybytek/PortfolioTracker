@@ -3,29 +3,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { matchesAny } from "../Filters.tsx";
 import { Icon } from "../Icons.tsx";
-import type { BondRow } from "./types.ts";
-import { companyKey, companyList, companyName, companyParam } from "./filters.ts";
-
-export interface Company {
-  key: string;
-  name: string;
-  bonds: number;
-}
-
-/** Every company in the table, by the key a view lists it under, with its name and how many bonds it has. */
-export function companiesOf(rows: BondRow[]): Company[] {
-  const by = new Map<string, Company>();
-  for (const r of rows) {
-    const key = companyKey(r);
-    if (!key) continue;
-    const c = by.get(key) ?? { key, name: companyName(r), bonds: 0 };
-    // A group's own bond names it better than its vehicle's.
-    if (r.entityId === key && r.issuerShort) c.name = r.issuerShort;
-    c.bonds++;
-    by.set(key, c);
-  }
-  return [...by.values()].sort((a, b) => a.name.localeCompare(b.name, "pl"));
-}
+import { type Company, companyList, companyParam } from "./filters.ts";
 
 export function CompaniesFilter({ companies, params, setParams }: { companies: Company[]; params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
   const [open, setOpen] = useState(false);
@@ -34,10 +12,12 @@ export function CompaniesFilter({ companies, params, setParams }: { companies: C
   const search = useRef<HTMLInputElement>(null);
   const list = companyList(params);
   const out = params["cm"] === "out";
-  const nameOf = useMemo(() => new Map(companies.map((c) => [c.key, c.name])), [companies]);
+  // A list may also hold an issuer's own id ("Show in the bonds table") rather than its group's.
+  const nameOf = useMemo(() => new Map(companies.flatMap((c) => [...c.members, [c.key, c.name] as const])), [companies]);
+  const alsoOf = useMemo(() => new Map(companies.map((c) => [c.key, c.also.join(", ")])), [companies]);
   const label = (k: string) => nameOf.get(k) ?? (k.startsWith("n:") ? k.slice(2) : k);
   const setList = (next: string[]) => setParams({ ...params, co: companyParam(next), cm: next.length ? params["cm"] : undefined, peek: undefined });
-  const found = q.trim() ? companies.filter((c) => !list.includes(c.key) && matchesAny(q, c.name)).slice(0, 8) : [];
+  const found = q.trim() ? companies.filter((c) => !list.includes(c.key) && matchesAny(q, c.name, ...c.search)).slice(0, 8) : [];
 
   useEffect(() => {
     if (!open) return;
@@ -77,7 +57,10 @@ export function CompaniesFilter({ companies, params, setParams }: { companies: C
             <ul className="cat-companies-list" data-testid="catalyst-co-list">
               {list.map((k) => (
                 <li key={k}>
-                  <span>{label(k)}</span>
+                  <span>
+                    {label(k)}
+                    {alsoOf.get(k) && <span className="muted"> {alsoOf.get(k)}</span>}
+                  </span>
                   <button type="button" className="icon-button" onClick={() => setList(list.filter((x) => x !== k))} title={`Remove ${label(k)}`} aria-label={`Remove ${label(k)}`} data-testid="catalyst-co-remove">
                     <Icon name="close" size={14} />
                   </button>
@@ -100,7 +83,12 @@ export function CompaniesFilter({ companies, params, setParams }: { companies: C
                     }}
                     data-testid="catalyst-co-add"
                   >
-                    <Icon name="plus" size={14} /> {c.name} <span className="muted">{c.bonds === 1 ? "1 bond" : `${c.bonds} bonds`}</span>
+                    <Icon name="plus" size={14} />
+                    <span className="cat-companies-name" title={[c.name, ...c.also].join(", ")}>
+                      {c.name}
+                      {c.also.length > 0 && <span className="cat-also"> {c.also.join(", ")}</span>}
+                    </span>{" "}
+                    <span className="muted">{c.bonds === 1 ? "1 bond" : `${c.bonds} bonds`}</span>
                   </button>
                 </li>
               ))}

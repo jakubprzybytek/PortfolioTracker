@@ -40,7 +40,7 @@ export function FilterText({ label, value, onChange, testId, placeholder = "Name
   );
 }
 
-const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/Ł/g, "L").toLowerCase();
+export const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/Ł/g, "L").toLowerCase();
 /** Whether an instrument matches the free-text filter (empty: everything). */
 export const matchesText = (text: string, i: { code: string; name: string }) => matchesAny(text, i.code, i.name);
 /** Whether any of the fields contains the free text (case and Polish accents ignored; empty text: everything). */

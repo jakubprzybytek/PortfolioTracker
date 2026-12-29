@@ -2116,6 +2116,26 @@ test.describe("catalyst view", () => {
     await expect(page).not.toHaveURL(/co=/);
   });
 
+  test("a group is found by its issuers' names, and hiding one of them says which others go with it", async ({ page }) => {
+    const [kruk, abc] = screen.rows;
+    const group = { groupId: "LEI:GROUP", groupShort: "Granbero" };
+    const rowsWithGroup = [kruk, { ...abc, ...group, isin: "PLG1", code: "GHE1", entityId: "1", issuerShort: "Ghelamco Invest", issuer: "Ghelamco Invest Sp. z o.o." }, { ...abc, ...group, isin: "PLG2", code: "KEM1", entityId: "2", issuerShort: "Kemberton", issuer: "Kemberton Sp. z o.o." }];
+    await page.route("**/catalyst/bonds", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ...screen, rows: rowsWithGroup }) }));
+    await page.goto("/#/catalyst?co=0000533217&cm=out");
+    const rows = page.getByTestId("catalyst-table").locator("tbody tr");
+    await expect(rows).toHaveCount(2);
+    const ghelamco = rows.filter({ hasText: "GHE1" });
+    await expect(ghelamco.getByTestId("catalyst-group")).toContainText("Granbero");
+    await expect(ghelamco.getByTestId("catalyst-co-toggle")).toHaveAttribute("title", "Hide Granbero (Ghelamco Invest, Kemberton)'s bonds in this view");
+    await page.getByTestId("catalyst-co").click();
+    await page.getByTestId("catalyst-co-search").fill("ghelamco");
+    await expect(page.getByTestId("catalyst-co-add")).toContainText("Granbero Ghelamco Invest, Kemberton");
+    await page.screenshot({ path: "test-results/catalyst-group.png" });
+    await page.getByTestId("catalyst-co-add").click();
+    await expect(page.getByTestId("catalyst-co-list")).toContainText("Granbero Ghelamco Invest, Kemberton");
+    await expect(rows.filter({ hasText: /GHE1|KEM1/ })).toHaveCount(0);
+  });
+
   test("a bond's drawer is over the sticky filters, except while a filter is being used", async ({ page }) => {
     // A short window with the drawer pulled up high: it reaches up over the filters.
     await page.setViewportSize({ width: 1333, height: 500 });

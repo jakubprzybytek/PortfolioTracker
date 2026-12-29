@@ -106,11 +106,25 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
       });
   }, [entities.data, screen.data, work.data, params["listed"]]);
 
+  const names = useMemo(() => new Map((entities.data?.entities ?? []).map((e) => [e.entityId, e.shortName])), [entities.data]);
+  // A company's group, or the issuers of a group: found by either name.
+  const groupOf = (c: CompanyListItem) => (c.financialsEntityId ? names.get(c.financialsEntityId) : undefined);
+  const related = useMemo(() => {
+    const by = new Map<string, string[]>();
+    const add = (id: string, name: string | undefined) => name && by.set(id, [...(by.get(id) ?? []), name]);
+    for (const e of entities.data?.entities ?? []) {
+      if (!e.financialsEntityId) continue;
+      add(e.entityId, names.get(e.financialsEntityId));
+      add(e.financialsEntityId, e.shortName);
+    }
+    return by;
+  }, [entities.data, names]);
+
   const shown = useMemo(() => {
     const p = params;
     const filtered = all.filter(
       (r) =>
-        (!p["q"] || matchesAny(p["q"], r.c.shortName, r.c.legalName, r.c.krs, r.c.lei, ...r.c.names, ...r.bonds.map((b) => b.code))) &&
+        (!p["q"] || matchesAny(p["q"], r.c.shortName, r.c.legalName, r.c.krs, r.c.lei, ...r.c.names, ...(related.get(r.c.entityId) ?? []), ...r.bonds.map((b) => b.code))) &&
         (!p["ai"] || (p["ai"] === "on") === r.c.aiAnalysis.on) &&
         (!p["ind"] || r.c.industry === p["ind"]) &&
         (!p["rule"] || r.signals?.ruleSet === p["rule"]) &&
@@ -120,13 +134,12 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
         (!p["work"] || (p["work"] === "you" ? r.work.some((w) => w.who === "you") : r.work.length > 0)),
     );
     return sortRows(sortRows(filtered, DEFAULT_SORT, value), sort, value);
-  }, [all, params, sort]);
+  }, [all, params, sort, related]);
 
   const industries = useMemo(() => opt(all.map((r) => r.c.industry ?? "").filter(Boolean)), [all]);
   const rules = useMemo(() => opt(all.map((r) => r.signals?.ruleSet ?? "").filter(Boolean), (v) => RULE_SETS[v] ?? v), [all]);
   const active = ["q", "listed", "ai", "ind", "rule", "sc", "conf", "state", "work"].filter((k) => params[k]).length;
   const scope = params["listed"] === "none" ? "companies without listed bonds" : params["listed"] === "all" ? "companies" : "companies with listed bonds";
-  const names = useMemo(() => new Map((entities.data?.entities ?? []).map((e) => [e.entityId, e.shortName])), [entities.data]);
   const checklist = params["tab"] === "checklist";
   const closeDialog = useCallback(() => setParams({ ...params, issuer: undefined, itab: undefined }), [params, setParams]);
 
@@ -191,7 +204,7 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
             <li key={r.c.entityId} data-testid="issuers-row">
               <button type="button" className="cat-row" onClick={() => setParams({ ...params, issuer: r.c.entityId })}>
                 <div className="cat-line">
-                  <strong>{r.c.shortName}</strong> <span className="muted">{r.c.industry ?? ""}</span>
+                  <strong>{r.c.shortName}</strong> <span className="muted">{[groupOf(r.c), r.c.industry].filter(Boolean).join(" · ")}</span>
                 </div>
                 <div className="cat-line">{r.bonds.length ? <IssuerSignalsCell ai={r.c.aiAnalysis.on} signals={r.signals} /> : <NoListedBonds />}</div>
                 {r.bonds.length > 0 && (
@@ -229,6 +242,7 @@ export function IssuersView({ params, setParams }: { params: Record<string, stri
               <tr key={r.c.entityId} className="clickable" onClick={() => setParams({ ...params, issuer: r.c.entityId })} data-testid="issuers-row" data-entity={r.c.entityId}>
                 <td className="left cat-issuer" title={[r.c.legalName, r.c.krs && `KRS ${r.c.krs}`, r.c.lei && `LEI ${r.c.lei}`].filter(Boolean).join(" · ")}>
                   <strong>{r.c.shortName}</strong>
+                  {groupOf(r.c) && <span className="muted"> · {groupOf(r.c)}</span>}
                 </td>
                 {/* biome-ignore lint/a11y/useKeyWithClickEvents: only stops the row's click; the checkbox has its own keyboard handling */}
                 <td className="left" onClick={(e) => e.stopPropagation()}>
