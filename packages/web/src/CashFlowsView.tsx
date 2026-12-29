@@ -1,55 +1,160 @@
-import { Fragment, useState } from "react";
-import { Bar, CartesianGrid, ComposedChart, LabelList, Rectangle, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { CashFlowReport, CashFlowRow, YearCashFlows } from "@portfolio/core";
-import { API_URL, apiSend } from "./api.ts";
+import type { CashFlowReport, CashFlowRow, MoneyFlow } from "@portfolio/core";
+import { BalancePanel } from "./cashflows/BalancePanel.tsx";
+import { MONEY_COLORS, type MoneyKey } from "./cashflows/balance.ts";
+import { FeedPanel, type Feed } from "./cashflows/FeedPanel.tsx";
+import { FlowTable, type FlowRow } from "./cashflows/FlowTable.tsx";
+import { YearStrips, type Strip } from "./cashflows/YearStrips.tsx";
+import { CLASS_LABELS } from "./Allocation.tsx";
+import { today } from "./format.ts";
 import { LimitsPanel } from "./Limits.tsx";
-import { fmtCompact, fmtInt, fmtPln, fmtTime, signClass, today } from "./format.ts";
-import { ChartBusy, ChartPlaceholder, SkeletonRows } from "./Placeholders.tsx";
-import { stepTicks } from "./ticks.ts";
+import { ChartPlaceholder } from "./Placeholders.tsx";
+import { toHash } from "./route.ts";
 import { useApi } from "./useApi.ts";
-import { chartMargin, narrowYAxis, useNarrow } from "./useNarrow.ts";
 
 export interface CashFlowsResponse extends CashFlowReport {
-  /** The spreadsheet feed's token: when it was made and last used (the token itself is shown only when made). */
-  feed: { createdAt: string; lastUsedAt: string | null } | null;
+  /** Where the money came from and went, by asset class (over all accounts, or the one asked for). */
+  money: MoneyFlow;
+  feed: Feed;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** Whole złoty in the grid (the exact amount in its tooltip), empty for nothing. */
-const cell = (v: number) => (v === 0 ? "" : fmtInt(Math.round(v)));
+const TOTAL = "total";
+const CASH_LABEL = "Kept in cash";
+const negate = (m: number[]) => m.map((v) => (v ? -v : 0));
 
-/** The feed's URL for IMPORTDATA: on the site's own domain (the Router passes /api to the API). */
-export const feedUrl = (token: string, year: string) => {
-  const url = new URL(`${API_URL}/feeds/cash-flows.csv`, window.location.origin);
-  url.searchParams.set("year", year);
-  url.searchParams.set("token", token);
-  return url.toString();
-};
+/** An account's row: deposits less withdrawals, folding out into the two. */
+const accountRow = (id: string, name: string, r: CashFlowRow, more?: FlowRow["more"]): FlowRow => ({
+  id,
+  name,
+  color: MONEY_COLORS.deposits,
+  net: r.net,
+  total: r.totals.net,
+  parts: [
+    { id: "deposits", label: "Deposits", net: r.deposits, total: r.totals.deposits },
+    { id: "withdrawals", label: "Withdrawals", net: negate(r.withdrawals), total: r.totals.withdrawals ? -r.totals.withdrawals : 0 },
+  ],
+  more,
+});
+
+/** Shares, bonds, other (the classes with any money ever), cash; the total folds out into where the money came from. */
+function classRows(m: MoneyFlow): { rows: FlowRow[]; total: FlowRow } {
+  const used = m.classes.filter((c) => c.totals.bought || c.totals.sold || m.byYear.some((y) => y[c.assetClass]));
+  const rows: FlowRow[] = used.map((c) => ({
+    id: c.assetClass,
+    name: CLASS_LABELS[c.assetClass],
+    color: MONEY_COLORS[c.assetClass],
+    dot: true,
+    net: c.net,
+    total: c.total,
+    parts:
+      c.instruments.length === 0
+        ? []
+        : [
+            { id: "bought", label: "Bought", title: "Fees included", net: c.bought, total: c.totals.bought },
+            { id: "sold", label: "Sold or redeemed", title: "After fees", net: negate(c.sold), total: c.totals.sold ? -c.totals.sold : 0 },
+            ...c.instruments.map((i) => ({ id: `instrument-${i.isin}`, label: i.code, title: i.name, net: i.net, total: i.total, href: toHash("instrument", { isin: i.isin }) })),
+          ],
+  }));
+  const moved = m.byYear.length > 0;
+  if (moved) rows.push({ id: "CASH", name: CASH_LABEL, color: MONEY_COLORS.CASH, dot: true, net: m.cash.net, total: m.cash.total, parts: [] });
+  const came = [
+    { id: "from-deposits", label: "Deposits less withdrawals", ...m.deposits },
+    { id: "from-income", label: "Coupons, dividends, interest", ...m.income },
+    { id: "from-costs", label: "Fees, tax, exchange difference", title: "Fees and taxes charged on their own, and currency exchanges against the NBP rate", ...m.costs },
+  ];
+  const net = m.cash.net.map((_, i) => came.reduce((s, c) => s + c.net[i]!, 0));
+  return { rows, total: { id: TOTAL, name: "Total", color: "", net, total: came.reduce((s, c) => s + c.total, 0), parts: came } };
+}
 
 /**
- * Cash flows (the sheet's "Wpłaty/wypłaty" tab): deposits and withdrawals per account and month of a year, in PLN at
- * the NBP rate of the day before; a row folds out into its deposits and withdrawals. Below, the link that serves the
- * same figures to a spreadsheet (IMPORTDATA).
+ * Cash flows: the chosen year's money, where it came from and where it went (two sides that balance), then every year
+ * and the year's months, by account (deposits and withdrawals) or by asset class (bought less sold), the latter for all
+ * accounts or one. By account also the IKE/IKZE limits and the link that serves the table to a spreadsheet.
  */
 export function CashFlowsView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
-  const thisYear = today().slice(0, 4);
-  const year = params["year"] ?? thisYear;
-  const data = useApi<CashFlowsResponse>("/cash-flows", { year });
-  const d = data.data?.year === Number(year) ? data.data : undefined;
-  const narrow = useNarrow();
-  const open = params["account"] ?? null;
-  const toggle = (a: string) => setParams({ ...params, account: open === a ? undefined : a });
-  const years = [...new Set([Number(thisYear), ...(data.data?.years ?? [])])].sort((a, b) => b - a);
+  const thisYear = Number(today().slice(0, 4));
+  const year = Number(params["year"] ?? thisYear);
+  const byClass = params["by"] === "class";
+  // By account, `account` is the row folded out; by class it's the filter, and `class` the row folded out.
+  const account = byClass ? params["account"] : undefined;
+  const open = (byClass ? params["class"] : params["account"]) ?? null;
+  const data = useApi<CashFlowsResponse>("/cash-flows", { year: String(year), account });
+  // While another year or account loads, the last one stays, dimmed.
+  const d = data.data;
+  const stale = d !== undefined && (d.year !== year || d.money.account !== (account ?? null));
+
+  const setYear = (y: number) => setParams({ ...params, year: y === thisYear ? undefined : String(y) });
+  const setLens = (by: "class" | undefined, row?: string) => setParams({ year: params["year"], by, [by ? "class" : "account"]: row });
+  const toggle = (id: string) => setParams({ ...params, [byClass ? "class" : "account"]: open === id ? undefined : id });
+  const pick = (key: MoneyKey) => {
+    if (key === "deposits" && !account) setLens(undefined, TOTAL);
+    else setParams({ year: params["year"], by: "class", account, class: key === "SHARES" || key === "BONDS" || key === "OTHER" ? key : TOTAL });
+  };
+
+  // Every year from the first with any money to this one, so the time axis has no holes.
+  const known = d ? (byClass ? d.money.byYear : d.byYear).map((y) => y.year) : [];
+  const first = Math.min(year, thisYear, ...known);
+  const years = Array.from({ length: Math.max(thisYear, year, ...known) - first + 1 }, (_, i) => first + i);
+  const pickable = [...new Set([thisYear, year, ...(d?.years ?? []), ...(d?.money.byYear.map((y) => y.year) ?? [])])].sort((a, b) => b - a);
+
+  const table = d && (byClass ? classRows(d.money) : undefined);
+  const rows =
+    table?.rows ??
+    d?.accounts.map((a) =>
+      accountRow(
+        a.account,
+        a.account,
+        a,
+        <button type="button" className="link" onClick={() => setParams({ year: params["year"], by: "class", account: a.account })} data-testid="cf-account-classes">
+          What this account's money went into →
+        </button>,
+      ),
+    );
+  const total = table?.total ?? (d && accountRow(TOTAL, "Total", d.total));
+
+  const perYear = <T extends { year: number }>(list: T[], value: (y: T) => number) => years.map((y) => list.filter((x) => x.year === y).map(value)[0] ?? 0);
+  const strips: Strip[] = !d
+    ? []
+    : byClass
+      ? classRows(d.money).rows.map((r) => ({ id: r.id, name: r.name, color: r.color, values: perYear(d.money.byYear, (y) => y[r.id as "SHARES"]) }))
+      : [{ id: "deposits", name: "Net deposits", color: MONEY_COLORS.deposits, values: perYear(d.byYear, (y) => y.net) }];
+  const detail = (y: number): [string, number][] => {
+    if (byClass) return strips.map((s) => [s.name, s.values[years.indexOf(y)] ?? 0]);
+    const r = d?.byYear.find((x) => x.year === y);
+    return [["Deposits", r?.deposits ?? 0], ["Withdrawals", r?.withdrawals ? -r.withdrawals : 0], ["Net", r?.net ?? 0]];
+  };
+  const hasYears = strips.some((s) => s.values.some((v) => v !== 0));
+  const missing = d && [...new Set([...(d.missingRates ?? []), ...(d.money.missingRates ?? [])])];
 
   return (
     <>
-      <header className="view-header">
+      <header className="view-header with-switch cf-header">
         <h2 className="view-title">Cash flows</h2>
-        <label className="cf-year">
+        {/* biome-ignore lint/a11y/useSemanticElements: a segmented control; a <fieldset> would bring its own box and legend */}
+        <span className="segmented view-switch" role="group" aria-label="Show by" data-testid="cf-by">
+          <button type="button" className={byClass ? "" : "active"} aria-pressed={!byClass} onClick={() => byClass && setLens(undefined)}>
+            By account
+          </button>
+          <button type="button" className={byClass ? "active" : ""} aria-pressed={byClass} onClick={() => !byClass && setLens("class")}>
+            By asset class
+          </button>
+        </span>
+        {byClass && (
+          <label className="cf-pick cf-pick-account">
+            <span className="muted">Account</span>
+            <select value={account ?? ""} onChange={(e) => setParams({ ...params, account: e.target.value || undefined })} data-testid="cf-account">
+              <option value="">All accounts</option>
+              {[...new Set([...(d?.money.accounts ?? []), ...(account ? [account] : [])])].map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="cf-pick">
           <span className="muted">Year</span>
-          <select value={year} onChange={(e) => setParams({ year: e.target.value === thisYear ? undefined : e.target.value })} data-testid="cf-year">
-            {years.map((y) => (
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))} data-testid="cf-year">
+            {pickable.map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
@@ -57,356 +162,55 @@ export function CashFlowsView({ params, setParams }: { params: Record<string, st
           </select>
         </label>
       </header>
-      <p className="muted hs-intro">
-        Money paid into and taken out of each account, per month: a row folds out into deposits and withdrawals. In PLN, another currency at the NBP rate of the day
-        before. Transfers between your own accounts count on both sides.
-      </p>
       {data.error && <p className="error callout">{data.error}</p>}
-      {d?.missingRates && <p className="error callout">No NBP rate for: {d.missingRates.join("; ")}. Those months are incomplete.</p>}
+      {missing && missing.length > 0 && <p className="error callout">No NBP rate for: {missing.join("; ")}. Those months are incomplete.</p>}
 
-      <section className="panel cf-years">
-        <h3>Net deposits per year</h3>
-        <YearsChart years={data.data?.byYear ?? []} selected={Number(year)} thisYear={Number(thisYear)} loading={data.loading} onSelect={(y) => setParams({ year: y === Number(thisYear) ? undefined : String(y) })} />
-      </section>
-
-      <LimitsPanel />
-
-      {narrow ? (
-        <ul className="hs-list panel" data-testid="cf-table">
-          {!d && data.loading && <li className="muted">Loading…</li>}
-          {d && <NarrowRow name="Total" row={d.total} total open={open === "Total"} onToggle={() => toggle("Total")} />}
-          {d?.accounts.map((a) => <NarrowRow key={a.account} name={a.account} row={a} open={open === a.account} onToggle={() => toggle(a.account)} />)}
-          {d && d.accounts.length === 0 && <li className="muted">No deposits or withdrawals in {year}.</li>}
-        </ul>
-      ) : (
-        <div className="table-wrap">
-          <table className="static compact cf-table" data-testid="cf-table">
-            <thead>
-              <tr>
-                <th className="left">Account</th>
-                {MONTHS.map((m) => (
-                  <th key={m}>{m}</th>
-                ))}
-                <th>{year}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!d && data.loading && <SkeletonRows rows={6} cols={14} />}
-              {d?.accounts.map((a) => {
-                const isOpen = open === a.account;
-                return (
-                  <Fragment key={a.account}>
-                    <tr className={`clickable${isOpen ? " selected" : ""}`} onClick={() => toggle(a.account)} aria-expanded={isOpen} data-testid="cf-row" data-account={a.account}>
-                      <td className="left">
-                        <span className="caret" aria-hidden>
-                          {isOpen ? "▾" : "▸"}
-                        </span>{" "}
-                        {a.account}
-                      </td>
-                      <MonthCells values={a.net} signed />
-                      <td className={signClass(a.totals.net)} title={fmtPln(a.totals.net)} data-testid="cf-year-net">
-                        {fmtInt(Math.round(a.totals.net))}
-                      </td>
-                    </tr>
-                    {isOpen && (
-                      <>
-                        <tr className="sale-pair" data-testid="cf-deposits">
-                          <td className="left">└ deposits</td>
-                          <MonthCells values={a.deposits} />
-                          <td title={fmtPln(a.totals.deposits)}>{cell(a.totals.deposits)}</td>
-                        </tr>
-                        <tr className="sale-pair" data-testid="cf-withdrawals">
-                          <td className="left">└ withdrawals</td>
-                          <MonthCells values={a.withdrawals} />
-                          <td title={fmtPln(a.totals.withdrawals)}>{cell(a.totals.withdrawals)}</td>
-                        </tr>
-                      </>
-                    )}
-                  </Fragment>
-                );
-              })}
-              {d && d.accounts.length === 0 && (
-                <tr>
-                  <td className="left muted" colSpan={14}>
-                    No deposits or withdrawals in {year}.
-                  </td>
-                </tr>
-              )}
-              {d && d.accounts.length > 0 && (
-                <tr className="total" data-testid="cf-total">
-                  <td className="left">Total</td>
-                  <MonthCells values={d.total.net} signed />
-                  <td className={signClass(d.total.totals.net)} title={fmtPln(d.total.totals.net)}>
-                    {fmtInt(Math.round(d.total.totals.net))}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <FeedPanel year={year} feed={data.data?.feed} onChange={data.reload} />
-    </>
-  );
-}
-
-interface BarGeometry {
-  x?: number | string;
-  y?: number | string;
-  width?: number | string;
-  height?: number | string;
-  value?: unknown;
-}
-
-/** Money in up (blue, rounded on top), money out down (amber, rounded at the bottom), whichever way Recharts sizes it. */
-function NetBar({ x = 0, y = 0, width = 0, height = 0, payload }: BarGeometry & { payload?: { net: number } }) {
-  const out = (payload?.net ?? 0) < 0;
-  const [top, h] = [Math.min(Number(y), Number(y) + Number(height)), Math.abs(Number(height))];
-  return <Rectangle x={Number(x)} y={top} width={Number(width)} height={h} radius={out ? [0, 0, 4, 4] : [4, 4, 0, 0]} fill={out ? "var(--cf-out)" : "var(--cf-in)"} />;
-}
-
-/** The net's value at the bar's end: above a bar going up, below one going down. */
-function NetLabel({ x = 0, y = 0, width = 0, height = 0, value }: BarGeometry) {
-  const v = Number(value);
-  if (!Number.isFinite(v)) return null;
-  const end = v < 0 ? Math.max(Number(y), Number(y) + Number(height)) + 14 : Math.min(Number(y), Number(y) + Number(height)) - 6;
-  return (
-    <text x={Number(x) + Number(width) / 2} y={end} textAnchor="middle" fontSize={12} fill="var(--fg)" data-testid="cf-net-label">
-      {fmtCompact(v)}
-    </text>
-  );
-}
-
-/** The year's label on the axis: * marks this year, still going. */
-const yearLabel = (y: number, thisYear: number) => (y === thisYear ? `${y}*` : String(y));
-
-function YearTip({ active, y, thisYear }: { active?: boolean; y?: YearCashFlows; thisYear: number }) {
-  if (!active || !y) return null;
-  return (
-    <div className="chart-tip">
-      <div>
-        {y.year}
-        {y.year === thisYear ? " so far" : ""}
-      </div>
-      <div>Deposits {fmtPln(y.deposits)}</div>
-      <div>Withdrawals {fmtPln(y.withdrawals)}</div>
-      <div className={signClass(y.net)}>
-        <b>Net {fmtPln(y.net)}</b>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Every year's net deposits (deposits − withdrawals), all accounts together, as one bar each with its value, so years
- * compare at a glance; the deposits and withdrawals behind it in the tooltip. The year shown in the table is shaded;
- * a click on another year shows that one.
- */
-function YearsChart({ years, selected, thisYear, loading, onSelect }: { years: YearCashFlows[]; selected: number; thisYear: number; loading: boolean; onSelect: (year: number) => void }) {
-  const narrow = useNarrow();
-  const height = 200;
-  if (years.length === 0)
-    return (
-      <ChartPlaceholder loading={loading} height={height}>
-        No deposits or withdrawals yet.
-      </ChartPlaceholder>
-    );
-  const rows = years.map((y) => ({ ...y, label: yearLabel(y.year, thisYear), y }));
-  // Even steps (1, 2, 2.5 or 5 × a power of ten), with room past the longest bar for its value.
-  const nets = rows.map((r) => r.net);
-  const [lo, hi] = [Math.min(0, ...nets) * 1.15, Math.max(0, ...nets) * 1.15];
-  const pow = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(hi - lo, 1))) - 1);
-  const { ticks } = stepTicks(lo, hi, [1, 2, 2.5, 5, 10, 20, 25, 50].map((s) => s * pow), 5);
-  const selectedLabel = rows.find((r) => r.year === selected)?.label;
-  return (
-    <>
-      <div className="chart-frame cf-years-chart" data-testid="cf-years-chart" style={{ width: "100%", height }}>
-        <ResponsiveContainer>
-          <ComposedChart
-            data={rows}
-            margin={chartMargin(narrow)}
-            barCategoryGap="28%"
-            onClick={(e: { activeIndex?: number | string | null } | null) => {
-              const r = e?.activeIndex == null ? undefined : rows[Number(e.activeIndex)];
-              if (r) onSelect(r.year);
-            }}
-          >
-            <CartesianGrid stroke="var(--border)" vertical={false} />
-            {selectedLabel && <ReferenceArea x1={selectedLabel} x2={selectedLabel} fill="var(--band)" fillOpacity={1} ifOverflow="extendDomain" />}
-            <XAxis dataKey="label" tick={{ fontSize: 12 }} stroke="var(--muted)" />
-            <YAxis {...(narrow ? narrowYAxis : { width: 56, tick: { fontSize: 12 } })} stroke="var(--muted)"
-              domain={[ticks[0]!, ticks.at(-1)!]}
-              ticks={ticks}
-              interval={0}
-              tickFormatter={(v: number) => fmtCompact(v)}
-            />
-            <ReferenceLine y={0} stroke="var(--muted)" />
-            <Tooltip
-              cursor={{ fill: "var(--band)" }}
-              content={({ active, payload }) => <YearTip active={active} y={(payload?.[0]?.payload as { y?: YearCashFlows } | undefined)?.y} thisYear={thisYear} />}
-            />
-            <Bar dataKey="net" isAnimationActive={false} shape={NetBar}>
-              <LabelList dataKey="net" content={NetLabel} />
-            </Bar>
-          </ComposedChart>
-        </ResponsiveContainer>
-        <ChartBusy busy={loading} />
-      </div>
-    </>
-  );
-}
-
-function MonthCells({ values, signed = false }: { values: number[]; signed?: boolean }) {
-  return (
-    <>
-      {values.map((v, i) => (
-        <td key={i} className={signed ? signClass(v) : ""} title={v ? `${MONTHS_LONG[i]}: ${fmtPln(v)}` : undefined}>
-          {cell(v)}
-        </td>
-      ))}
-    </>
-  );
-}
-
-/** Phones: the account and the year's balance, money in and out under it; open, the months with any. */
-function NarrowRow({ name, row, total = false, open, onToggle }: { name: string; row: CashFlowRow; total?: boolean; open: boolean; onToggle: () => void }) {
-  const months = row.net.map((v, i) => ({ i, v })).filter(({ i }) => row.deposits[i] || row.withdrawals[i]);
-  return (
-    <li className={`${open ? "selected" : ""}${total ? " cf-total" : ""}`} data-testid={total ? "cf-total" : "cf-row"} data-account={total ? undefined : name}>
-      <button type="button" className="hs-item" onClick={onToggle} aria-expanded={open}>
-        <span className="hs-line">
-          <span>{total ? <strong>{name}</strong> : name}</span>
-          <span className={signClass(row.totals.net)} data-testid="cf-year-net">
-            {fmtPln(row.totals.net)}
-          </span>
-        </span>
-        <span className="hs-line muted">
-          <span>in {fmtPln(row.totals.deposits)}</span>
-          <span>out {fmtPln(row.totals.withdrawals)}</span>
-        </span>
-      </button>
-      {open && (
-        <ul className="sale-pairs" data-testid="cf-months">
-          {months.length === 0 && <li className="muted">Nothing this year.</li>}
-          {months.map(({ i, v }) => (
-            <li key={i}>
-              <span className="hs-line">
-                <span>{MONTHS_LONG[i]}</span>
-                <span className={signClass(v)}>{fmtPln(v)}</span>
-              </span>
-              <span className="hs-line muted">
-                <span>in {fmtPln(row.deposits[i]!)}</span>
-                <span>out {fmtPln(row.withdrawals[i]!)}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-}
-
-/**
- * The spreadsheet link: create one (its token is shown only then, in a ready IMPORTDATA formula), replace it or
- * revoke it; replacing and revoking ask first, since the spreadsheet using the old link stops getting figures.
- */
-function FeedPanel({ year, feed, onChange }: { year: string; feed: CashFlowsResponse["feed"] | undefined; onChange: () => void }) {
-  const [made, setMade] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<"replace" | "revoke" | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-      setConfirm(null);
-      onChange();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const create = () =>
-    run(async () => {
-      const r = await apiSend<{ token: string }>("POST", "/feed-token");
-      setMade(r.token);
-      setCopied(false);
-    });
-  const revoke = () =>
-    run(async () => {
-      await apiSend("DELETE", "/feed-token");
-      setMade(null);
-    });
-  const formula = made ? `=IMPORTDATA("${feedUrl(made, year)}")` : "";
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(formula);
-      setCopied(true);
-    } catch {
-      setError("Couldn't copy: select the formula and copy it.");
-    }
-  };
-
-  return (
-    <section className="panel cf-feed" data-testid="cf-feed">
-      <h3>Spreadsheet link</h3>
-      <p className="muted">
-        The figures above as CSV, for a spreadsheet: paste the formula into a cell and the summary (a header, the total, one row per account) fills in from there. Anyone
-        with the link can read these figures, so share the spreadsheet with care.
-      </p>
-      {feed === undefined && <p className="muted">Loading…</p>}
-      {feed === null && !made && <p data-testid="cf-feed-state">No link.</p>}
-      {feed && (
-        <p data-testid="cf-feed-state">
-          Link created {fmtTime(feed.createdAt)}, {feed.lastUsedAt ? `last used ${fmtTime(feed.lastUsedAt)}` : "not used yet"}.
-        </p>
-      )}
-      {made && (
-        <div className="cf-made">
-          <div className="cf-formula">
-            <input readOnly value={formula} onFocus={(e) => e.target.select()} aria-label="IMPORTDATA formula" data-testid="cf-formula" />
-            <button type="button" className="primary" onClick={() => void copy()} data-testid="cf-copy">
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-          <p className="muted">Shown only now: the app keeps only a fingerprint of it. For {year}; change the year in the formula for another.</p>
-        </div>
-      )}
-      {error && <p className="error">{error}</p>}
-      <div className="cf-buttons">
-        {confirm ? (
-          <>
-            <span>The spreadsheet using the current link stops getting figures.</span>
-            <button type="button" className="danger" onClick={() => void (confirm === "replace" ? create() : revoke())} disabled={busy} data-testid="cf-confirm">
-              {confirm === "replace" ? "Replace" : "Revoke"}
-            </button>
-            <button type="button" className="link" onClick={() => setConfirm(null)} disabled={busy}>
-              Cancel
-            </button>
-          </>
-        ) : feed ? (
-          <>
-            <button type="button" className="primary" onClick={() => setConfirm("replace")} disabled={busy} data-testid="cf-replace">
-              Create new link
-            </button>
-            <button type="button" className="danger-link" onClick={() => setConfirm("revoke")} disabled={busy} data-testid="cf-revoke">
-              Revoke
-            </button>
-          </>
+      <div className={stale ? "cf-stale" : ""} aria-busy={stale || data.loading}>
+        {d ? (
+          <BalancePanel money={d.money} period={d.year === thisYear ? `${d.year} so far` : String(d.year)} onPick={pick} />
         ) : (
-          feed === null &&
-          !made && (
-            <button type="button" className="primary" onClick={() => void create()} disabled={busy} data-testid="cf-create">
-              Create link
-            </button>
-          )
+          <section className="panel cf-balance-loading">
+            <ChartPlaceholder loading={data.loading} height={150}>
+              No figures.
+            </ChartPlaceholder>
+          </section>
         )}
+
+        <section className="panel cf-years">
+          <h3>{byClass ? "Where money went per year" : "Net deposits per year"}</h3>
+          {hasYears ? (
+            <YearStrips strips={strips} years={years} selected={year} thisYear={thisYear} detail={detail} onSelect={setYear} />
+          ) : (
+            <ChartPlaceholder loading={data.loading} height={200}>
+              {byClass ? "Nothing bought or sold yet." : "No deposits or withdrawals yet."}
+            </ChartPlaceholder>
+          )}
+        </section>
+
+        <FlowTable
+          rows={rows}
+          total={total}
+          heading={byClass ? "Asset class" : "Account"}
+          year={d?.year ?? year}
+          open={open}
+          onToggle={toggle}
+          empty={byClass ? "No transactions yet." : `No deposits or withdrawals in ${d?.year ?? year}.`}
+          loading={data.loading}
+        />
+        <p className="muted cf-note">
+          {byClass
+            ? "Bought (fees included) less sold and redeemed. Coupons, dividends and interest aren't deducted: they count as money that came in. Foreign currency is cash."
+            : "Deposits less withdrawals. Transfers between your own accounts count on both sides."}{" "}
+          In PLN, another currency at the NBP rate of the day before.
+        </p>
       </div>
-    </section>
+
+      {!byClass && (
+        <>
+          <LimitsPanel />
+          <FeedPanel year={String(year)} feed={d?.feed} onChange={data.reload} />
+        </>
+      )}
+    </>
   );
 }

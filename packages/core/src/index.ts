@@ -52,6 +52,7 @@ export * from "./regions/regions.ts";
 export * from "./allocation/tree.ts";
 export * from "./valuation/sales.ts";
 export * from "./cashflows/cashFlows.ts";
+export * from "./cashflows/moneyFlow.ts";
 export * from "./limits/limits.ts";
 export * from "./benchmarks/benchmarks.ts";
 export * from "./valuation/income.ts";

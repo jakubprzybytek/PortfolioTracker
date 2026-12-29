@@ -841,6 +841,19 @@ describe(`API ${API}`, () => {
     expect(body.total.net[1]).toBe(30000);
   });
 
+  it("GET /cash-flows: where an account's money went by asset class, balanced with what came in", async () => {
+    type Row = { net: number[]; total: number };
+    const { status, body } = await get<{ money: { account: string; accounts: string[]; classes: (Row & { assetClass: string; instruments: { code: string }[] })[]; cash: Row; deposits: Row; income: Row; costs: Row } }>("/cash-flows?year=2025&account=broker");
+    expect(status).toBe(200);
+    const m = body.money;
+    expect(m.account).toBe("broker");
+    expect(m.accounts).toContain("closed");
+    const bonds = m.classes.find((c) => c.assetClass === "BONDS")!;
+    expect(bonds.total).toBe(25493.34);
+    expect(bonds.instruments.map((i) => i.code)).toEqual(["DS0432", "IZ0836"]);
+    expect([m.deposits.total, m.income.total, m.costs.total, m.cash.total]).toEqual([30000, 564.2, 0, 5070.86]);
+  });
+
   it("the spreadsheet feed: a token made in the app reads the CSV; wrong, missing, replaced and revoked tokens get a bare 404", async () => {
     const feed = async (query: string) => {
       const res = await fetch(`${API}/feeds/cash-flows.csv${query}`);

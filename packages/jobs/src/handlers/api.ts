@@ -36,6 +36,7 @@ import {
   type Issuer,
   type TaxMode,
   cashFlows,
+  moneyFlow,
   contributionLimits,
   LIMIT_KINDS,
   LIMITS_SETTING,
@@ -378,11 +379,13 @@ const ROUTES: Record<string, Route> = {
   },
   "GET /cash-flows": async ({ q }) => {
     // Deposits and withdrawals per account and month of `?year=` (default this year), and the spreadsheet feed's state.
+    // `money`: where the money came from and went, by asset class, over all accounts or the `?account=` alone.
     const year = q["year"] ?? today().slice(0, 4);
     if (!/^\d{4}$/.test(year)) return json(400, { error: "year: four digits" });
-    const [txs, token] = await Promise.all([repo.listTransactions(), repo.getSetting<FeedToken>(FEED_TOKEN_SETTING)]);
-    const report = cashFlows(txs, Number(year), await fxHistoryOf(txs, today()));
-    return json(200, { ...report, feed: token ? { createdAt: token.createdAt, lastUsedAt: token.lastUsedAt ?? null } : null });
+    const [txs, instruments, token] = await Promise.all([repo.listTransactions(), repo.listInstruments(), repo.getSetting<FeedToken>(FEED_TOKEN_SETTING)]);
+    const fx = await fxHistoryOf(txs, today());
+    const report = cashFlows(txs, Number(year), fx);
+    return json(200, { ...report, money: moneyFlow(txs, instruments, Number(year), fx, q["account"] || null), feed: token ? { createdAt: token.createdAt, lastUsedAt: token.lastUsedAt ?? null } : null });
   },
   "GET /limits": async () => {
     // The IKE/IKZE limits per year and what was paid in towards them (core/limits).

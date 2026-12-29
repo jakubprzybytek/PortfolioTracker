@@ -1701,22 +1701,49 @@ test.describe("cash flows", () => {
     await closed.click();
     await expect(page).toHaveURL(/account=closed/);
     await expect(page.getByTestId("cf-deposits")).toContainText("1 000");
-    await expect(page.getByTestId("cf-withdrawals")).toContainText("1 020");
+    await expect(page.getByTestId("cf-withdrawals")).toContainText("-1 020");
+  });
+
+  test("by asset class: an account's money balances, a class folds out into its instruments, the filter in the URL", async ({ page }) => {
+    await page.goto("/#/cash-flows?year=2025");
+    await page.getByTestId("cf-by").getByRole("button", { name: "By asset class" }).click();
+    await expect(page).toHaveURL(/by=class/);
+    await page.getByTestId("cf-account").selectOption("broker");
+    await expect(page).toHaveURL(/account=broker/);
+    const row = (id: string) => page.locator(`[data-testid="cf-row"][data-account="${id}"]`);
+    // Two bonds bought in 2025, fees included; the rest of the 30 000 paid in and the coupons stayed in cash.
+    await expect(row("BONDS").getByTestId("cf-year-net")).toHaveText("25 493");
+    await expect(row("CASH").getByTestId("cf-year-net")).toHaveText("5 071");
+    await expect(page.getByTestId("cf-came")).toContainText("30 564 zł");
+    await expect(page.getByTestId("cf-went")).toContainText("30 564 zł");
+
+    // A line of the balance opens its row
+    await page.locator('[data-testid="cf-went"] [data-key="BONDS"]').click();
+    await expect(page).toHaveURL(/class=BONDS/);
+    await expect(page.getByTestId("cf-bought")).toContainText("25 493");
+    await page.getByRole("link", { name: "DS0432" }).click();
+    await expect(page).toHaveURL(/#\/instrument\?isin=PL0000113783/);
+  });
+
+  test("an account's row leads to what its money went into", async ({ page }) => {
+    await page.goto("/#/cash-flows?year=2025&account=foreign");
+    await page.getByTestId("cf-account-classes").click();
+    await expect(page.getByTestId("cf-account")).toHaveValue("foreign");
+    await expect(page.locator('[data-testid="cf-row"][data-account="SHARES"]').getByTestId("cf-year-net")).toHaveText("9 337");
   });
 
   test("a chart of every year's net deposits, a bar and its value each; a click on a year shows it", async ({ page }) => {
     await page.goto("/#/cash-flows?year=2025");
     const chart = page.getByTestId("cf-years-chart");
     await expect(chart).toBeVisible();
-    await expect(chart.locator(".recharts-xAxis .recharts-cartesian-axis-tick")).toHaveCount(2); // the sample's 2025 and 2026
-    await expect(chart.locator(".recharts-bar-rectangle path").first()).toBeVisible();
-    await expect(chart.getByTestId("cf-net-label")).toHaveCount(2);
-    // A click on this year's bars (the last) shows it: the URL drops the year
-    const box = (await chart.locator(".recharts-xAxis .recharts-cartesian-axis-tick").last().boundingBox())!;
-    const at = { x: box.x + box.width / 2 - (await chart.boundingBox())!.x, y: 60 };
-    await chart.hover({ position: at });
-    await expect(page.locator(".chart-tip")).toContainText("2026 so far");
-    await chart.click({ position: at });
+    const years = chart.getByTestId("cf-year-button");
+    await expect(years.first()).toHaveAttribute("data-year", "2025"); // the sample starts in 2025
+    await expect(years.first()).toHaveAttribute("aria-pressed", "true");
+    await expect(chart.getByTestId("cf-net-label").first()).toBeVisible();
+    // A click on this year (the last) shows it: the URL drops the year
+    await years.last().hover();
+    await expect(page.locator(".chart-tip")).toContainText(`${new Date().getFullYear()} so far`);
+    await years.last().click();
     await expect(page).toHaveURL(/#\/cash-flows$/);
   });
 
@@ -1753,7 +1780,7 @@ test.describe("cash flows", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/#/cash-flows?year=2025");
     const closed = page.locator('[data-testid="cf-row"][data-account="closed"]');
-    await expect(closed).toContainText("in 1 000,00 zł");
+    await expect(closed).toContainText("deposits 1 000 · withdrawals -1 020");
     await closed.getByRole("button").click();
     await expect(page.getByTestId("cf-months").locator("li")).toHaveCount(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
