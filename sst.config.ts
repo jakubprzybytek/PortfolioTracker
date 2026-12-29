@@ -270,9 +270,9 @@ export default $config({
       retries: 2,
     });
     // Data quality (gaps, stale prices, jumps, bond prices out of range) of what's held, after the morning rechecks;
-    // reads the latest snapshot for what's held.
+    // reads the latest snapshot for what's held, and the Catalyst bonds' sessions (days without a trade aren't gaps).
     new sst.aws.CronV2("Quality", {
-      function: { ...defaults, handler: "packages/jobs/src/handlers/quality.handler", link: [...link, market, holdings] },
+      function: { ...defaults, handler: "packages/jobs/src/handlers/quality.handler", link: [...link, market, holdings], ...catalyst.sessionsReader },
       schedule: JOBS.quality.schedules.Quality,
       timezone: WARSAW,
       retries: 2,

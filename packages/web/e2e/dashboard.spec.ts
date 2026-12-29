@@ -416,15 +416,18 @@ test.describe("dashboard", () => {
       issues: [
         { kind: "gap", isin: "IE00B4L5Y983", code: "EUNK", date: "2026-03-06", detail: "no price on 2026-03-06" },
         { kind: "stale", isin: "PLKRUK000057", code: "KRU0827", date: "2026-10-01", detail: "no price since 2026-10-01 (16 trading days)" },
+        { kind: "suspended", isin: "PLO266100034", code: "PLY1227", date: "2026-10-05", detail: "trading suspended by GPW since 2026-10-05 (na wniosek emitenta)" },
       ],
     };
     let body: unknown = report;
     await page.route("**/quality", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) }));
     await page.goto("/#/status");
     const rows = page.getByTestId("quality-row");
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toHaveAttribute("data-kind", "stale");
-    await expect(rows.first()).toContainText("Price stopped");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toHaveAttribute("data-kind", "suspended");
+    await expect(rows.first()).toContainText("Suspended");
+    await expect(rows.nth(1)).toHaveAttribute("data-kind", "stale");
+    await expect(rows.nth(1)).toContainText("Price stopped");
     await expect(page.getByTestId("quality-summary")).toContainText("19 held instruments");
     body = { ...report, issues: [] };
     await page.reload();

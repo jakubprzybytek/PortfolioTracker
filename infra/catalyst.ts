@@ -126,7 +126,14 @@ export function catalystModule({ defaults, link, alerts, market, appUrl, reportT
     permissions: [{ actions: ["dynamodb:Query"], resources: [table.arn], conditions: [{ test: "ForAllValues:StringLike", variable: "dynamodb:LeadingKeys", values: ["JOB#*"] }] }],
   };
 
-  return { table, queue, deadLetter, worker, jobRunsReader, seriesReader };
+  // PT's data-quality check reads the bonds' sessions (D#…, the daily file's public market data): a day listed without a
+  // trade is not a missing price; and the suspensions in force (EXITS). Those items only, read only.
+  const sessionsReader = {
+    environment: { CATALYST_TABLE: table.name },
+    permissions: [{ actions: ["dynamodb:Query", "dynamodb:GetItem"], resources: [table.arn], conditions: [{ test: "ForAllValues:StringLike", variable: "dynamodb:LeadingKeys", values: ["BOND#*", "EXITS"] }] }],
+  };
+
+  return { table, queue, deadLetter, worker, jobRunsReader, seriesReader, sessionsReader };
 }
 
 /** The module's API routes on PT's API (same login and groups). */

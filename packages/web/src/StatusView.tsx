@@ -4,8 +4,8 @@ import { SkeletonRows } from "./Placeholders.tsx";
 import type { Status, Transaction } from "./types.ts";
 import { useApi } from "./useApi.ts";
 
-const KIND_LABELS: Record<QualityIssue["kind"], string> = { gap: "Missing prices", stale: "Price stopped", jump: "Jump", range: "Out of range" };
-const KIND_ORDER: QualityIssue["kind"][] = ["stale", "range", "jump", "gap"];
+const KIND_LABELS: Record<QualityIssue["kind"], string> = { gap: "Missing prices", stale: "Price stopped", jump: "Jump", range: "Out of range", suspended: "Suspended" };
+const KIND_ORDER: QualityIssue["kind"][] = ["suspended", "stale", "range", "jump", "gap"];
 
 /** The latest data-quality report (`GET /quality`, the daily `quality` job): its issues, most urgent kinds first. */
 function DataQuality() {

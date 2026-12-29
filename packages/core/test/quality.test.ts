@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isQuoted, isTradingDay, issueKey, priceIssues } from "../src/quality/quality.ts";
+import { isQuoted, isTradingDay, issueKey, priceIssues, suspensionIssue } from "../src/quality/quality.ts";
 
 const etf = { isin: "IE00TEST0001", code: "ETF1", venue: "XETR", type: "ETF" as const };
 const bond = { isin: "PL0000000001", code: "DS0432", venue: "XWAR", type: "BOND_LISTED" as const };
@@ -29,7 +29,27 @@ describe("trading days", () => {
   });
 });
 
+describe("suspensionIssue", () => {
+  it("dates the issue from the suspension, else from the last price, so it is reported once", () => {
+    const s = { reason: "na wniosek emitenta", from: "2026-12-10T00:00:00" };
+    const issue = suspensionIssue(corp, s, "2026-12-09", "2026-12-23");
+    expect(issue).toMatchObject({ kind: "suspended", isin: corp.isin, code: corp.code, date: "2026-12-10" });
+    expect(issue.detail).toContain("since 2026-12-10 (na wniosek emitenta)");
+    expect(issueKey(suspensionIssue(corp, s, "2026-12-09", "2026-12-28"))).toBe(issueKey(issue));
+    expect(suspensionIssue(corp, { ...s, from: null }, "2026-12-09", "2026-12-23").date).toBe("2026-12-09");
+  });
+});
+
 describe("priceIssues", () => {
+  it("doesn't count days the source shows without a trade, only days it has nothing for", () => {
+    const traded = days("2026-09-01", "2026-12-09", [], "CATALYST");
+    const quiet = days("2026-12-10", "2026-12-23", [], "CATALYST"); // 10 trading days: stale without the daily file
+    expect(priceIssues(corp, flat(traded), "2026-09-01", "2026-12-23").map((i) => i.kind)).toEqual(["stale"]);
+    expect(priceIssues(corp, flat(traded), "2026-09-01", "2026-12-23", undefined, new Set(quiet))).toEqual([]);
+    // The daily file stopped coming after 2026-12-11: the days after it still count (here 8, under Catalyst's 10).
+    expect(priceIssues(corp, flat(traded), "2026-09-01", "2026-12-23", undefined, new Set(quiet.slice(0, 2)))).toEqual([]);
+    expect(priceIssues(corp, flat(traded), "2026-09-01", "2027-01-05", undefined, new Set(quiet.slice(0, 2))).map((i) => [i.kind, i.date])).toEqual([["stale", "2026-12-14"]]);
+  });
   it("counts gaps from the first price on: days before it are before the instrument's history", () => {
     const ibkr = { isin: "US0000000001", code: "T-BILL", venue: "IBKR", type: "BOND_IBKR" as const };
     expect(priceIssues(ibkr, flat(days("2026-10-14", "2026-10-22")), "2025-10-23", "2026-10-22")).toEqual([]);

@@ -152,7 +152,7 @@ PK = BENCH#<id>             SK = <YYYY-MM-DD>       id, close, currency, source,
 PK = QUALITY                SK = LATEST
 ```
 
-`checkedAt`, `instruments` (how many were checked), `from`, `lastDay`, `issues` (`kind` gap / stale / jump / range, `isin`, `code`, `date`, `to`, `detail`): the `quality` job's latest report, rewritten by each run; the next run e-mails only issues not in it. Read by `GET /quality` (Status page).
+`checkedAt`, `instruments` (how many were checked), `from`, `lastDay`, `issues` (`kind` gap / stale / jump / range / suspended, `isin`, `code`, `date`, `to`, `detail`): the `quality` job's latest report, rewritten by each run; the next run e-mails only issues not in it. Read by `GET /quality` (Status page).
 
 ### Exchange calendar
 
@@ -265,7 +265,7 @@ Each function links only the tables it needs. The spreadsheet feed isn't linked 
 | Function | `market` | `transactions` | `holdings` |
 |---|---|---|---|
 | `EodGpw`, `RecheckGpw`, `EodEtf`, `EodCatalyst`, `EodBonds`, `Benchmarks` (and their rechecks), `Live`, `Coupons`, `Monthly` | read/write | — | — |
-| `Quality` | read/write (its report) | — | read (the latest snapshot) |
+| `Quality` (also reads the Catalyst table: `BOND#…` items and `EXITS`) | read/write (its report) | — | read (the latest snapshot) |
 | `Fx` | read/write | read | — |
 | `Export` | read | read | — |
 | `Backfill` | read/write | — | — |

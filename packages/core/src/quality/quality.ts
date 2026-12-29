@@ -7,13 +7,13 @@ import type { InstrumentItem } from "../db/items.ts";
 import { adjustForSplits } from "../prices/splits.ts";
 import { easterSunday, isSettlementDay } from "../settlement.ts";
 
-export type QualityKind = "gap" | "stale" | "jump" | "range";
+export type QualityKind = "gap" | "stale" | "jump" | "range" | "suspended";
 
 export interface QualityIssue {
   kind: QualityKind;
   isin: string;
   code: string;
-  /** The day (jump, range) or the first day (gap, stale). */
+  /** The day (jump, range) or the first day (gap, stale, suspended). */
   date: IsoDate;
   /** Gap: the last missing day. */
   to?: IsoDate;
@@ -63,6 +63,9 @@ export const QUALITY_DEFAULTS: QualityOptions = { staleAfter: 3, minRun: { CATAL
  * evening's file may come later), jumps between consecutive prices (ETFs after splits), and bond prices out of range.
  * Gaps are counted from the first price on: days before it are before the instrument's history (an IBKR bond priced
  * from its purchase), not missing. Pass a few days' prices before `from` so a gap at the start still counts.
+ * `noTrade`: days the source shows the instrument listed without a trade (Catalyst's daily file: sessions with 0
+ * trades). They have no price by design, so they are not missing; a day the source has nothing for still is (a feed
+ * that stopped).
  */
 export function priceIssues(
   inst: Pick<InstrumentItem, "isin" | "code" | "venue" | "type" | "splits">,
@@ -70,6 +73,7 @@ export function priceIssues(
   from: IsoDate,
   lastDay: IsoDate,
   o: QualityOptions = QUALITY_DEFAULTS,
+  noTrade: ReadonlySet<IsoDate> = new Set(),
 ): QualityIssue[] {
   const issues: QualityIssue[] = [];
   const base = { isin: inst.isin, code: inst.code };
@@ -96,7 +100,7 @@ export function priceIssues(
   };
   for (let d = gapsFrom; d <= lastDay; d = addDays(d, 1)) {
     if (!isTradingDay(inst.venue, d)) continue;
-    if (have.has(d)) flush(false);
+    if (have.has(d) || noTrade.has(d)) flush(false);
     else run.push(d);
   }
   flush(true);
@@ -118,6 +122,27 @@ export function priceIssues(
     for (const p of sorted) if (p.close < lo || p.close > hi) issues.push({ ...base, kind: "range", date: p.date, detail: `clean price ${p.close}% on ${p.date}, outside ${lo}–${hi}%` });
   }
   return issues;
+}
+
+/**
+ * A held bond GPW has suspended (Catalyst's exits, in force now). Its days without a trade are no gaps, so without this
+ * a bond redeemed early or in default would go unnoticed. Dated from the suspension (else the last price): one issue,
+ * reported once, for as long as it lasts.
+ */
+export function suspensionIssue(
+  inst: Pick<InstrumentItem, "isin" | "code">,
+  suspension: { reason: string; from: string | null },
+  lastPrice: IsoDate | undefined,
+  lastDay: IsoDate,
+): QualityIssue {
+  const from = suspension.from?.slice(0, 10);
+  return {
+    kind: "suspended",
+    isin: inst.isin,
+    code: inst.code,
+    date: from ?? lastPrice ?? lastDay,
+    detail: `trading suspended by GPW${from ? ` since ${from}` : ""} (${suspension.reason || "no reason given"}): check for an early redemption or a default`,
+  };
 }
 
 /** A stable key per issue, to tell new issues from ones already reported. */
