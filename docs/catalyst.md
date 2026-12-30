@@ -43,7 +43,7 @@ The **methodology** ([catalyst-methodology.md](catalyst-methodology.md), moved f
 
 ## Module boundaries
 
-Catalyst is a module of its own: its own table, jobs, API Lambda, view and backup. It doesn't read or change transactions or holdings; the bonds in it are not the ones held in PT.
+Catalyst is a module of its own: its own table, jobs, API Lambda, view and backup. It doesn't read or change transactions or holdings; the bonds in it are not the ones held in PT. The one link: PT's pages ask it for the issuers of the bonds held (`GET /catalyst/signals?isins=`: company and scorecard colours) for the risk rules of Buy, hold or sell ([ui.md](ui.md)).
 
 | Part | Catalyst | Shared with PT |
 |---|---|---|

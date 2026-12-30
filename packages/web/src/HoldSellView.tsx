@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useState } from "react";
-import type { Decision, HoldSellAssumptions, HoldSellSkipped, ReviewRow } from "@portfolio/core";
+import { riskRulesOf, type Caution } from "@portfolio/core/holdsell/risk";
+import type { Decision, HoldSellAssumptions, HoldSellSkipped, ReviewRow, RiskRow } from "@portfolio/core";
 import { apiSend } from "./api.ts";
 import { BoughtToday } from "./BoughtToday.tsx";
 import { fmtNum, fmtPln, parseNum } from "./format.ts";
 import { InstrumentLabel } from "./InstrumentLabel.tsx";
 import { SkeletonRows } from "./Placeholders.tsx";
 import { useNarrow } from "./useNarrow.ts";
-import { reloadAll, useApi } from "./useApi.ts";
+import { reloadAll } from "./useApi.ts";
+import { useVerdicts } from "./verdicts.ts";
 
 interface Offer {
   series: string;
@@ -23,11 +25,12 @@ export interface HoldSellResponse {
   saved: boolean;
   offers: Offer[];
   /** One per bond position: kept vs sold today, one more bought today, the decision (core/holdsell, buyHoldOrSell). */
-  rows: ReviewRow[];
+  rows: RiskRow[];
   skipped: HoldSellSkipped[];
 }
 
 export const DECISION_LABELS: Record<Decision, string> = { BUY: "buy more", HOLD: "hold", SELL: "sell", MATURES: "matures soon" };
+export const CAUTION_LABELS: Record<Caution["kind"], string> = { "weak-issuer": "weak issuer", "not-scored": "issuer not scored", "low-extra": "low extra yield", currency: "currency risk", "issuer-share": "large issuer share", "bond-share": "large share" };
 const KIND_LABELS: Record<string, string> = { coupon: "coupon", interest: "interest", redemption: "redemption" };
 /** A fraction as "2,50%" (yields, rates). */
 const fmtRate = (r: number | null | undefined) => (r === null || r === undefined ? "–" : `${fmtNum(r * 100, 2)}%`);
@@ -42,9 +45,17 @@ interface Draft {
   alternative: "retail" | "rate";
   altRate: string;
   commission: string;
+  corporateExtra: string;
+  maxIssuer: string;
+  maxBond: string;
 }
+type RateKey = Exclude<keyof Draft, "alternative">;
 const pctText = (r: number | undefined) => (r === undefined ? "" : fmtNum(r * 100, 2).replace(/\s/g, ""));
-const draftOf = (a: HoldSellAssumptions): Draft => ({ cpi: pctText(a.cpi), wibor: pctText(a.wibor), nbpRate: pctText(a.nbpRate), alternative: a.alternative, altRate: pctText(a.altRate), commission: pctText(a.commission) });
+const rulesText = (a: HoldSellAssumptions) => {
+  const r = riskRulesOf(a);
+  return { corporateExtra: pctText(r.corporateExtra), maxIssuer: pctText(r.maxIssuer), maxBond: pctText(r.maxBond) };
+};
+const draftOf = (a: HoldSellAssumptions): Draft => ({ ...rulesText(a), cpi: pctText(a.cpi), wibor: pctText(a.wibor), nbpRate: pctText(a.nbpRate), alternative: a.alternative, altRate: pctText(a.altRate), commission: pctText(a.commission) });
 
 /**
  * Buy, hold or sell (road map 19, with Buy more since 2026-10-23): every bond position kept to maturity against sold
@@ -54,7 +65,7 @@ const draftOf = (a: HoldSellAssumptions): Draft => ({ cpi: pctText(a.cpi), wibor
  * more bought, and what it rests on.
  */
 export function HoldSellView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
-  const data = useApi<HoldSellResponse>("/hold-sell");
+  const data = useVerdicts();
   const d = data.data;
   const open = params["row"] ?? null;
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -84,12 +95,13 @@ export function HoldSellView({ params, setParams }: { params: Record<string, str
   const save = () => {
     if (!draft) return;
     const n = (s: string) => (s.trim() === "" ? undefined : (parseNum(s) ?? NaN) / 100);
-    const body = { cpi: n(draft.cpi), wibor: n(draft.wibor), nbpRate: n(draft.nbpRate), alternative: draft.alternative, ...(draft.alternative === "rate" ? { altRate: n(draft.altRate) } : {}), ...(n(draft.commission) !== undefined ? { commission: n(draft.commission) } : {}) };
+    const body = { cpi: n(draft.cpi), wibor: n(draft.wibor), nbpRate: n(draft.nbpRate), alternative: draft.alternative, ...(draft.alternative === "rate" ? { altRate: n(draft.altRate) } : {}), ...(n(draft.commission) !== undefined ? { commission: n(draft.commission) } : {}), corporateExtra: n(draft.corporateExtra), maxIssuer: n(draft.maxIssuer), maxBond: n(draft.maxBond) };
     if ([body.cpi, body.wibor, body.nbpRate].some((v) => v === undefined || Number.isNaN(v))) return setError("CPI, WIBOR and the NBP rate need a number (in %).");
+    if ([body.corporateExtra, body.maxIssuer, body.maxBond].some((v) => v === undefined || Number.isNaN(v))) return setError("The rules of “buy more” need a number each (in %).");
     if (draft.alternative === "rate" && !(body.altRate! >= 0)) return setError("The alternative's rate needs a number (in %).");
     void send(body, "Assumptions saved.");
   };
-  const field = (key: "cpi" | "wibor" | "nbpRate" | "altRate" | "commission", label: string, title: string, placeholder = "") =>
+  const field = (key: RateKey, label: string, title: string, placeholder = "") =>
     draft && (
       <label className="hs-field" title={title}>
         <span className="muted">{label}</span>
@@ -113,8 +125,8 @@ export function HoldSellView({ params, setParams }: { params: Record<string, str
       </header>
       <p className="muted hs-intro">
         Each bond held, against the alternative until its maturity: <strong>if held</strong>, from what selling it today would bring; <strong>if bought</strong>, from what one
-        more costs today. Sell when keeping it yields less than the alternative; buy more when one more yields more; hold in between. After tax (none in IKE/IKZE), at the
-        assumptions below.
+        more costs today. Sell when keeping it yields less than the alternative; buy more when one more yields more <strong>and the risk allows it</strong>; hold in between. After
+        tax (none in IKE/IKZE), at the assumptions below.
       </p>
       {data.error && <p className="error callout">{data.error}</p>}
 
@@ -139,6 +151,12 @@ export function HoldSellView({ params, setParams }: { params: Record<string, str
           )}
           {draft?.alternative === "rate" && field("altRate", "Rate", "The alternative's annual rate before tax (a deposit, a bond fund …)")}
           {field("commission", "Commission", "A sale's commission, % of its value; blank: each account's own, from its trades", "account's")}
+          {/* biome-ignore lint/a11y/useSemanticElements: three fields of one form; a <fieldset> would bring its own box and legend */}
+          <span className="hs-rules" role="group" aria-label="Rules of buy more">
+            {field("corporateExtra", "Corporate bonds pay extra", "What a corporate bond must yield over the alternative, a year after tax, before “buy more”", "")}
+            {field("maxIssuer", "Most in one issuer", "Over this share of the portfolio in one corporate issuer, all its bonds together: no “buy more”")}
+            {field("maxBond", "Most in one bond", "Over this share of the portfolio in one bond of any kind: no “buy more”")}
+          </span>
           <span className="hs-buttons">
             <button type="submit" className="primary" disabled={pending || !draft} data-testid="hs-save">
               {pending && <span className="spinner" aria-hidden />}
@@ -200,6 +218,7 @@ export function HoldSellView({ params, setParams }: { params: Record<string, str
                     {DECISION_LABELS[r.decision]}
                   </span>
                 </span>
+                <RiskLine r={r} />
                 <span className="hs-line muted">
                   {r.account} · {r.maturity} ({fmtNum(r.years, 1)} y)
                 </span>
@@ -233,7 +252,7 @@ export function HoldSellView({ params, setParams }: { params: Record<string, str
                 <th className="left" title="What the money goes into otherwise until the bond's maturity (by default the retail bond on offer with the nearest term), its yield after tax">
                   Alternative
                 </th>
-                <th className="left" title="Sell: keeping it yields less than the alternative. Buy more: one more yields more. Hold: in between (within 0,2% a year counts as neither). Matures soon: under 3 months left">
+                <th className="left" title="Sell: keeping it yields less than the alternative. Buy more: one more yields more and the risk allows it. Hold: in between (within 0,2% a year counts as neither). Matures soon: under 3 months left">
                   Verdict
                 </th>
               </tr>
@@ -266,10 +285,11 @@ export function HoldSellView({ params, setParams }: { params: Record<string, str
                         {soon ? "–" : fmtRate(r.held.alternative.yield)}
                         <div className="sub muted">{r.held.alternative.label}</div>
                       </td>
-                      <td className="left">
+                      <td className="left hs-verdict-cell">
                         <span className={`flag verdict ${r.decision.toLowerCase()}`} data-testid="hs-verdict">
                           {DECISION_LABELS[r.decision]}
                         </span>
+                        <RiskLine r={r} />
                       </td>
                     </tr>
                     {isOpen && (
@@ -308,12 +328,32 @@ export function HoldSellView({ params, setParams }: { params: Record<string, str
   );
 }
 
+/** What the yields don't show, in two or three words each (the breakdown has the sentences). */
+function RiskLine({ r }: { r: RiskRow }) {
+  if (r.cautions.length === 0) return null;
+  return (
+    <div className="sub hs-risk" title={r.cautions.map((c) => c.text).join("\n")} data-testid="hs-risk">
+      {r.cautions.map((c) => CAUTION_LABELS[c.kind]).join(", ")}
+    </div>
+  );
+}
+
 /** One position's numbers: the sale today, the flows to maturity kept, one more bought today, what it rests on. */
-function Breakdown({ r: row }: { r: ReviewRow }) {
+function Breakdown({ r: row }: { r: RiskRow }) {
   const r = row.held;
   const s = r.sellNow;
   return (
     <div className="hs-breakdown" data-testid="hs-breakdown">
+      {row.cautions.length > 0 && (
+        <div className="hs-cautions" data-testid="hs-cautions">
+          <h4>{row.heldBack ? "Risk: why it isn't “buy more”" : "Risk to weigh"}</h4>
+          <ul>
+            {row.cautions.map((c) => (
+              <li key={c.kind}>{c.text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div>
         <h4>Sold today</h4>
         <table className="static compact">

@@ -1432,6 +1432,66 @@ test.describe("buy, hold or sell", () => {
   });
 });
 
+test.describe("risk in the verdicts, and what's coming up", () => {
+  test("a corporate or foreign bond shows its risk and why it isn't 'buy more'; Holdings' badge agrees", async ({ page }) => {
+    await page.goto("/#/hold-sell");
+    await expect(page.getByTestId("hs-corporateExtra")).toHaveValue("1,00");
+    await expect(page.getByTestId("hs-maxIssuer")).toHaveValue("5,00");
+    const bund = page.locator('[data-testid="hs-row"][data-code="DE0001102523"]').first();
+    await expect(bund.getByTestId("hs-risk")).toContainText("currency risk");
+    const kruk = page.locator('[data-testid="hs-row"][data-code="KRU0827"]');
+    await expect(kruk).not.toHaveAttribute("data-decision", "BUY"); // 5,6% of the sample portfolio, over one issuer's 5%
+    await expect(kruk.getByTestId("hs-risk")).toContainText("large issuer share");
+    await kruk.click();
+    await expect(page.getByTestId("hs-cautions")).toContainText("of the portfolio");
+    await expect(page.getByTestId("hs-cautions")).toContainText("5,0%");
+    const verdict = await kruk.getByTestId("hs-verdict").textContent();
+    await page.goto("/#/holdings");
+    await expect(page.locator('[data-testid="holding-row"][data-isin="PLKRK0000713"]').getByTestId("hs-badge")).toHaveText(verdict!);
+  });
+
+  test("a verdict without Catalyst: corporate bonds aren't 'buy more', the rest still shows", async ({ page }) => {
+    await page.route("**/catalyst/signals**", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"down"}' }));
+    await page.goto("/#/hold-sell");
+    await expect(page.getByTestId("hs-row")).toHaveCount(7);
+    const kruk = page.locator('[data-testid="hs-row"][data-code="KRU0827"]');
+    await expect(kruk.getByTestId("hs-risk")).toContainText("issuer not scored");
+    await expect(kruk).not.toHaveAttribute("data-decision", "BUY");
+  });
+
+  test("Dashboard: the change by period, attention with links, the next payments; Coming up month by month", async ({ page }) => {
+    await page.goto("/");
+    const change = page.getByTestId("now-change");
+    await expect(change.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("now-gain")).toContainText("zł");
+    await change.getByRole("button", { name: "30 days" }).click();
+    await expect(change.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("attention-skeleton")).toHaveCount(0);
+    await expect(page.getByTestId("attention-item").or(page.getByTestId("attention-none")).first()).toBeVisible();
+    await expect(page.getByTestId("now-upcoming").getByTestId("up-payment").first()).toBeVisible();
+    await page.getByTestId("upcoming-all").click();
+    await expect(page).toHaveURL(/by=upcoming/);
+    await expect(page.getByTestId("cf-by").getByRole("button", { name: "Coming up" })).toHaveAttribute("aria-pressed", "true");
+    const all = page.getByTestId("upcoming").getByTestId("up-payment");
+    await expect(all.first()).toBeVisible();
+    const count = await all.count();
+    await page.getByTestId("up-months").locator("button:enabled").first().click();
+    await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
+    expect(await all.count()).toBeLessThan(count);
+    await page.getByTestId("cf-by").getByRole("button", { name: "By account" }).click();
+    await expect(page.getByTestId("cf-total")).toBeVisible();
+  });
+
+  test("on a phone the Dashboard's top, Coming up and the verdicts fit the screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [url, id] of [["/#/", "now-upcoming"], ["/#/cash-flows?by=upcoming", "upcoming"], ["/#/hold-sell", "hs-row"]] as const) {
+      await page.goto(url);
+      await expect(page.getByTestId(id).first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    }
+  });
+});
+
 test.describe("indicators view", () => {
   test("lists CPI m/m and the reference index; a click shows the chart, its range in the URL", async ({ page }) => {
     await page.goto("/#/indicators");

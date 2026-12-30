@@ -14,11 +14,12 @@ import { indexRatioAt, type ReferenceIndex } from "../bonds/izIndex.ts";
 import { grosz, lotSeries, publishedRatePeriods, valueRetailBond, type RetailRatePeriod } from "../bonds/retail.ts";
 import type { BondTerms } from "../bonds/terms.ts";
 import { irr, netOfTax, periodFlows, yearlyCouponFlows, yearsBetween, type BondFlow } from "../bonds/yield.ts";
-import { daysBetween, shiftMonth, type IsoDate } from "../dates.ts";
+import { addDays, daysBetween, shiftMonth, type IsoDate } from "../dates.ts";
 import type { HoldingSnapshot, InstrumentItem, TransactionItem } from "../db/items.ts";
 import type { RetailKind, RetailTerms } from "../mf/retailRates.ts";
 import { settlementDate } from "../settlement.ts";
 import { retailLotsAt } from "../valuation/retailLots.ts";
+import { EVEN_BAND, sortReview } from "./order.ts";
 
 /** What the future rates are taken to be (annual fractions), and what the money from a sale would go into. */
 export interface HoldSellAssumptions {
@@ -33,6 +34,10 @@ export interface HoldSellAssumptions {
   altRate?: number;
   /** A sale's commission as a fraction of its value, for every account; absent: each account's own, from its trades. */
   commission?: number;
+  /** The rules of "buy more" (risk.ts); absent: `DEFAULT_RISK_RULES`. */
+  corporateExtra?: number;
+  maxIssuer?: number;
+  maxBond?: number;
 }
 
 export const DEFAULT_ASSUMPTIONS: HoldSellAssumptions = { cpi: 0.025, wibor: 0.045, nbpRate: 0.04, alternative: "retail" };
@@ -46,12 +51,13 @@ export const HoldSellAssumptionsInput = z.object({
   alternative: z.enum(["retail", "rate"]),
   altRate: rateField.optional(),
   commission: z.number().min(0).max(0.05).optional(),
+  corporateExtra: z.number().min(0).max(0.2).optional(),
+  maxIssuer: z.number().gt(0).max(1).optional(),
+  maxBond: z.number().gt(0).max(1).optional(),
 });
 
 /** A broker's commission on bonds when an account has no trades with a fee to learn it from. */
 export const DEFAULT_COMMISSION = 0.0019;
-/** Below this difference in annual yield, neither side is worth the switch: "about the same". */
-export const EVEN_BAND = 0.002;
 
 export interface HoldFlow {
   date: IsoDate;
@@ -128,7 +134,7 @@ export interface HoldSellInput {
   assumptions: HoldSellAssumptions;
 }
 
-const BOND_TYPES = new Set(["BOND_LISTED", "BOND_CORPORATE", "BOND_RETAIL", "BOND_IBKR"]);
+export const BOND_TYPES: ReadonlySet<string> = new Set(["BOND_LISTED", "BOND_CORPORATE", "BOND_RETAIL", "BOND_IBKR"]);
 const round = (x: number, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
 const pct = (x: number) => `${(x * 100).toFixed(2).replace(".", ",")}%`;
 
@@ -248,8 +254,7 @@ export function extendReferenceIndex(index: ReferenceIndex, to: IsoDate, cpi: nu
   return out;
 }
 
-function listedBond(terms: BondTerms, today: IsoDate, index: ReferenceIndex, a: HoldSellAssumptions): { flows: PerBond["flows"]; maturity: IsoDate } | string {
-  const settle = settlementDate(today);
+function listedBond(terms: BondTerms, today: IsoDate, index: ReferenceIndex, a: HoldSellAssumptions, settle: IsoDate = settlementDate(today)): { flows: PerBond["flows"]; maturity: IsoDate } | string {
   const known = [...index.keys()].sort().at(-1);
   const ext = terms.couponType === "INDEXED" ? extendReferenceIndex(index, shiftMonth(terms.maturity.slice(0, 7), 3) + "-01", a.cpi) : index;
   const flows: PerBond["flows"] = [];
@@ -276,11 +281,11 @@ export function wiborMargin(name: string): number | undefined {
   return m ? Number(m[1]!.replace(",", ".")) / 100 : undefined;
 }
 
-function corporateBond(inst: InstrumentItem, periods: InterestPeriod[], today: IsoDate, a: HoldSellAssumptions): { flows: PerBond["flows"]; maturity: IsoDate; floating: boolean } | string {
+function corporateBond(inst: InstrumentItem, periods: InterestPeriod[], today: IsoDate, a: HoldSellAssumptions, settle: IsoDate = settlementDate(today)): { flows: PerBond["flows"]; maturity: IsoDate; floating: boolean } | string {
   if (!inst.nominal) return "no nominal";
   const margin = wiborMargin(inst.name);
   const lastRate = [...periods].sort((x, y) => x.start.localeCompare(y.start)).reverse().find((p) => p.rate !== undefined)?.rate;
-  const projected = periodFlows(inst.nominal, periods, settlementDate(today), () => (margin !== undefined ? a.wibor + margin : lastRate));
+  const projected = periodFlows(inst.nominal, periods, settle, () => (margin !== undefined ? a.wibor + margin : lastRate));
   return typeof projected === "string" ? projected : { ...projected, floating: margin !== undefined };
 }
 
@@ -301,6 +306,31 @@ function ibkrBond(inst: InstrumentItem, today: IsoDate): { flows: PerBond["flows
   // Yearly coupons on the maturity's day.
   return { flows: yearlyCouponFlows(inst.nominal ?? 1000, t.coupon, t.maturity, today), maturity: t.maturity };
 }
+
+/**
+ * What one bond held today still pays, from `today` on: the comparison's flows, but with the coupons whose period has
+ * just ended and whose payment is still due (a sale today wouldn't bring them, the holder gets them). Retail bonds: of
+ * a lot earning interest from `valueDate`. In the bond's currency; the reason instead when it can't be projected.
+ */
+export function heldBondFlows(inst: InstrumentItem, input: Pick<HoldSellInput, "today" | "couponPeriods" | "referenceIndex" | "assumptions">, valueDate?: IsoDate): BondFlow[] | string {
+  const { today, assumptions: a } = input;
+  const settle = addDays(today, -UNPAID_COUPON_DAYS);
+  const per =
+    inst.type === "BOND_RETAIL"
+      ? inst.retail
+        ? retailBond(inst.retail, valueDate ?? today, today, a)
+        : "no terms (Ministry file)"
+      : inst.type === "BOND_LISTED" && inst.terms
+        ? listedBond(inst.terms, today, input.referenceIndex, a, settle)
+        : inst.type === "BOND_CORPORATE"
+          ? corporateBond(inst, input.couponPeriods.get(inst.isin) ?? [], today, a, settle)
+          : inst.type === "BOND_IBKR"
+            ? ibkrBond(inst, today)
+            : "no terms";
+  return typeof per === "string" ? per : per.flows.filter((f) => f.date >= today);
+}
+/** A coupon is paid within this many days of its period's end (weekends, holidays, the terms' payment day). */
+const UNPAID_COUPON_DAYS = 45;
 
 // --- the comparison -------------------------------------------------------------------------------------
 
@@ -668,8 +698,6 @@ export interface ReviewRow {
   decision: Decision;
 }
 
-const DECISION_ORDER: Decision[] = ["SELL", "BUY", "HOLD", "MATURES"];
-
 /**
  * Hold or sell and buy more, one row per position: "sell" when keeping it yields clearly less than the alternative,
  * "buy more" when one more bought today yields clearly more (not for retail bonds: the series on offer is another
@@ -690,7 +718,5 @@ export function buyHoldOrSell(input: HoldSellInput & { portfolioValue?: number }
       days < MATURES_SOON_DAYS ? "MATURES" : h.yieldIfHeld < alt - EVEN_BAND ? "SELL" : boughtSpread !== null && boughtSpread > EVEN_BAND ? "BUY" : "HOLD";
     return { account: h.account, isin: h.isin, code: h.code, name: h.name, type: h.type, maturity: h.maturity, years: h.years, held: h, bought: b, boughtSpread, decision };
   });
-  const rank = (r: ReviewRow) => (r.decision === "SELL" ? r.held.difference : r.decision === "BUY" ? -(r.boughtSpread ?? 0) : r.decision === "HOLD" ? r.held.difference : r.years);
-  rows.sort((x, y) => DECISION_ORDER.indexOf(x.decision) - DECISION_ORDER.indexOf(y.decision) || rank(x) - rank(y));
-  return { rows, skipped };
+  return { rows: sortReview(rows), skipped };
 }

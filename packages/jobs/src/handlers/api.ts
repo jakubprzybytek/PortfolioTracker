@@ -58,6 +58,10 @@ import {
   DEFAULT_ASSUMPTIONS,
   HoldSellAssumptionsInput,
   buyHoldOrSell,
+  CHANGE_DAYS,
+  type HoldSellInput,
+  portfolioChanges,
+  upcomingPayments,
   nbpRateFromOffers,
   offerSeriesCode,
   retailOffers,
@@ -134,6 +138,30 @@ async function portfolioHistory(from: string, to: string) {
   const deposits = netDepositsByDate(txs, points.map((p) => p.date), fx);
   return points.map((p) => ({ date: p.date, totals: p.totals, byType: p.byType, byClass: p.byClass, total: Math.round((p.totals.value + (p.totals.cash ?? 0)) * 100) / 100, netDeposits: deposits.get(p.date) ?? 0 }));
 }
+/** What Buy, hold or sell and "Coming up" start from: the latest holdings, their terms, the offers and the assumptions. */
+async function holdSellInput() {
+  const [snap, instruments, txs, refIndex, saved] = await Promise.all([repo.getSnapshot("LATEST"), repo.listInstruments(), repo.listTransactions(), repo.listReferenceIndex(), repo.getSetting<HoldSellAssumptions>(HOLD_SELL_SETTING)]);
+  if (!snap) return undefined;
+  const offers = await retailOffersOn(snap.date);
+  // The NBP reference rate by default: the ROR on offer pays it (+ its margin) from its second month.
+  const nbpRate = nbpRateFromOffers(offers);
+  const defaults: HoldSellAssumptions = { ...DEFAULT_ASSUMPTIONS, ...(nbpRate !== undefined ? { nbpRate } : {}) };
+  const held = new Set(snap.holdings.map((h) => h.isin));
+  const corporate = instruments.filter((i) => i.type === "BOND_CORPORATE" && held.has(i.isin));
+  const periods = await Promise.all(corporate.map((i) => repo.listCouponPeriods(i.isin)));
+  const input: HoldSellInput = {
+    today: snap.date,
+    holdings: snap.holdings,
+    instruments: new Map(instruments.map((i) => [i.isin, i])),
+    transactions: txs,
+    couponPeriods: new Map(corporate.map((i, n) => [i.isin, periods[n]!.map(periodOf)])),
+    referenceIndex: toReferenceIndex(refIndex),
+    offers,
+    assumptions: { ...defaults, ...saved },
+  };
+  return { snap, input, defaults, saved: !!saved };
+}
+
 /**
  * Each benchmark's daily value in PLN from a fortnight before `first` (the first day valued), for the growth of 100 zł
  * and the returns by year. Without a first day: none.
@@ -807,37 +835,33 @@ const ROUTES: Record<string, Route> = {
     await repo.deleteNote(existing.id);
     return json(200, noteOf(existing));
   },
+  "GET /portfolio/changes": async () => {
+    // What changed over the last day, 7 and 30 days, deposits left out, and the instruments that moved it most.
+    const latest = await repo.getSnapshot("LATEST");
+    if (!latest) return json(404, { error: "No valuation yet" });
+    const from = CHANGE_DAYS.map((d) => addDays(latest.date, -d));
+    const [earlier, txs] = await Promise.all([repo.getSnapshots(from), repo.listTransactions()]);
+    return json(200, { date: latest.date, changes: portfolioChanges(latest, earlier, txs, await fxHistoryOf(txs, today())) });
+  },
+  "GET /upcoming": async () => {
+    // Coupons, interest and redemptions of the bonds held, this month and the next eleven (core/now/upcoming.ts).
+    const [review, accounts] = await Promise.all([holdSellInput(), repo.listAccounts()]);
+    if (!review) return json(404, { error: "No valuation yet" });
+    return json(200, upcomingPayments({ ...review.input, today: today() }, accounts));
+  },
   "GET /hold-sell": async () => {
     // Every bond position: buy more, hold or sell (core/holdsell), with the assumptions and the offers used.
-    const [snap, instruments, txs, refIndex, saved] = await Promise.all([repo.getSnapshot("LATEST"), repo.listInstruments(), repo.listTransactions(), repo.listReferenceIndex(), repo.getSetting<HoldSellAssumptions>(HOLD_SELL_SETTING)]);
-    if (!snap) return json(404, { error: "No valuation yet" });
-    const day = snap.date;
-    const offers = await retailOffersOn(day);
-    // The NBP reference rate by default: the ROR on offer pays it (+ its margin) from its second month.
-    const nbpRate = nbpRateFromOffers(offers);
-    const defaults: HoldSellAssumptions = { ...DEFAULT_ASSUMPTIONS, ...(nbpRate !== undefined ? { nbpRate } : {}) };
-    const assumptions: HoldSellAssumptions = { ...defaults, ...saved };
-    const held = new Set(snap.holdings.map((h) => h.isin));
-    const corporate = instruments.filter((i) => i.type === "BOND_CORPORATE" && held.has(i.isin));
-    const periods = await Promise.all(corporate.map((i) => repo.listCouponPeriods(i.isin)));
-    const input = {
-      today: day,
-      holdings: snap.holdings,
-      instruments: new Map(instruments.map((i) => [i.isin, i])),
-      transactions: txs,
-      couponPeriods: new Map(corporate.map((i, n) => [i.isin, periods[n]!.map(periodOf)])),
-      referenceIndex: toReferenceIndex(refIndex),
-      offers,
-      assumptions,
-    };
+    const review = await holdSellInput();
+    if (!review) return json(404, { error: "No valuation yet" });
+    const { snap, input, defaults, saved } = review;
     // Buy, hold or sell: each position kept vs sold today, and one more bought today (core/holdsell); weights of positions + cash.
     const result = buyHoldOrSell({ ...input, portfolioValue: snap.totals.value + (snap.totals.cash ?? 0) });
     return json(200, {
-      date: day,
-      assumptions,
+      date: snap.date,
+      assumptions: input.assumptions,
       defaults,
-      saved: !!saved,
-      offers: offers.map((o) => ({ series: o.series, kind: o.kind, termMonths: o.termMonths, firstRate: o.rates[0] ?? null, margin: o.margin ?? null, saleStart: o.saleStart, saleEnd: o.saleEnd })),
+      saved,
+      offers: input.offers.map((o) => ({ series: o.series, kind: o.kind, termMonths: o.termMonths, firstRate: o.rates[0] ?? null, margin: o.margin ?? null, saleStart: o.saleStart, saleEnd: o.saleEnd })),
       ...result,
     });
   },

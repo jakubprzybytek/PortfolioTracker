@@ -276,6 +276,11 @@ export class CatalystRepository {
     return this.queryAll<CatalystScreenItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "SCREEN" } });
   }
 
+  /** One bond's screen row. */
+  getScreen(isin: string): Promise<CatalystScreenItem | undefined> {
+    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.screen(isin) })).then((r) => r.Item as CatalystScreenItem | undefined);
+  }
+
   putScreen(rows: ScreenRow[]): Promise<number> {
     const computedAt = new Date().toISOString();
     return this.batchPut(rows.map((r) => ({ ...catalystKeys.screen(r.isin), GSI1PK: "SCREEN", GSI1SK: r.code, ...r, computedAt })));

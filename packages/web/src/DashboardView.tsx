@@ -11,6 +11,7 @@ import { RangePicker } from "./RangePicker.tsx";
 import type { AccountSummary, HistoryPoint, Snapshot, Status } from "./types.ts";
 import { useApi } from "./useApi.ts";
 import { RefreshPrices } from "./RefreshPrices.tsx";
+import { NowSection } from "./DashboardNow.tsx";
 import { RegionsPanel } from "./Regions.tsx";
 import { AssetMixPanel } from "./Targets.tsx";
 import type { YearsResponse } from "./Returns.tsx";
@@ -109,8 +110,10 @@ export function DashboardView() {
         </p>
       )}
 
+      <NowSection snapshot={snap} loading={cardsLoading} />
+
+      <h2>So far</h2>
       <section className="cards" data-testid="totals">
-        <Card loading={cardsLoading} label="Total" value={fmtPln(totals && cash !== undefined ? totals.value + cash : totals?.value)} testId="total-all" note={totals ? `positions ${fmtPln(totals.value)} + cash` : undefined} />
         <Card loading={cardsLoading} label="Cash" value={fmtPln(cash)} testId="total-cash" />
         <Card loading={sumLoading} label="Net deposits" value={fmtPln(sum?.netDeposits)} testId="total-deposits" note="money put in − taken out" />
         <Card
@@ -146,6 +149,7 @@ export function DashboardView() {
       </section>
       <ProfitBreakdown summary={sum} loading={sumLoading} />
 
+      <div id="targets" />
       {snap ? <AssetMixPanel snapshot={snap} /> : holdings.loading && <div className="asset-mix"><Skeleton height={14} testId="asset-mix-skeleton" /></div>}
 
       <h2>

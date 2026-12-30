@@ -712,15 +712,43 @@ describe(`API ${API}`, () => {
     expect(body.rows.find((r) => r.account === "ike")?.held.taxFree ?? true).toBe(true);
 
     expect((await send("PUT", "/hold-sell/assumptions", { cpi: "a lot" })).status).toBe(400);
-    const put = await send("PUT", "/hold-sell/assumptions", { cpi: 0.03, wibor: 0.05, nbpRate: 0.04, alternative: "rate", altRate: 0.06 });
+    const put = await send("PUT", "/hold-sell/assumptions", { cpi: 0.03, wibor: 0.05, nbpRate: 0.04, alternative: "rate", altRate: 0.06, corporateExtra: 0.02, maxIssuer: 0.1, maxBond: 0.3 });
     expect(put.status).toBe(200);
     const after = (await get<Body>("/hold-sell")).body;
-    expect(after).toMatchObject({ saved: true, assumptions: { cpi: 0.03, alternative: "rate" } });
+    expect(after).toMatchObject({ saved: true, assumptions: { cpi: 0.03, alternative: "rate", corporateExtra: 0.02, maxIssuer: 0.1, maxBond: 0.3 } });
     const ds = after.rows.find((r) => r.code === "DS0432")!;
     expect(ds.held.alternative.label).toContain("6,00%");
     expect(ds.held.alternative.yield).toBeCloseTo(ds.account === "ike" ? 0.06 : 0.06 * 0.81, 6);
     await send("PUT", "/hold-sell/assumptions", { reset: true });
     expect((await get<Body>("/hold-sell")).body.saved).toBe(false);
+  });
+
+  it("GET /upcoming: the bonds' payments of twelve months, adding up per month; GET /portfolio/changes: without deposits", async () => {
+    type Payment = { date: string; kind: string; code: string; gross: number; tax: number; net: number };
+    const { status, body } = await get<{ from: string; months: { month: string; income: number; back: number }[]; payments: Payment[]; unknown: unknown[] }>("/upcoming");
+    expect(status).toBe(200);
+    expect(body.months).toHaveLength(12);
+    expect(body.payments.map((p) => p.code)).toContain("DS0432");
+    expect(body.payments.map((p) => p.date)).toEqual(body.payments.map((p) => p.date).sort());
+    for (const p of body.payments) {
+      expect(p.date >= body.from).toBe(true);
+      expect(p.net).toBeCloseTo(p.gross - p.tax, 2);
+    }
+    expect(body.months.reduce((s, m) => s + m.income + m.back, 0)).toBeCloseTo(body.payments.reduce((s, p) => s + p.net, 0), 1);
+
+    const c = await get<{ changes: { days: number; gain: number; movers: { code: string }[] }[] }>("/portfolio/changes");
+    expect(c.status).toBe(200);
+    expect(c.body.changes.map((x) => x.days)).toEqual([1, 7, 30]);
+  });
+
+  it("GET /catalyst/signals: the issuers of the bonds asked for; refuses a missing or malformed list", async () => {
+    type Signals = { signals: { isin: string; issuer: string | null; dimensions: { name: string; signal: string }[] | null }[] };
+    const { status, body } = await get<Signals>("/catalyst/signals?isins=PLKRK0000713,PL0000000000");
+    expect(status).toBe(200);
+    expect(body.signals.every((s) => s.isin === "PLKRK0000713")).toBe(true); // unknown bonds are left out
+    for (const s of body.signals) if (s.dimensions) expect(s.dimensions).toHaveLength(6);
+    expect((await get("/catalyst/signals")).status).toBe(400);
+    expect((await get("/catalyst/signals?isins=nonsense")).status).toBe(400);
   });
 
   it("PUT /targets keeps the target allocation (adding up to 100%), GET /targets returns it, reset removes it", async () => {

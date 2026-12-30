@@ -394,6 +394,8 @@ export default $config({
     api.route("GET /portfolio/history", apiHandler, auth);
     api.route("GET /portfolio/years", apiHandler, auth);
     api.route("GET /instruments", apiHandler, auth);
+    api.route("GET /portfolio/changes", apiHandler, auth);
+    api.route("GET /upcoming", apiHandler, auth);
     api.route("GET /hold-sell", apiHandler, auth);
     api.route("PUT /hold-sell/assumptions", apiHandler, auth);
     api.route("GET /targets", apiHandler, auth);

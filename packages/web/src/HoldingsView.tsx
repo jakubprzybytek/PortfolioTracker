@@ -50,6 +50,7 @@ import { StickyTable, useStickyToolbar } from "./sticky.tsx";
 import { useNarrow } from "./useNarrow.ts";
 import { ValueChart, type ValuePoint } from "./ValueChart.tsx";
 import type { ClosedPosition, Holding, Snapshot } from "./types.ts";
+import { useVerdicts } from "./verdicts.ts";
 import { useApi } from "./useApi.ts";
 import { RefreshPrices } from "./RefreshPrices.tsx";
 import { useShowClosed } from "./showClosed.ts";
@@ -223,7 +224,7 @@ function VerdictBadge({ account, isin }: { account: string; isin: string }) {
       className={`flag verdict ${r.decision.toLowerCase()}`}
       href={`#/hold-sell?row=${encodeURIComponent(holdSellKey(r))}`}
       onClick={(e) => e.stopPropagation()}
-      title={`Buy, hold or sell: ${r.decision === "MATURES" ? "matures in under 3 months" : `if held ${fmtRate(r.held.yieldIfHeld)}, if bought ${fmtRate(r.bought?.netYield)}, against ${fmtRate(r.held.alternative.yield)} (${r.held.alternative.label})`}`}
+      title={`Buy, hold or sell: ${r.decision === "MATURES" ? "matures in under 3 months" : `if held ${fmtRate(r.held.yieldIfHeld)}, if bought ${fmtRate(r.bought?.netYield)}, against ${fmtRate(r.held.alternative.yield)} (${r.held.alternative.label})`}${r.cautions.map((c) => `\n${c.text}`).join("")}`}
       data-testid="hs-badge"
     >
       {DECISION_LABELS[r.decision]}
@@ -527,7 +528,7 @@ export function HoldingsView({
   });
   // Hold or sell: the verdict per bond position, as a badge on its row (only when bonds are held).
   const holdsBonds = (snap.data?.holdings ?? []).some((h) => h.type.startsWith("BOND"));
-  const holdSell = useApi<HoldSellResponse>(holdsBonds ? "/hold-sell" : null);
+  const holdSell = useVerdicts(holdsBonds);
   const verdicts = useMemo(
     () => new Map((holdSell.data?.rows ?? []).map((r) => [holdSellKey(r), r] as const)),
     [holdSell.data],

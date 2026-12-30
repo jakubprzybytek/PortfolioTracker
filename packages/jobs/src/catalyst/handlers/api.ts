@@ -1,6 +1,7 @@
 // The Catalyst module's API (/api/catalyst/*, infra/catalyst.ts): the same login and groups as PT's API.
 //   GET  /catalyst/status                 what the module holds, its jobs' latest runs, failed requests
 //   GET  /catalyst/bonds                  the screen: every listed bond's row with its terms, and the State's curves
+//   GET  /catalyst/signals?isins=         the issuers of the bonds held and their scorecards' colours (Buy, hold or sell)
 //   GET  /catalyst/bonds/{isin}?from=     one bond: terms, interest periods, sessions and quotes of its main market
 //   GET  /catalyst/settings/assumptions   the assumptions in use, the saved ones, the defaults, the retail offers
 //   PUT  /catalyst/settings/assumptions   save them ({ reset: true }: back to the defaults); the metrics are recomputed
@@ -24,7 +25,7 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 } from "aws-lambda";
 import { GetQueueAttributesCommand, SQSClient } from "@aws-sdk/client-sqs";
 import { Resource } from "sst";
-import { addDays, today } from "@portfolio/core";
+import { addDays, today, type IssuerRisk } from "@portfolio/core";
 import { DocumentInput, judgementGaps, MAX_UPLOAD_BYTES, PaymentEventInput, RetractInput, ScheduleInput, UploadUrlInput, type PaymentEvent } from "@portfolio/core/catalyst/index";
 import { storeDocument } from "../documents.ts";
 import { AgentEntityInput, AnalysisInput, ChecklistInput, CollectedFiguresInput, KnownInput, NameLinkInput, agentMayCall, entityIdOf, latestPeriod, KRS_REGISTER, krsExtract, leiRecords, sameName, shortName, workItems, type Fetcher } from "@portfolio/core/catalyst/index";
@@ -132,6 +133,24 @@ const ROUTES: Record<string, Handler> = {
       });
     const computedAt = screen.map((s) => s.computedAt).sort().at(-1) ?? null;
     return json(200, { date: curve?.date ?? null, computedAt, curve: curve ? { fixed: curve.fixed, wz: curve.wz } : null, rows });
+  },
+
+  "GET /catalyst/signals": async (event) => {
+    // The issuers of the bonds asked for (`?isins=`, up to 60: the ones you hold), for Buy, hold or sell's risk rules
+    // (core/holdsell/risk.ts): who it is and its scorecard's colours. A bond Catalyst doesn't know is left out.
+    const isins = [...new Set((event.queryStringParameters?.["isins"] ?? "").split(",").filter(Boolean))];
+    if (isins.length === 0 || isins.length > 60 || !isins.every((i) => ISIN.test(i))) return json(400, { error: "isins: 1 to 60 ISINs, comma-separated" });
+    const signals = await Promise.all(
+      isins.map(async (isin): Promise<IssuerRisk | null> => {
+        const [bond, screen, link] = await Promise.all([catalystRepo.getBond(isin), catalystRepo.getScreen(isin), catalystRepo.getLink(isin)]);
+        if (!bond) return null;
+        const entity = link?.entityId ? await catalystRepo.getEntity(link.entityId) : undefined;
+        const group = entity?.financialsEntityId ? await catalystRepo.getEntity(entity.financialsEntityId) : undefined;
+        const issuer = group ?? entity;
+        return { isin, issuerId: issuer?.entityId ?? null, issuer: issuer?.shortName ?? null, dimensions: screen?.issuer?.state === "scored" ? screen.issuer.dimensions.map(({ name, signal }) => ({ name, signal })) : null };
+      }),
+    );
+    return json(200, { signals: signals.filter((s) => s !== null) });
   },
 
   "GET /catalyst/bonds/{isin}": async (event) => {

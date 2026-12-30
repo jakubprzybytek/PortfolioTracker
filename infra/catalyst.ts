@@ -157,6 +157,7 @@ export function catalystApi(
   for (const route of [
     "GET /catalyst/status",
     "GET /catalyst/bonds",
+    "GET /catalyst/signals",
     "GET /catalyst/bonds/{isin}",
     "GET /catalyst/settings/assumptions",
     "PUT /catalyst/settings/assumptions",

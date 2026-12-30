@@ -3,6 +3,7 @@ import { BalancePanel } from "./cashflows/BalancePanel.tsx";
 import { MONEY_COLORS, type MoneyKey } from "./cashflows/balance.ts";
 import { FeedPanel, type Feed } from "./cashflows/FeedPanel.tsx";
 import { FlowTable, type FlowRow } from "./cashflows/FlowTable.tsx";
+import { UpcomingPanel } from "./cashflows/Upcoming.tsx";
 import { YearStrips, type Strip } from "./cashflows/YearStrips.tsx";
 import { CLASS_LABELS } from "./Allocation.tsx";
 import { today } from "./format.ts";
@@ -70,7 +71,39 @@ function classRows(m: MoneyFlow): { rows: FlowRow[]; total: FlowRow } {
  * and the year's months, by account (deposits and withdrawals) or by asset class (bought less sold), the latter for all
  * accounts or one. By account also the IKE/IKZE limits and the link that serves the table to a spreadsheet.
  */
-export function CashFlowsView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+export function CashFlowsView(props: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+  return props.params["by"] === "upcoming" ? <UpcomingView {...props} /> : <PastFlows {...props} />;
+}
+
+/** The three ways to look: the past by account or by asset class, and what's coming up. */
+function ViewSwitch({ by, onPick }: { by: "account" | "class" | "upcoming"; onPick: (by: "class" | "upcoming" | undefined) => void }) {
+  const options = [["account", "By account"], ["class", "By asset class"], ["upcoming", "Coming up"]] as const;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a segmented control; a <fieldset> would bring its own box and legend
+    <span className="segmented view-switch" role="group" aria-label="Show" data-testid="cf-by">
+      {options.map(([key, label]) => (
+        <button key={key} type="button" className={by === key ? "active" : ""} aria-pressed={by === key} onClick={() => by !== key && onPick(key === "account" ? undefined : key)}>
+          {label}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** Coming up: what the bonds held still pay this month and in the next eleven. */
+function UpcomingView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+  return (
+    <>
+      <header className="view-header with-switch cf-header">
+        <h2 className="view-title">Cash flows</h2>
+        <ViewSwitch by="upcoming" onPick={(by) => setParams({ year: params["year"], by })} />
+      </header>
+      <UpcomingPanel month={params["month"]} onMonth={(month) => setParams({ ...params, month })} />
+    </>
+  );
+}
+
+function PastFlows({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
   const thisYear = Number(today().slice(0, 4));
   const year = Number(params["year"] ?? thisYear);
   const byClass = params["by"] === "class";
@@ -129,15 +162,7 @@ export function CashFlowsView({ params, setParams }: { params: Record<string, st
     <>
       <header className="view-header with-switch cf-header">
         <h2 className="view-title">Cash flows</h2>
-        {/* biome-ignore lint/a11y/useSemanticElements: a segmented control; a <fieldset> would bring its own box and legend */}
-        <span className="segmented view-switch" role="group" aria-label="Show by" data-testid="cf-by">
-          <button type="button" className={byClass ? "" : "active"} aria-pressed={!byClass} onClick={() => byClass && setLens(undefined)}>
-            By account
-          </button>
-          <button type="button" className={byClass ? "active" : ""} aria-pressed={byClass} onClick={() => !byClass && setLens("class")}>
-            By asset class
-          </button>
-        </span>
+        <ViewSwitch by={byClass ? "class" : "account"} onPick={(by) => (by === "upcoming" ? setParams({ year: params["year"], by }) : setLens(by))} />
         {byClass && (
           <label className="cf-pick cf-pick-account">
             <span className="muted">Account</span>
