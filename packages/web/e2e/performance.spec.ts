@@ -102,7 +102,9 @@ test.describe("performance", () => {
     // Newest first; the sample starts in February 2025: that year and the year so far are parts of a year.
     await expect(rows.last()).toHaveAttribute("data-year", "2025");
     await expect(rows.last()).toContainText("from 2025-02-03");
-    await expect(rows.first()).toHaveClass(/partial/);
+    // … except on 31 December (in Warsaw), when the year so far is a whole one.
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date());
+    if (!day.endsWith("-12-31")) await expect(rows.first()).toHaveClass(/partial/);
     for (const id of ["years-twr", "years-inflation", "years-real", "years-xirr"]) await expect(rows.last().getByTestId(id)).toHaveText(/\d%/);
     await expect(page.getByTestId("years-total")).toContainText("a year, since 2025-02");
     // One pair of bars per year, the real return as a dot

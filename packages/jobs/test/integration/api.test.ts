@@ -275,7 +275,7 @@ describe(`API ${API}`, () => {
     // The sample starts on 2025-02-03: 2025 from then (part of a year), then the years after it, newest first.
     const [first, ...rest] = [...body.years].reverse();
     expect(first).toMatchObject({ year: 2025, from: "2025-02-03", partial: true, startValue: 0 });
-    expect(body.years[0]!.partial).toBe(true); // the year so far
+    expect(body.years[0]!.partial).toBe(!body.years[0]!.to.endsWith("-12-31")); // the year so far; whole on its last day
     let chained = 1;
     let prev = first!;
     for (const y of [first!, ...rest]) {
