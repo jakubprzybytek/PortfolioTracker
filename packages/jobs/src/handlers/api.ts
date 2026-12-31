@@ -58,9 +58,7 @@ import {
   DEFAULT_ASSUMPTIONS,
   HoldSellAssumptionsInput,
   buyHoldOrSell,
-  CHANGE_DAYS,
   type HoldSellInput,
-  portfolioChanges,
   upcomingPayments,
   nbpRateFromOffers,
   offerSeriesCode,
@@ -834,14 +832,6 @@ const ROUTES: Record<string, Route> = {
     if (!existing) return json(404, { error: "No such note" });
     await repo.deleteNote(existing.id);
     return json(200, noteOf(existing));
-  },
-  "GET /portfolio/changes": async () => {
-    // What changed over the last day, 7 and 30 days, deposits left out, and the instruments that moved it most.
-    const latest = await repo.getSnapshot("LATEST");
-    if (!latest) return json(404, { error: "No valuation yet" });
-    const from = CHANGE_DAYS.map((d) => addDays(latest.date, -d));
-    const [earlier, txs] = await Promise.all([repo.getSnapshots(from), repo.listTransactions()]);
-    return json(200, { date: latest.date, changes: portfolioChanges(latest, earlier, txs, await fxHistoryOf(txs, today())) });
   },
   "GET /upcoming": async () => {
     // Coupons, interest and redemptions of the bonds held, this month and the next eleven (core/now/upcoming.ts).

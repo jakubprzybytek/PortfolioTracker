@@ -32,6 +32,8 @@ export interface AttentionInput {
 const CLASS: Record<AssetClass, string> = { SHARES: "Shares", BONDS: "Bonds", CASH: "Cash", OTHER: "Other assets" };
 /** From this month on, unused IKE/IKZE room is worth a reminder: it's gone on 1 January. */
 const LIMIT_REMINDER_MONTH = 10;
+/** A "sell" is listed only when switching gains at least this much a year: verdicts move with daily prices, and small differences come and go. */
+export const SELL_WORTH = 0.005;
 /** Money back within this many days needs a plan. */
 const MATURES_DAYS = 30;
 const codes = (list: string[]) => {
@@ -50,7 +52,7 @@ export function attention(i: AttentionInput): AttentionItem[] {
   const kinds = (["IKE", "IKZE"] as const).filter((k) => (i.limits?.accounts[k].length ?? 0) > 0 && row?.[k].left !== undefined);
   for (const k of kinds) if (row![k].left! < 0) items.push({ kind: "limit-over", text: `${k} ${year} is over its limit`, amount: -row![k].left!, action: "Limits", to: "#/cash-flows" });
 
-  const sell = (i.verdicts ?? []).filter((r) => r.decision === "SELL");
+  const sell = (i.verdicts ?? []).filter((r) => r.decision === "SELL" && r.held.alternative.yield - r.held.yieldIfHeld >= SELL_WORTH);
   // Against an alternative in PLN a foreign bond's yield leaves out the exchange rate: said, not hidden.
   const foreign = (r: RiskRow) => r.cautions.some((c) => c.kind === "currency");
   for (const [rows, note] of [[sell.filter((r) => !foreign(r)), ""], [sell.filter(foreign), " (exchange rate not counted)"]] as const)

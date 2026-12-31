@@ -252,6 +252,15 @@ export function yearlyReturns(
   return { years: years.reverse(), total };
 }
 
+/** A year this young says no more than a few weeks' price moves. */
+const YEAR_SAYS_DAYS = 90;
+
+/** The year whose return the Dashboard shows: the latest, but until it's 90 days old the one before it, if any. `years` newest first. */
+export function yearToShow<T extends Pick<PeriodReturn, "from" | "to">>(years: T[]): T | undefined {
+  const [latest, before] = years;
+  return latest && before && daysBetween(latest.from, latest.to) < YEAR_SAYS_DAYS ? before : latest;
+}
+
 /**
  * Growth of 100 zł from the first point given: the portfolio's time-weighted return chained day by day, what CPI
  * says 100 zł then needs to be to buy as much (null before CPI starts; flat after its last published month), the same

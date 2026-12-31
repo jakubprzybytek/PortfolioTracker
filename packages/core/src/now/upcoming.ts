@@ -99,3 +99,30 @@ export function upcomingPayments(input: HoldSellInput, accounts: Pick<AccountIte
   }
   return { from: today, months, payments, unknown };
 }
+
+/** One bond's payment of one kind on one day, its accounts together ("broker, ike"). */
+function merged(payments: UpcomingPayment[]): UpcomingPayment[] {
+  const by = new Map<string, UpcomingPayment>();
+  for (const p of payments) {
+    const key = `${p.date}#${p.isin}#${p.kind}`;
+    const m = by.get(key);
+    by.set(key, m ? { ...m, account: `${m.account}, ${p.account}`, gross: m.gross + p.gross, tax: m.tax + p.tax, net: m.net + p.net, ...(m.projected || p.projected ? { projected: true } : {}) } : p);
+  }
+  return [...by.values()];
+}
+
+/** The payments that matter most, `n` at most and by date: money back first (it needs a decision), then the next coupons. */
+export function mainPayments(payments: UpcomingPayment[], n: number): UpcomingPayment[] {
+  const all = merged(payments);
+  const back = all.filter((p) => p.kind === "redemption").slice(0, n);
+  const rest = all.filter((p) => p.kind !== "redemption").slice(0, n - back.length);
+  return [...back, ...rest].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The next day money comes back to reinvest: the bonds repaid then and how much. */
+export function nextBack(payments: UpcomingPayment[]): { date: IsoDate; codes: string[]; net: number } | undefined {
+  const date = payments.find((p) => p.kind === "redemption")?.date;
+  if (!date) return undefined;
+  const day = payments.filter((p) => p.kind === "redemption" && p.date === date);
+  return { date, codes: [...new Set(day.map((p) => p.code))], net: day.reduce((s, p) => s + p.net, 0) };
+}

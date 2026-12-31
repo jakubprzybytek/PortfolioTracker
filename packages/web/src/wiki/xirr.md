@@ -6,7 +6,7 @@ The app shows two kinds of annual return. They answer different questions, so th
 |---|---|---|
 | Question | How did **my money** do? | How did **the investments** do? |
 | Deposits and withdrawals | Count: when you put money in matters | Don't count: they're taken out day by day |
-| Where | Dashboard (XIRR card), Accounts, Holdings | Dashboard (this year), Performance: Returns by year, Growth of 100 zł, Drawdown |
+| Where | Dashboard (under Profit), Accounts, Holdings | Dashboard (both return cards), Performance: Returns by year, Growth of 100 zł, Drawdown |
 | Compare with | Your other options for the same money (a deposit, a retail bond) | Benchmarks (WIG, MSCI World, 40/60), inflation |
 
 ## XIRR

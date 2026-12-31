@@ -793,7 +793,7 @@ button.refresh:disabled { cursor: default; color: var(--faint); }
 .breakdown-part .value { font-weight: 600; }
 .breakdown-part .value .skeleton-bar { width: 5rem; }
 @media (max-width: 720px) {
-  .breakdown { display: grid; grid-template-columns: 1fr 1fr; }
+  .breakdown { display: grid; }
 }
 /* How fresh a price is: before the price in Holdings (the time of a refreshed price, or the date of an older one), next to the date in Prices. */
 .price-age { margin-right: 6px; font-size: var(--fs-12); color: var(--faint); font-weight: 400; white-space: nowrap; }
@@ -1533,21 +1533,24 @@ tr.sale-pair .tax-breakdown tr.result td { font-weight: 600; border-top: 3px dou
   .limits-summary-row > span:last-child { grid-column: 2; font-size: var(--fs-13); }
 }
 
-/* The Dashboard's top ("Now"): what changed and what needs you side by side, what's coming up under them. */
-.now { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; font-variant-numeric: tabular-nums; }
-.now h3, .up-list h3 { font-size: var(--fs-12); font-weight: 600; margin: 0 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+/* The Dashboard's top: what needs you, then what's coming up, then three calm cards (no red and green) and the profit. */
+.now { display: grid; gap: 12px; font-variant-numeric: tabular-nums; }
+.now h3, .up-list h3 { font-size: var(--fs-13); font-weight: 600; margin: 0 0 6px; color: var(--muted); }
 .now ul, .up-payments { list-style: none; margin: 0; padding: 0; }
 .now p { margin: 0; }
-.now-change { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px 24px; align-items: start; }
-.now-total .value { font-size: var(--fs-26); font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
-.now-total .value .skeleton-bar { width: 9rem; height: 1em; }
-.now-total .note { font-size: var(--fs-13); padding: 0; min-height: 0; }
-.now .now-gain { margin: 10px 0 6px; }
-.now-gain strong { font-size: var(--fs-18); }
-.now-movers li, .now-attention li { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--fs-14); }
+.now .now-attention h3 { font-size: var(--fs-18); color: var(--fg); margin-bottom: 8px; }
+.now .now-calm h3 { margin-bottom: 2px; }
+.now-calm { display: flex; align-items: center; gap: 16px; min-height: 64px; }
+.now-ok { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-18); color: var(--pos); background: color-mix(in srgb, var(--pos) 12%, transparent); }
+.now-attention li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); }
 .now-attention li > :last-child { flex: none; }
-.now-attention li:first-child { border-top: 0; }
-.now-upcoming { grid-column: 1 / -1; }
+.calm-cards { margin-top: 12px; }
+.breakdown.panel { align-items: center; }
+.profit-total { flex: 1 1 240px; }
+.profit-total .value { font-size: var(--fs-24); font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.profit-total .label { font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
+.profit-total .note { font-size: var(--fs-13); padding: 0; min-height: 0; }
+.profit-parts { flex: 2 1 480px; display: flex; flex-wrap: wrap; gap: 8px 28px; }
 .now-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin-bottom: 8px; }
 .now-head h3 { margin: 0; }
 .now-upcoming-body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px 32px; align-items: start; }
@@ -1580,10 +1583,15 @@ tr.sale-pair .tax-breakdown tr.result td { font-weight: 600; border-top: 3px dou
 td.hs-verdict-cell { min-width: 10.5rem; }
 .hs-cautions { grid-column: 1 / -1; }
 .hs-cautions ul { margin: 0; padding-left: 1.1em; font-size: var(--fs-14); white-space: normal; }
-@media (max-width: 960px) { .now, .now-upcoming-body { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 960px) { .now-upcoming-body { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) {
   .now { gap: 8px; }
-  .now-change { grid-template-columns: minmax(0, 1fr); }
+  .calm-cards { margin-top: 8px; }
+  .calm-cards .card:first-child { flex-basis: 100%; }
+  .calm-cards .card:first-child .value { font-size: var(--fs-24); }
+  .calm-cards .card .value, .profit-total .value { font-size: var(--fs-18); }
+  .breakdown.panel { padding: 10px 12px; }
+  .profit-parts { display: grid; grid-template-columns: 1fr 1fr; }
   .hs-rules { padding-left: 0; border-left: 0; gap: 8px 10px; }
   .up-row small { font-size: 0.625rem; }
   .up-axis > * { font-size: 0.6875rem; }

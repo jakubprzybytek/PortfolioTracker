@@ -24,24 +24,25 @@ test.describe("dashboard", () => {
   test("shows the valuation date and totals", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Portfolio Tracker");
     await expect(page.getByTestId("snapshot-date")).toHaveText(/Valuation as of \d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
-    await expect(page.getByTestId("total-deposits")).toContainText("66 403,69 zł");
-    await expect(page.getByTestId("total-profit")).toContainText("%");
-    // XIRR has its own card, equal to the Accounts table's total
-    await expect(page.getByTestId("total-xirr").locator(".value")).toHaveText(/%$/);
-    await expect(page.getByTestId("total-xirr")).toContainText("money-weighted");
+    await expect(page.getByTestId("total-all")).toContainText("66 404 zł paid in");
+    await expect(page.getByTestId("total-all").locator(".value")).toHaveText(/^\d{2}\s\d{3}\szł$/); // whole złoty
+    // Two returns measured the same way, after inflation, and an explanation of return against XIRR
+    await expect(page.getByTestId("total-return").locator(".label")).toContainText("Return a year, since 2025");
+    await expect(page.getByTestId("total-return").locator(".note")).toHaveText(/^after inflation; -?\d+,\d% before$/);
+    await page.getByTestId("info-return").click();
+    await expect(page.getByTestId("info-return-text")).toContainText("time-weighted");
+    await page.keyboard.press("Escape");
+    // XIRR is with the profit, equal to the Accounts table's total
     const xirrCell = page.getByTestId("accounts-total").locator("td").nth(6);
     await expect(xirrCell).toHaveText(/%$/);
-    await expect(page.getByTestId("total-xirr").locator(".value")).toHaveText((await xirrCell.textContent())!);
-    // Where the profit comes from: the parts add up to it
-    await expect(page.getByTestId("profit-income")).toContainText("1 016,70 zł"); // coupons, the manual asset's income, the closed account's interest
+    await expect(page.getByTestId("total-xirr")).toHaveText((await xirrCell.textContent())!);
+    // Where the profit comes from: the parts add up to it (each rounded to a złoty)
+    await expect(page.getByTestId("profit-income")).toContainText("1 017 zł"); // coupons, the manual asset's income, the closed account's interest
     const num = (t: string) => Number(t.replace(/[^\d,−-]/g, "").replace("−", "-").replace(",", "."));
     const profit = num((await page.getByTestId("total-profit").locator(".value").textContent())!);
-    const parts = await page.getByTestId("profit-breakdown").locator(".value").allTextContents();
+    const parts = await page.getByTestId("profit-breakdown").locator(".breakdown-part .value").allTextContents();
     expect(parts).toHaveLength(5);
-    expect(Math.abs(parts.reduce((s, t) => s + num(t), 0) - profit)).toBeLessThan(0.02);
-    // Cash: bonds + broker + foreign + ibkr + ike (8 597,39) + eur (its EUR and USD at today's rate)
-    await expect(page.getByTestId("total-cash")).toContainText(/\d\s\d{3},\d{2}\s*zł/);
-    await expect(page.getByTestId("total-all")).toContainText("zł");
+    expect(Math.abs(parts.reduce((s, t) => s + num(t), 0) - profit)).toBeLessThanOrEqual(3);
     // The cards stay compact: their note line isn't styled as a note of the Notes view (padding, 200 px tall)
     const card = await page.getByTestId("total-all").boundingBox();
     expect(card!.height).toBeLessThan(140);
@@ -76,17 +77,20 @@ test.describe("dashboard", () => {
     for (const id of ["holdings-table", "price-chart", "drawdown-chart", "allocation-chart", "years-table", "growth-chart", "jobs-table"]) await expect(page.getByTestId(id)).toHaveCount(0);
   });
 
-  test("the year's return card: time-weighted, against inflation; it opens Performance", async ({ page }) => {
+  test("the year's return card: time-weighted, after inflation; it opens Performance", async ({ page }) => {
     const card = page.getByTestId("year-return");
-    await expect(card.locator(".label")).toHaveText(/^\d{4}( so far)?$/);
-    await expect(card.locator(".value")).toHaveText(/\d%$/);
-    await expect(card.locator(".note")).toContainText("inflation");
-    const value = await card.locator(".value").textContent();
+    await expect(card.locator(".label")).toHaveText(/^Return in \d{4}( so far)?$/);
+    await expect(card.locator(".value")).toHaveText(/^[+-]?\d+,\d%$/);
+    const year = (await card.locator(".label").textContent())!.match(/\d{4}/)![0];
+    const before = (await card.locator(".note").textContent())!.match(/; (-?\d+,\d)% before/)![1]!;
     await card.click();
     await expect(page).toHaveURL(/#\/performance$/);
     await expect(page.getByTestId("nav-performance")).toHaveAttribute("aria-current", "page");
-    // The same figure as the table's newest row
-    await expect(page.getByTestId("years-row").first().getByTestId("years-twr")).toContainText(value!);
+    // The same return as that year's row of the table, which has one more decimal
+    const row = page.locator(`[data-testid="years-row"][data-year="${year}"]`).getByTestId("years-twr");
+    await expect(row).toHaveText(/%/);
+    const twr = Number((await row.textContent())!.match(/-?\d+,\d+/)![0].replace(",", "."));
+    expect(Math.abs(twr - Number(before.replace(",", ".")))).toBeLessThan(0.06);
   });
 
   test("lists the accounts with net deposits, profit and XIRR, and their total", async ({ page }) => {

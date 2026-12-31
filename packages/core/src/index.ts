@@ -50,7 +50,6 @@ export * from "./holdsell/holdSell.ts";
 export * from "./holdsell/order.ts";
 export * from "./holdsell/risk.ts";
 export * from "./now/upcoming.ts";
-export * from "./now/changes.ts";
 export * from "./now/attention.ts";
 export * from "./targets/targets.ts";
 export * from "./regions/regions.ts";

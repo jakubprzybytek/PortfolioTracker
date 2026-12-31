@@ -3,7 +3,7 @@ import {
   cpiAt,
   cpiLevels,
   growthOf100,
-  yearlyReturns,
+  yearlyReturns, yearToShow,
   type ReturnPoint,
 } from "../src/valuation/returns.ts";
 
@@ -185,5 +185,20 @@ describe("growthOf100", () => {
       [{ id: "zero", points: [{ date: "2025-01-31", value: 0 }, { date: "2025-02-28", value: 5 }] }],
     );
     expect(g.map((p) => p.bench["zero"])).toEqual([null, null]);
+  });
+});
+
+describe("yearToShow", () => {
+  const y = (from: string, to: string) => ({ from, to });
+  const last = y("2025-12-31", "2026-12-31");
+  it("keeps the year before until the new one is 90 days old", () => {
+    expect(yearToShow([y("2026-12-31", "2027-01-05"), last])).toBe(last);
+    const spring = y("2026-12-31", "2027-03-31");
+    expect(yearToShow([spring, last])).toBe(spring);
+  });
+  it("shows the only year there is, however young, or none", () => {
+    const only = y("2026-12-01", "2026-12-31");
+    expect(yearToShow([only])).toBe(only);
+    expect(yearToShow([])).toBeUndefined();
   });
 });

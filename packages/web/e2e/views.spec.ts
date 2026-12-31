@@ -1459,16 +1459,18 @@ test.describe("risk in the verdicts, and what's coming up", () => {
     await expect(kruk).not.toHaveAttribute("data-decision", "BUY");
   });
 
-  test("Dashboard: the change by period, attention with links, the next payments; Coming up month by month", async ({ page }) => {
+  test("Dashboard: what needs you, then the main payments, then the cards; Coming up month by month", async ({ page }) => {
     await page.goto("/");
-    const change = page.getByTestId("now-change");
-    await expect(change.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("now-gain")).toContainText("zł");
-    await change.getByRole("button", { name: "30 days" }).click();
-    await expect(change.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("attention-skeleton")).toHaveCount(0);
     await expect(page.getByTestId("attention-item").or(page.getByTestId("attention-none")).first()).toBeVisible();
-    await expect(page.getByTestId("now-upcoming").getByTestId("up-payment").first()).toBeVisible();
+    const payments = page.getByTestId("now-upcoming").getByTestId("up-payment");
+    await expect(payments).toHaveCount(4);
+    await expect(payments.and(page.locator('[data-kind="redemption"]')).first()).toBeVisible(); // money back isn't lost behind the coupons
+    const y = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+    expect(await y("attention")).toBeLessThan(await y("now-upcoming"));
+    expect(await y("now-upcoming")).toBeLessThan(await y("total-all"));
+    // No change since yesterday or last week
+    await expect(page.getByRole("button", { name: /^(1 day|7 days|30 days)$/ })).toHaveCount(0);
     await page.getByTestId("upcoming-all").click();
     await expect(page).toHaveURL(/by=upcoming/);
     await expect(page.getByTestId("cf-by").getByRole("button", { name: "Coming up" })).toHaveAttribute("aria-pressed", "true");
@@ -1480,6 +1482,27 @@ test.describe("risk in the verdicts, and what's coming up", () => {
     expect(await all.count()).toBeLessThan(count);
     await page.getByTestId("cf-by").getByRole("button", { name: "By account" }).click();
     await expect(page.getByTestId("cf-total")).toBeVisible();
+  });
+
+  test("Dashboard: a usual day says nothing needs you and when money comes back; a check that fails says so", async ({ page }) => {
+    const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
+    await page.route("**/api/quality", (r) => r.fulfill(json(null)));
+    await page.route("**/api/limits", (r) => r.fulfill(json({ years: [], accounts: { IKE: [], IKZE: [] } })));
+    await page.route("**/api/targets", (r) => r.fulfill(json({ targets: null })));
+    await page.route("**/api/hold-sell", async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...(await res.json()), rows: [] } });
+    });
+    const back = { date: "2099-08-12", kind: "redemption", account: "a", isin: "X", code: "AAA0899", name: "Aaa", gross: 4000, tax: 0, net: 4000 };
+    await page.route("**/api/upcoming", (r) => r.fulfill(json({ from: "2099-01-01", months: [{ month: "2099-08", income: 0, back: 4000 }], payments: [back], unknown: [] })));
+    await page.goto("/");
+    await expect(page.getByTestId("attention-none")).toContainText("Nothing needs you now");
+    await expect(page.getByTestId("attention-next")).toHaveText("Next: 12 August 2099, when AAA0899 repays 4 000 zł to reinvest.");
+    await page.unroute("**/api/targets");
+    await page.route("**/api/targets", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"down"}' }));
+    await page.reload();
+    await expect(page.getByTestId("attention")).toContainText("may be incomplete");
+    await expect(page.getByTestId("attention")).not.toContainText("Nothing needs you now");
   });
 
   test("on a phone the Dashboard's top, Coming up and the verdicts fit the screen", async ({ page }) => {

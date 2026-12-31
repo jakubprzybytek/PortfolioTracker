@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { InterestPeriod } from "../src/bonds/couponPeriods.ts";
 import type { BondTerms } from "../src/bonds/terms.ts";
-import type { HoldingSnapshot, InstrumentItem, SnapshotItem, TransactionItem } from "../src/db/items.ts";
+import type { HoldingSnapshot, InstrumentItem, TransactionItem } from "../src/db/items.ts";
 import { DEFAULT_ASSUMPTIONS, type HoldSellInput } from "../src/holdsell/holdSell.ts";
 import type { RiskRow } from "../src/holdsell/risk.ts";
 import type { LimitsReport } from "../src/limits/limits.ts";
 import type { RetailTerms } from "../src/mf/retailRates.ts";
 import { attention } from "../src/now/attention.ts";
-import { portfolioChanges } from "../src/now/changes.ts";
-import { upcomingPayments, type UpcomingPayment } from "../src/now/upcoming.ts";
+import { mainPayments, nextBack, upcomingPayments, type UpcomingPayment } from "../src/now/upcoming.ts";
 
 const TODAY = "2026-12-30";
 const holding = (h: Partial<HoldingSnapshot>) => ({ account: "Broker", isin: "PL0000000001", code: "DS1028", name: "DS", type: "BOND_LISTED", currency: "PLN", quantity: 10, value: 10_000, cost: 9_000, ...h }) as HoldingSnapshot;
@@ -71,25 +70,16 @@ describe("upcomingPayments", () => {
   });
 });
 
-describe("portfolioChanges", () => {
-  const snap = (date: string, value: number, cash: number, holdings: Partial<HoldingSnapshot>[]) => ({ date, totals: { value, cost: 0, gain: 0, couponsReceived: 0, cash }, holdings: holdings.map(holding) }) as SnapshotItem;
-  it("leaves deposits out, and credits an instrument with its income and not with what was bought", () => {
-    const now = snap(TODAY, 11_600, 400, [{ isin: "A", code: "A", value: 10_600 }, { isin: "B", code: "B", value: 1000 }]);
-    const then = snap("2026-12-23", 10_100, 300, [{ isin: "A", code: "A", value: 10_100 }]);
-    const [c, ...rest] = portfolioChanges(now, [then], [
-      tx({ type: "DEPOSIT", date: "2026-12-24", amount: 1000, isin: undefined }),
-      tx({ type: "BUY", date: "2026-12-24", isin: "B", amount: -990, fee: 5 }),
-      tx({ type: "COUPON", date: "2026-12-28", isin: "A", amount: 95 }),
-      tx({ type: "DEPOSIT", date: "2026-12-23", amount: 777, isin: undefined }), // in the value of the first day already
-    ]);
-    expect(rest).toEqual([]); // no valuation 1 and 30 days earlier
-    expect(c).toMatchObject({ days: 7, from: "2026-12-23", gain: 600, deposits: 1000, movers: [{ code: "A", gain: 595 }, { code: "B", gain: 5 }] });
-    expect(c!.gain).toBe(595 + 5);
-    expect(c!.pct).toBeCloseTo((600 / 10_400) * 100, 6);
+describe("mainPayments and nextBack", () => {
+  const p = (date: string, kind: UpcomingPayment["kind"], code: string, net: number, account = "a") => ({ date, kind, code, isin: code, account, gross: net, tax: 0, net }) as UpcomingPayment;
+  const list = [p("2027-02-12", "coupon", "K", 57), p("2027-04-26", "coupon", "D", 284), p("2027-04-26", "coupon", "D", 87, "b"), p("2027-05-12", "coupon", "K", 55), p("2027-08-12", "redemption", "K", 4000), p("2027-11-15", "redemption", "E", 4372), p("2027-11-15", "redemption", "E", 8755, "b")];
+  it("keeps money back over small coupons, a bond's accounts together, by date", () => {
+    expect(mainPayments(list, 4).map((x) => [x.date, x.code, x.net, x.account])).toEqual([["2027-02-12", "K", 57, "a"], ["2027-04-26", "D", 371, "a, b"], ["2027-08-12", "K", 4000, "a"], ["2027-11-15", "E", 13127, "a, b"]]);
+    expect(mainPayments(list, 1).map((x) => x.code)).toEqual(["K"]);
   });
-  it("doesn't call a missing price a loss", () => {
-    const [c] = portfolioChanges(snap(TODAY, 0, 100, [{ isin: "A", value: null }]), [snap("2026-12-29", 500, 100, [{ isin: "A", value: 500 }])], []);
-    expect(c!.movers).toEqual([]);
+  it("names the next day money comes back, or nothing", () => {
+    expect(nextBack(list)).toEqual({ date: "2027-08-12", codes: ["K"], net: 4000 });
+    expect(nextBack(list.slice(0, 4))).toBeUndefined();
   });
 });
 
@@ -107,8 +97,9 @@ describe("attention", () => {
   it("lists classes outside their band, sells, weak issuers and money back within 30 days", () => {
     const targets = { targets: { SHARES: 40, BONDS: 60, CASH: 0, OTHER: 0 }, bands: { SHARES: 5, BONDS: 5, CASH: 2, OTHER: 0 } };
     expect(attention({ today: TODAY, targets, byClass: { SHARES: 300, BONDS: 700, CASH: 0, OTHER: 0 } }).map((x) => x.text)).toEqual(["Shares 10,0 pp under target", "Bonds 10,0 pp over target"]);
-    const v = (code: string, decision: string, weak = false) => ({ code, account: "a", isin: code, decision, cautions: weak ? [{ kind: "weak-issuer", text: "" }] : [] }) as unknown as RiskRow;
+    const v = (code: string, decision: string, weak = false, gain = 0.01) => ({ code, account: "a", isin: code, decision, held: { yieldIfHeld: 0.02, alternative: { yield: 0.02 + gain } }, cautions: weak ? [{ kind: "weak-issuer", text: "" }] : [] }) as unknown as RiskRow;
     expect(attention({ today: TODAY, verdicts: [v("A", "SELL"), v("A", "SELL"), v("B", "HOLD", true)] }).map((x) => [x.text, x.to])).toEqual([["Selling pays more than keeping: A", "#/hold-sell"], ["Weak issuer: B", "#/hold-sell?row=a%23B"]]);
+    expect(attention({ today: TODAY, verdicts: [v("A", "SELL", false, 0.004)] })).toEqual([]); // not worth the effort
     const euro = { ...v("DE", "SELL"), cautions: [{ kind: "currency", text: "" }] } as unknown as RiskRow;
     expect(attention({ today: TODAY, verdicts: [euro] })[0]!.text).toBe("Selling pays more than keeping: DE (exchange rate not counted)");
     const p = (date: string, kind: UpcomingPayment["kind"]) => ({ date, kind, code: "DS", net: 10 }) as UpcomingPayment;

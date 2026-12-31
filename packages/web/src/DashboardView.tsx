@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { InfoTip } from "./InfoTip.tsx";
-import { fmtPct, fmtPln, fmtTime, rangeFrom, signClass, today, type RangeKey } from "./format.ts";
+import { fmtNum, fmtPct, fmtPln, fmtTime, rangeFrom, today, type RangeKey } from "./format.ts";
 import { AccountsTable, type AccountsResponse } from "./AccountsTable.tsx";
 import { LimitsSummary } from "./Limits.tsx";
 import { CurrencyAllocation } from "./Allocation.tsx";
@@ -15,15 +15,23 @@ import { NowSection } from "./DashboardNow.tsx";
 import { RegionsPanel } from "./Regions.tsx";
 import { AssetMixPanel } from "./Targets.tsx";
 import type { YearsResponse } from "./Returns.tsx";
+import { yearToShow } from "@portfolio/core/valuation/returns";
 
-function Card({ label, info, value, className, testId, note, loading, href }: { label: string; info?: ReactNode; value: string; className?: string; testId: string; note?: string; loading: boolean; href?: string }) {
+/** Whole złoty: the top of the Dashboard is for the big picture (the exact amount in the tooltip). */
+const zl = (v: number | undefined) => (v === undefined ? "–" : `${fmtNum(v, 0)} zł`);
+const pct1 = (v: number) => `${fmtNum(v * 100, 1)}%`;
+/** A return card's figures: after inflation, the one before in the note; without CPI the one before, saying so. */
+const returnOf = (real: number | null | undefined, nominal: number | null | undefined) =>
+  real != null && nominal != null ? { value: `${real > 0 ? "+" : ""}${pct1(real)}`, note: `after inflation; ${pct1(nominal)} before` } : { value: nominal != null ? `${nominal > 0 ? "+" : ""}${pct1(nominal)}` : "–", note: nominal != null ? "before inflation" : undefined };
+
+function Card({ label, info, value, title, testId, note, loading, href }: { label: string; info?: ReactNode; value: string; title?: string | undefined; testId: string; note?: string | undefined; loading: boolean; href?: string }) {
   const body = (
     <>
       <div className="label">
         {label}
         {info}
       </div>
-      <div className={`value ${className ?? ""}`}>{loading ? <span className="skeleton-bar" /> : value}</div>
+      <div className="value" title={title}>{loading ? <span className="skeleton-bar" /> : value}</div>
       {note && <div className="note muted">{note}</div>}
     </>
   );
@@ -39,10 +47,10 @@ function Card({ label, info, value, className, testId, note, loading, href }: { 
 }
 
 /**
- * Where the profit comes from (fully tracked accounts): open positions, sales and redemptions, income, fees outside
+ * The profit with its XIRR (both about your own money), and where it comes from (fully tracked accounts): open positions, sales and redemptions, income, fees outside
  * trades, and the rest (exchange-rate effects on cash, positions without a price), adding up to the profit.
  */
-function ProfitBreakdown({ summary, loading }: { summary?: AccountSummary; loading: boolean }) {
+function ProfitRow({ summary, loading }: { summary?: AccountSummary; loading: boolean }) {
   const parts: { key: string; label: string; value?: number; title: string }[] = [
     { key: "unrealised", label: "Unrealised gain", value: summary?.unrealised, title: "Open positions: value now − what they cost (FIFO)" },
     { key: "realised", label: "Realised gain", value: summary?.realised, title: "Sales and redemptions: proceeds − what the units sold cost (FIFO); in PLN at NBP D-1, as for tax" },
@@ -52,12 +60,28 @@ function ProfitBreakdown({ summary, loading }: { summary?: AccountSummary; loadi
   ];
   return (
     <section className="breakdown panel" data-testid="profit-breakdown" aria-label="Profit breakdown">
+      <div className="profit-total" data-testid="total-profit">
+        <span className="label">Profit</span>
+        <div className="value" title={fmtPln(summary?.profit)}>
+          {loading ? <span className="skeleton-bar" /> : zl(summary?.profit)}
+        </div>
+        {summary?.xirr != null && (
+          <div className="note muted">
+            your money earned <span data-testid="total-xirr">{fmtPct(summary.xirr * 100)}</span> a year (XIRR){" "}
+            <InfoTip label="XIRR" testId="info-xirr" more="xirr">
+              <strong>XIRR</strong>: the annual return of your money, deposits and withdrawals on their days included (money-weighted), since {summary.firstDate}. The returns above leave deposits out (time-weighted), to compare with inflation and the benchmarks.
+            </InfoTip>
+          </div>
+        )}
+      </div>
+      <div className="profit-parts">
       {parts.map((p) => (
         <div key={p.key} className="breakdown-part" title={p.title} data-testid={`profit-${p.key}`}>
           <span className="label">{p.label}</span>
-          <span className={`value ${signClass(p.value)}`}>{loading ? <span className="skeleton-bar" /> : fmtPln(p.value)}</span>
+          <span className="value" title={fmtPln(p.value)}>{loading ? <span className="skeleton-bar" /> : zl(p.value)}</span>
         </div>
       ))}
+      </div>
     </section>
   );
 }
@@ -71,11 +95,11 @@ export function DashboardView() {
   const summaries = useApi<AccountsResponse>("/accounts");
   const years = useApi<YearsResponse>("/portfolio/years");
   const sum = summaries.data?.total;
-  // The latest year (the year so far) from the returns by year; the rest is in the Performance view.
-  const thisYear = years.data?.years[0];
+  // Both time-weighted: the whole history (a year; as it is while under a year old) and the latest year worth showing.
+  const since = years.data?.total;
+  const perYear = since?.twrPerYear != null;
+  const year = yearToShow(years.data?.years ?? []);
   const yearsLoading = !years.data && years.loading;
-  // CPI comes a month or two later: "to Sep" when it stops before the year's last day.
-  const cpiEarly = thisYear?.cpiThrough && thisYear.cpiThrough !== thisYear.to.slice(0, 7) ? new Date(`${thisYear.cpiThrough}-15`).toLocaleString("en-GB", { month: "short" }) : null;
   const sumLoading = !summaries.data && summaries.loading;
 
   const snap = holdings.data;
@@ -110,44 +134,38 @@ export function DashboardView() {
         </p>
       )}
 
-      <NowSection snapshot={snap} loading={cardsLoading} />
+      <NowSection snapshot={snap} />
 
-      <h2>So far</h2>
-      <section className="cards" data-testid="totals">
-        <Card loading={cardsLoading} label="Cash" value={fmtPln(cash)} testId="total-cash" />
-        <Card loading={sumLoading} label="Net deposits" value={fmtPln(sum?.netDeposits)} testId="total-deposits" note="money put in − taken out" />
+      <section className="cards calm-cards" data-testid="totals">
         <Card
-          loading={sumLoading}
-          label="Profit"
-          value={fmtPln(sum?.profit)}
-          className={signClass(sum?.profit)}
-          testId="total-profit"
-          note={sum?.netDeposits ? `${fmtPct((sum.profit / sum.netDeposits) * 100)} of net deposits` : undefined}
-        />
-        <Card
-          loading={sumLoading}
-          label="XIRR"
-          info={
-            <InfoTip label="XIRR" testId="info-xirr" more="xirr">
-              <strong>XIRR</strong>: the annual return of your money, deposits and withdrawals on their days included (money-weighted). The Performance view's returns leave deposits out (time-weighted), to compare with the benchmarks.
-            </InfoTip>
-          }
-          value={sum?.xirr != null ? fmtPct(sum.xirr * 100) : "–"}
-          className={signClass(sum?.xirr)}
-          testId="total-xirr"
-          note={sum ? `a year, money-weighted, since ${sum.firstDate}` : undefined}
+          loading={cardsLoading}
+          label="Total"
+          value={zl(totals && cash !== undefined ? totals.value + cash : totals?.value)}
+          title={totals ? `${fmtPln(totals.value + (cash ?? 0))}: positions ${fmtPln(totals.value)} + cash` : undefined}
+          testId="total-all"
+          note={sum ? `${zl(sum.netDeposits)} paid in` : undefined}
         />
         <Card
           loading={yearsLoading}
-          label={thisYear ? `${thisYear.year}${thisYear.partial && thisYear.to.slice(0, 4) === today().slice(0, 4) ? " so far" : ""}` : "This year"}
-          value={thisYear?.twr != null ? fmtPct(thisYear.twr * 100) : "–"}
-          className={signClass(thisYear?.twr)}
+          label={since ? `Return${perYear ? " a year" : ""}, since ${since.from.slice(0, 4)}` : "Return"}
+          info={
+            <InfoTip label="return" testId="info-return" more="xirr">
+              <strong>Return</strong>: how well the investments did, whatever you paid in and when (time-weighted). Compare it with inflation, benchmarks and other years. <strong>XIRR</strong>, next to the profit, is what your own money earned, with the timing of your deposits (money-weighted).
+            </InfoTip>
+          }
+          {...returnOf(perYear ? since?.realPerYear : since?.real, perYear ? since?.twrPerYear : since?.twr)}
+          testId="total-return"
+        />
+        <Card
+          loading={yearsLoading}
+          label={year ? `Return in ${year.year}${year.partial && year.to.slice(0, 4) === today().slice(0, 4) ? " so far" : ""}` : "Return this year"}
+          {...returnOf(year?.real, year?.twr)}
+          title={year?.inflation != null ? `Inflation ${fmtPct(year.inflation * 100)}, the last month published: ${year.cpiThrough}` : undefined}
           testId="year-return"
           href="#/performance"
-          note={thisYear?.inflation != null ? `inflation ${fmtPct(thisYear.inflation * 100)}${cpiEarly ? ` (to ${cpiEarly})` : ""}, real ${fmtPct((thisYear.real ?? 0) * 100)}` : "time-weighted; by year in Performance"}
         />
       </section>
-      <ProfitBreakdown summary={sum} loading={sumLoading} />
+      <ProfitRow summary={sum} loading={sumLoading} />
 
       <div id="targets" />
       {snap ? <AssetMixPanel snapshot={snap} /> : holdings.loading && <div className="asset-mix"><Skeleton height={14} testId="asset-mix-skeleton" /></div>}

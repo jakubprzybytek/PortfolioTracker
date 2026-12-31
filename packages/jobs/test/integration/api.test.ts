@@ -723,7 +723,7 @@ describe(`API ${API}`, () => {
     expect((await get<Body>("/hold-sell")).body.saved).toBe(false);
   });
 
-  it("GET /upcoming: the bonds' payments of twelve months, adding up per month; GET /portfolio/changes: without deposits", async () => {
+  it("GET /upcoming: the bonds' payments of twelve months, adding up per month", async () => {
     type Payment = { date: string; kind: string; code: string; gross: number; tax: number; net: number };
     const { status, body } = await get<{ from: string; months: { month: string; income: number; back: number }[]; payments: Payment[]; unknown: unknown[] }>("/upcoming");
     expect(status).toBe(200);
@@ -735,10 +735,6 @@ describe(`API ${API}`, () => {
       expect(p.net).toBeCloseTo(p.gross - p.tax, 2);
     }
     expect(body.months.reduce((s, m) => s + m.income + m.back, 0)).toBeCloseTo(body.payments.reduce((s, p) => s + p.net, 0), 1);
-
-    const c = await get<{ changes: { days: number; gain: number; movers: { code: string }[] }[] }>("/portfolio/changes");
-    expect(c.status).toBe(200);
-    expect(c.body.changes.map((x) => x.days)).toEqual([1, 7, 30]);
   });
 
   it("GET /catalyst/signals: the issuers of the bonds asked for; refuses a missing or malformed list", async () => {
