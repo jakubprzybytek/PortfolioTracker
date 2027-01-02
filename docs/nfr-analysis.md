@@ -137,7 +137,7 @@ Scale is tiny (hundreds of transactions, ~30 positions), so nothing here is urge
 
 **Gaps**
 
-- **No linter or formatter.** No ESLint/Biome/Prettier config in the repo; the code is consistent, but nothing enforces it in CI. Biome is one dependency and one CI step.
+- **Linter and formatter:** done, Biome checks both in CI (`npm run lint`, [development.md](development.md)).
 - **No `ErrorBoundary`** in the web app: a render error in any view blanks the page without a message; `useApi`'s error path covers fetch errors only.
 - **`api.ts` is a 250-line `switch`** with validation, data access and shaping inline. Readable, but every route grows it; a route map with shared `parseIsin()`/`parseDate()` helpers would also make the validation gaps above systematic rather than per case.
 - **`queueValuation` casts `Resource`** to reach `ValuationQueue.url`; the cast hides a missing link until runtime, where the generated `sst-env.d.ts` would have typed it.

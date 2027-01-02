@@ -59,6 +59,21 @@ One Lambda (`PortfolioApi`, 2 GB) serves every route of the main API, so a view 
 
 The Catalyst API (`CatalystApi`) has the same layout under `packages/jobs/src/catalyst/`: `api/routeKeys.ts` (read by `infra/catalyst.ts`), `api/routes/<topic>.ts` (`bonds`, `companies`, `names`, `filings`, `judgements`, `settings`, `agentTokens`), `api/http.ts`, `api/data.ts`, and `handlers/api.ts`, which also lets the agent in ([catalyst.md](catalyst.md)). Two differences: a handler gets the request itself, and a change is recorded under the e-mail address rather than the user name.
 
+## The site's code
+
+`packages/web/src`, a folder per view:
+
+| Folder | What's in it |
+|---|---|
+| `app/` | The frame: menu, login, addresses (`route.ts`), loading data (`api.ts`, `useApi.ts`), the API's types |
+| `ui/` | What several views share: filters, charts, icons, sorting, number formats; `base.css` |
+| `dashboard/`, `holdings/`, `cashflows/`, `catalyst/`, … | One view each: its screen (`<Name>View.tsx`), its parts and its styles (`<folder>.css`) |
+
+- **Parts:** a part lives with the view it belongs to, even if another view shows it too (the limits of Cash flows on the Dashboard); one that belongs to no view goes to `ui/`.
+- **Styles:** `styles.css` only imports the others, `ui/base.css` first. A view's file has rules for classes only that folder uses; a rule two folders need belongs in `ui/base.css`.
+- **Browser tests:** `packages/web/e2e/<view>.spec.ts`; `app.spec.ts` is the frame, `lists.spec.ts` what the lists share (filter, sorting, sticky headers).
+- **A new view:** a folder, its `import()` in `app/App.tsx`, its address in `app/route.ts`, its CSS in `styles.css`, a spec file.
+
 ## Key decisions
 
 1. **DynamoDB on-demand is the only database.** No idle cost, no cold start; Aurora Serverless was rejected because polling keeps it awake. Volume is tiny.

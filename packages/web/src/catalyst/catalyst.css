@@ -1,0 +1,336 @@
+/* Styles used by catalyst/ only. */
+.warn-text { color: var(--warn); }
+.cat-token-list { list-style: none; margin: 8px 0; padding: 0; }
+.cat-token-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.cat-token-list .confirm { display: inline-flex; align-items: center; gap: 6px; color: var(--neg); }
+.cat-token-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.cat-agent-token form input { flex: 1; min-width: 0; max-width: 20rem; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--row); color: var(--fg); }
+.cat-liq { display: inline-flex; gap: 3px; vertical-align: middle; }
+.cat-liq > span { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--muted); }
+.cat-liq > span.on { background: var(--pos); border-color: var(--pos); }
+.cat-liq[data-level="low"] > span.on { background: var(--muted); border-color: var(--muted); }
+
+/* The interest period: filled to settlement, the record day as a tick; amber before it (accrued interest paid), green after. */
+.cat-period { position: relative; display: inline-block; width: 64px; height: 8px; border-radius: 4px; background: var(--line); box-shadow: inset 0 0 0 1px var(--border); vertical-align: middle; overflow: hidden; }
+.cat-period.wide { width: 100%; max-width: 420px; height: 10px; border-radius: 5px; }
+.cat-period > .fill { position: absolute; inset: 0 auto 0 0; background: var(--warn); }
+.cat-period[data-after-record="true"] > .fill { background: var(--pos); }
+.cat-period > .record { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--fg); opacity: .7; }
+td.cat-issuer { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
+.catalyst-chart { margin-bottom: 12px; }
+.catalyst-chart .chart-legend { margin: 0 0 6px; }
+.catalyst-foot { font-size: var(--fs-13); margin-top: 8px; }
+.catalyst-panel { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.catalyst-panel > :not(.cat-tabs) { flex: 1; min-height: 0; overflow-y: auto; }
+.cat-tabs { align-self: flex-start; flex: none; }
+
+/* Above the sticky filter bar, which reaches 10px up (its negative margin): room for the tabs' bottom edge. */
+.cat-issuers-tabs { margin-bottom: 12px; }
+
+/* A bond's price: the chart first, at a height of its own (the drawer's body scrolls to the figures under it). */
+.cat-price { display: flex; flex-direction: column; gap: 10px; }
+.cat-price .cat-chart { flex: none; height: clamp(220px, 42vh, 400px); min-height: 0; }
+.cat-chart-tall { height: clamp(240px, 45vh, 420px); min-height: 0; }
+.cat-price .cat-chart-empty { display: grid; place-items: center; margin: 0; border: 1px dashed var(--border); border-radius: var(--radius); }
+.cat-price-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px 16px; flex-wrap: wrap; }
+.cat-price-head .range { margin: 0; }
+.cat-price-now { min-width: 0; }
+.cat-price-big { font-size: var(--fs-26); font-weight: 600; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; margin-right: 10px; }
+.cat-price-change { font-size: var(--fs-15); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cat-price-change .muted { font-weight: 400; font-size: var(--fs-13); }
+.cat-price-sub { font-size: var(--fs-13); font-variant-numeric: tabular-nums; min-height: 1.4em; }
+
+/* Under a chart: a chip per series, on or off. */
+.chart-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chart-chip { font: inherit; font-size: var(--fs-12); display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); color: var(--fg); cursor: pointer; }
+.chart-chip:hover { background: var(--row); }
+.chart-chip.off { color: var(--faint); }
+.chart-chip.off .chart-swatch { opacity: 0.3; }
+.chart-swatch { width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
+.chart-swatch.dashed { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px); }
+.chart-swatch.bar { width: 8px; height: 10px; border-radius: 1px; opacity: 0.45; }
+.chart-chips-note { font-size: var(--fs-12); margin-left: 4px; }
+.chart-swatch.dotted { background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); }
+.chart-swatch.band { height: 8px; border-radius: 2px; background: color-mix(in srgb, currentColor 30%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 60%, transparent); }
+.chart-chip.static { cursor: default; }
+.chart-chip.static:hover { background: var(--panel); }
+.cat-chart-views > button { padding: 0 14px; }
+
+/* The premium view: what moved it, in a line; how it's measured, under the chart. */
+.cat-premium-verdict { margin: 0; font-size: var(--fs-14); line-height: 1.45; }
+.cat-premium-note { margin: 0; font-size: var(--fs-12); line-height: 1.45; }
+.cat-section-title { font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); margin: 6px 0 0; }
+.cat-facts { margin: 0; font-size: var(--fs-13); }
+.cat-track { display: flex; flex-direction: column; gap: 6px; }
+.cat-flags { margin: 0; padding-left: 1.2rem; font-size: var(--fs-13); }
+
+/* The track record: an outcome as a coloured pill (green repaid, neutral early or listed, red below par or past maturity, amber unknown). */
+.cat-outcome { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-13); line-height: 1.5; border: 1px solid transparent; }
+.cat-outcome.out-repaid { color: var(--pos); background: color-mix(in srgb, var(--pos) 12%, transparent); }
+.cat-outcome.out-early { color: var(--fg); background: var(--band); }
+.cat-outcome.out-listed { color: var(--muted); border-color: var(--border); }
+.cat-outcome.out-below-par, .cat-outcome.out-past-maturity, .cat-outcome.out-not-paid, .cat-outcome.out-paid-late { color: var(--neg); background: color-mix(in srgb, var(--neg) 12%, transparent); font-weight: 600; }
+.cat-outcome.out-unknown { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.cat-outcome.out-zero { color: var(--muted); border-color: var(--border); }
+.cat-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; font-size: var(--fs-12); color: var(--muted); }
+tr.cat-flagged td { background: color-mix(in srgb, var(--neg) 7%, transparent); }
+.cat-stats .cat-stat-big { font-size: var(--fs-18); font-weight: 600; line-height: 1.2; }
+.cat-stats .out-zero .cat-stat-big { color: var(--muted); font-weight: 400; }
+.cat-stats .out-repaid .cat-stat-big { color: var(--pos); }
+.cat-stats .out-below-par .cat-stat-big, .cat-stats .out-past-maturity .cat-stat-big, .cat-stats .out-not-paid .cat-stat-big, .cat-stats .out-paid-late .cat-stat-big, .cat-stats .out-flag .cat-stat-big { color: var(--neg); }
+.cat-stats .out-unknown .cat-stat-big { color: var(--warn); }
+.cat-redflags { border: 1px solid color-mix(in srgb, var(--neg) 45%, transparent); background: color-mix(in srgb, var(--neg) 8%, transparent); color: var(--neg); border-radius: var(--radius); padding: 8px 12px; font-size: var(--fs-14); }
+.cat-redflags .cat-flags { margin-top: 4px; }
+.cat-noflags { margin: 0; font-size: var(--fs-14); color: var(--pos); }
+.cat-noflags .muted { font-size: var(--fs-13); }
+.cat-reported { font-size: var(--fs-14); }
+.cat-reported ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.cat-reported a { color: inherit; text-decoration: underline; }
+.cat-quote { margin: 4px 0 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--border); color: var(--muted); font-size: var(--fs-13); font-style: italic; }
+
+/* Rows as tall as their content, from the top: the panel can be taller than the facts. */
+.cat-facts-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); align-content: start; gap: 12px 24px; margin: 0; overflow-y: auto; }
+
+/* The bond's interest periods: the current one tinted. */
+.cat-coupons tr.current td { background: var(--accent-soft); }
+
+/* The bond's liquidity and quotes: labelled figures in a row that wraps. */
+.cat-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; font-size: var(--fs-14); }
+.cat-stats > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cat-stats dt { font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
+.cat-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+.cat-stats dd .muted { font-size: var(--fs-13); }
+.cat-liq-level { display: inline-flex; align-items: center; gap: 6px; }
+.cat-facts-list > div { display: flex; flex-direction: column; gap: 2px; }
+.cat-facts-list dt { font-size: var(--fs-12); font-weight: 600; }
+.cat-facts-list dd { margin: 0; }
+.cat-facts-list > p { grid-column: 1 / -1; font-size: var(--fs-13); }
+.cat-views { display: inline-flex; align-items: center; gap: 6px; }
+.cat-views-pick { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-14); }
+.cat-views select { font: inherit; font-size: var(--fs-14); height: var(--ctl); padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); width: 11rem; text-overflow: ellipsis; }
+.cat-views .icon-button:disabled { opacity: 0.4; cursor: default; color: var(--muted); border-color: var(--border); }
+.cat-views .icon-button.view-delete:hover:not(:disabled) { color: var(--neg); border-color: currentColor; }
+.cat-view-name { display: inline-flex; gap: 6px; align-items: center; }
+
+/* "Saved" beside the view's buttons: fades in, stays a moment, fades out (the component removes it). */
+.cat-view-flash { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-13); font-weight: 600; color: var(--pos); white-space: nowrap; animation: cat-view-flash 4s ease forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .cat-view-flash { animation: none; }
+}
+.cat-view-name input { font: inherit; height: var(--ctl); box-sizing: border-box; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); width: 9rem; }
+.catalyst-list > li { padding: 8px 12px; }
+.catalyst-list .cat-line { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.catalyst-list .cat-line .cat-liq { margin-left: auto; }
+.catalyst-list button.cat-row { all: unset; display: block; width: 100%; box-sizing: border-box; cursor: pointer; }
+.catalyst-list button.cat-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Catalyst issuers (phase 2): the six dots, the issuer dialog, the issuers list. */
+/* The Catalyst header: title, Bonds / Issuers, the saved view, centred on one line. */
+.view-header.cat-header { align-items: center; margin-bottom: 14px; column-gap: 12px; }
+.cat-header .view-title { margin: 0; }
+.cat-view-tabs { margin-right: auto; }
+.cat-header:has(.cat-views) .cat-view-tabs { margin-right: 0; }
+.cat-header .cat-views { margin-right: auto; }
+
+/* A bond's code and an issuer's name open their panel or dialog: the same link, in the text's colour. */
+.link-button.cat-name { color: var(--fg); }
+.cat-signals { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.cat-rule { font-size: var(--fs-12); }
+.cat-dots { display: inline-flex; align-items: center; gap: 2px; }
+.cat-dots.faded { opacity: 0.45; }
+.cat-dim { display: inline-flex; align-items: center; min-width: 11px; }
+.cat-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--border); flex: none; vertical-align: middle; }
+.cat-dot.small { width: 7px; height: 7px; }
+.cat-dot.green { background: var(--sig-green); }
+.cat-dot.yellow { background: var(--sig-yellow); }
+.cat-dot.red { background: var(--sig-red); }
+.cat-dot.na { background: transparent; border: 1px solid var(--faint); box-sizing: border-box; }
+.cat-arrow { font-size: var(--fs-12); line-height: 1; }
+.cat-arrow.up { color: var(--pos); }
+.cat-arrow.down { color: var(--neg); }
+.cat-arrow.flat { color: var(--muted); }
+.cat-ai-off { font-size: var(--fs-13); }
+.modal.cat-issuer-dialog { width: min(1040px, 100%); gap: 10px; }
+.cat-issuer-head { align-items: flex-start; gap: 12px; }
+.cat-issuer-head p { margin: 2px 0 0; }
+.cat-kind { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: var(--fs-13); color: var(--muted); }
+.cat-kind select { font: inherit; }
+.cat-confirm-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; font-size: var(--fs-13); color: var(--muted); }
+.cat-issuer-actions { display: flex; align-items: center; gap: 12px; flex: none; }
+.cat-ai-off-note { margin: 0; padding: 8px 12px; border-radius: var(--radius); background: var(--band); font-size: var(--fs-14); }
+.cat-issuer-top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; align-items: start; }
+.cat-issuer-side { display: flex; flex-direction: column; gap: 10px; }
+
+/* The scorecard and the bonds due: two panels on the band tint, each under a small capital title. */
+.cat-panel { background: var(--row); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 12px 12px; min-width: 0; }
+.cat-panel-title { margin: 0 0 8px; font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
+.cat-panel-unit { font-weight: 400; letter-spacing: 0; text-transform: none; }
+.cat-issuer-dialog summary { cursor: pointer; list-style: none; }
+.cat-issuer-dialog summary::-webkit-details-marker { display: none; }
+
+/* A chevron instead of the triangle: right when closed, down when open. */
+.cat-issuer-dialog summary::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 9px 2px 1px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(-45deg); transition: transform 0.15s ease; vertical-align: middle; }
+.cat-issuer-dialog details[open] > summary::before { transform: rotate(45deg); }
+.cat-issuer-dialog summary:hover::before { border-color: var(--accent); }
+.cat-scorecard { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-14); }
+.cat-scorecard > li > details > summary { padding: 4px 6px; margin: 0 -6px; border-radius: var(--radius-sm); }
+.cat-scorecard > li > details > summary:hover { background: var(--band); }
+.cat-scorecard summary .muted { font-size: var(--fs-13); }
+.cat-scorecard details[open] > summary .cat-dim-values { display: none; }
+.cat-scorecard details[open] { padding-bottom: 6px; }
+.cat-metrics { list-style: none; margin: 4px 0 0 16px; padding: 0; font-size: var(--fs-13); display: flex; flex-direction: column; gap: 2px; }
+.cat-metric { display: grid; grid-template-columns: minmax(0, 1fr) auto 150px; align-items: center; column-gap: 12px; padding: 2px 0; }
+.cat-metric-value { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+.cat-metrics-sub { margin-top: 4px; font-size: var(--fs-12); color: var(--faint); }
+.cat-dim-notes { margin: 6px 0 0 16px; padding: 0 0 0 14px; font-size: var(--fs-12); color: var(--muted); }
+
+/* A metric against its thresholds (Gauge): red, yellow, green zones, a mark at the value, the thresholds below. */
+.cat-gauge { display: flex; flex-direction: column; gap: 1px; padding-top: 3px; }
+.cat-gauge-track { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px; height: 6px; }
+.cat-gauge-track > .red, .cat-gauge-track > .yellow, .cat-gauge-track > .green { border-radius: 3px; opacity: 0.45; }
+.cat-gauge-track > .red { background: var(--sig-red); }
+.cat-gauge-track > .yellow { background: var(--sig-yellow); }
+.cat-gauge-track > .green { background: var(--sig-green); }
+.cat-gauge-mark { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--fg); box-shadow: 0 0 0 1.5px var(--row); }
+
+/* Off the scale: an arrowhead at the end, pointing further. */
+.cat-gauge-mark.off-left, .cat-gauge-mark.off-right { width: 0; height: 0; top: -2px; background: none; box-shadow: none; border: 5px solid transparent; }
+.cat-gauge-mark.off-left { border-right-color: var(--fg); margin-left: -6px; }
+.cat-gauge-mark.off-right { border-left-color: var(--fg); margin-left: -4px; }
+.cat-gauge-ticks { position: relative; height: 1.2em; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.cat-gauge-ticks > span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+
+/* Bonds due by year against cash: one scale, the year on the left, the amount on the right. */
+.cat-due-bars { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; font-size: var(--fs-13); margin-bottom: 6px; }
+.cat-due-row { display: contents; }
+.cat-due-label { color: var(--muted); font-variant-numeric: tabular-nums; }
+.cat-due-value { text-align: right; font-variant-numeric: tabular-nums; }
+.cat-due-track { height: 10px; border-radius: 3px; background: var(--band); overflow: hidden; }
+.cat-due-track .bar { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--sig-red); }
+.cat-due-track .bar.cash { background: var(--sig-green); }
+.cat-due .cat-facts { margin: 0; }
+.cat-track-line { margin: 0; padding-top: 8px; border-top: 1px solid var(--border); }
+.cat-judgement-line { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent-line); background: var(--row); border-radius: 0 var(--radius) var(--radius) 0; }
+.cat-issuer-dialog .markdown pre { white-space: pre-wrap; }
+.cat-issuer-tab { min-height: 8rem; }
+.cat-years td, .cat-years th { white-space: nowrap; }
+.cat-lines { border-top: 1px solid var(--border); padding-top: 8px; }
+.cat-lines table { width: 100%; }
+
+/* Statements as a tree (statementTree.ts): each level indented, subtotals in bold; the summary's sections as headings. */
+.cat-years td.cat-indent, .cat-lines td.cat-indent { padding-left: calc(8px + var(--depth, 0) * 1.1rem); }
+.cat-lines tr.cat-subtotal td { font-weight: 600; }
+
+/* Long labels (KRS template, indented) wrap instead of running off a phone screen. */
+.cat-lines td.cat-indent { white-space: normal; }
+
+/* A section of the summary (balance sheet, income statement, cash flow): a tinted band, as the holdings' account rows. */
+.cat-years tr.cat-section-row th { background: var(--band); color: var(--fg); text-align: left; font-size: var(--fs-13); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding-top: 8px; padding-bottom: 8px; border-top: 1px solid var(--band-line); border-bottom: 1px solid var(--band-line); }
+
+/* A figure opens the lines behind it: dotted underline, so it reads as a link. */
+.cat-years td .link-button { text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
+.cat-years td .link-button:hover { text-decoration-color: currentColor; }
+
+/* Small outlined buttons: a year's statements, its review actions. */
+.cat-mini { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; font: inherit; font-size: var(--fs-12); font-weight: 500; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--fg); cursor: pointer; white-space: nowrap; }
+.cat-mini:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.cat-mini:disabled { opacity: 0.5; cursor: progress; }
+.cat-mini.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+.cat-mini .cat-mini-caret { transition: transform 0.15s ease; }
+.cat-mini.on .cat-mini-caret { transform: rotate(180deg); }
+.cat-review { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.cat-review .flag { margin-left: 0; }
+.cat-review-actions { display: inline-flex; gap: 4px; }
+.flag.cat-review-hand-checked { color: var(--pos); border-color: currentColor; background: transparent; }
+.flag.cat-review-flagged { color: var(--neg); border-color: currentColor; background: transparent; }
+.cat-years tr.cat-review-row td, .cat-years tr.cat-statements-row td { vertical-align: top; }
+@media (max-width: 720px) {
+  .modal.cat-issuer-dialog { width: 100%; }
+  .cat-issuer-top { grid-template-columns: minmax(0, 1fr); }
+  .cat-issuer-head > div:first-child { min-width: 0; }
+  .cat-issuer-actions { flex-direction: column-reverse; align-items: flex-end; gap: 6px; }
+  .cat-view-tabs a { padding: 0 10px; }
+  .view-header.cat-header:has(.cat-views) { flex-wrap: wrap; row-gap: 8px; }
+  .cat-header .cat-views { order: 3; flex-basis: 100%; min-width: 0; }
+
+/* The picker takes the room the buttons leave (its select shrinks, the name cut with …); the buttons keep their size. */
+  .cat-header .cat-views-pick { flex: 1 1 auto; min-width: 0; }
+  .cat-header .cat-views select { flex: 1 1 auto; width: auto; min-width: 0; }
+  .cat-header .cat-views .icon-button { flex: none; }
+
+/* The rows have their own side padding: the panel's would double it. */
+  .hs-list.panel.catalyst-list { padding-left: 0; padding-right: 0; }
+}
+
+/* The tabs scroll sideways on a narrow screen, in a wrapper (its padding keeps the tabs' edges unclipped), without a scrollbar. */
+.cat-issuer-dialog .cat-tabs-scroll { max-width: 100%; flex: none; overflow-x: auto; overflow-y: hidden; padding: 1px; scrollbar-width: none; }
+.cat-issuer-dialog .cat-tabs-scroll::-webkit-scrollbar { display: none; }
+.cat-issuer-loading { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 8px; }
+.cat-issuer-loading .cat-issuer-side { gap: 10px; }
+.cat-issuer-dialog .cat-tabs button { white-space: nowrap; }
+.cat-years .link-button { color: var(--fg); }
+.cat-years .link-button:hover { color: var(--accent); }
+.cat-summary-line { margin: 0; font-size: var(--fs-13); }
+.cat-summary-line[open] { padding-bottom: 2px; }
+
+/* The bonds table fits a laptop's width: a bond's tags wrap under its code, long issuer names end in "…". */
+td.cat-bond { white-space: normal; min-width: 6.5rem; max-width: 11rem; }
+td.cat-issuer { max-width: 11rem; }
+
+/* A wide screen gets wider Catalyst tables (as the transactions list), and the room goes first to issuers' names. */
+main:has(> .cat-view) { max-width: 1760px; }
+@media (min-width: 1500px) {
+  td.cat-issuer { max-width: 16rem; }
+}
+@media (min-width: 1800px) {
+  td.cat-issuer { max-width: 22rem; }
+}
+.cat-subhead { margin: 6px 0 2px; font-size: var(--fs-14); }
+
+/* The view's companies (CompaniesFilter): a button like the dropdowns that opens the list. */
+.cat-companies { position: relative; }
+.filters .cat-companies-button { width: var(--w, 10rem); display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; }
+.filters .cat-companies-button > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-companies-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; width: min(22rem, calc(100vw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.15); color: var(--fg); font-weight: 400; font-size: var(--fs-14); }
+.cat-companies-pop > p { margin: 0; font-size: var(--fs-13); }
+.cat-companies-pop .segmented { align-self: flex-start; }
+.filters .cat-companies-pop .segmented > button { height: 30px; border-radius: 0; padding: 0 10px; font-size: var(--fs-13); }
+.filters .cat-companies-pop .segmented > :first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.filters .cat-companies-pop .segmented > :last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.filters .cat-companies-pop .segmented > .active { border-color: var(--accent-line); }
+.cat-companies-list, .cat-companies-found { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 14rem; overflow-y: auto; }
+.cat-companies-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 2px 8px; border-radius: var(--radius); }
+.cat-companies-list li:hover { background: var(--row); }
+.filters .cat-companies-list .icon-button { height: 26px; width: 26px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: var(--muted); }
+.filters .cat-companies-list .icon-button:hover { color: var(--neg); }
+.filters .cat-companies-pop input[type="search"] { width: 100%; }
+.filters .cat-companies-found button { width: 100%; height: 30px; border: 0; background: none; display: flex; align-items: center; gap: 6px; text-align: left; padding: 0 8px; }
+.filters .cat-companies-found button:hover { background: var(--row); }
+.filters .cat-companies-pop .link-button { align-self: flex-start; height: auto; padding: 0; border: 0; background: none; color: var(--accent); }
+@media (max-width: 720px) {
+  .filters .cat-companies-button { width: 100%; }
+  .cat-companies.unset .cat-companies-button { color: var(--muted); }
+  .cat-companies-pop { position: fixed; top: auto; left: 16px; right: 16px; bottom: 16px; width: auto; }
+}
+
+/* ＋ by a company's name: shown on the row's hover; ticked when it's on the list, always on a greyed (other company's) row. */
+td.cat-issuer { position: relative; padding-right: 30px; }
+.cat-co-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0; display: grid; place-items: center; opacity: 0; color: var(--muted); border-color: var(--border); background: var(--panel); }
+tr:hover .cat-co-toggle, .cat-co-toggle:focus-visible, tr.outside .cat-co-toggle { opacity: 1; }
+.cat-co-toggle:hover { color: var(--accent); }
+.cat-co-toggle.on { color: var(--accent); }
+.cat-others { margin: -4px 0 10px; font-size: var(--fs-13); }
+
+/* The issuer dialog's switches (in this view, AI analysis): one outlined button, tinted when on. */
+.cat-toggle { font: inherit; font-size: var(--fs-14); display: inline-flex; align-items: center; gap: 6px; height: var(--ctl); padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); cursor: pointer; white-space: nowrap; }
+.cat-toggle:hover:not(:disabled) { background: var(--row); }
+.cat-toggle.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); font-weight: 600; }
+.cat-toggle.on:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+.cat-toggle:disabled { cursor: default; opacity: 0.6; }
+.cat-toggle-dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; flex: none; }
+.cat-toggle.on .cat-toggle-dot { background: currentColor; }
+.filters .cat-companies-found .muted { margin-left: auto; white-space: nowrap; }
+.cat-companies-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cat-also { color: var(--muted); }
+.cat-period-now { margin: 0 0 8px; padding: 10px 12px 0; }
+.cat-period-now > p { margin: 6px 0 0; }

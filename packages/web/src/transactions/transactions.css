@@ -1,0 +1,114 @@
+/* Styles used by transactions/ only. */
+
+/* Transactions: rows of one date share a background, neighbouring dates alternate. */
+tr.band-b td { background: var(--band); }
+.tx-table-wrap tbody tr td { border-bottom-color: var(--band-line); }
+td.tx-account { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+
+/* Both axes clip, over .table-wrap's overflow-x: auto further down: clip on one axis only computes to hidden, a
+   scrolling box that holds the header. */
+.table-wrap.tx-table-wrap { overflow: clip; }
+.tx-table-wrap thead th { position: sticky; top: calc(var(--sticky-top, 0px) + var(--bar-h, 0px)); z-index: 10; background: var(--panel); box-shadow: inset 0 -1px 0 var(--border); }
+
+/* Instrument and note share what the other columns leave (3 : 2), so the table fits its box instead of being cut;
+   below 1150 px the view is a list, up to 1250 px fee and note go (they're in the form), up to 1440 px asset type. */
+.tx-table-wrap td.instrument { min-width: 8rem; width: 60%; }
+.tx-table-wrap td.note { max-width: 0; min-width: 6rem; width: 40%; }
+@media (max-width: 1440px) {
+  .tx-table-wrap .col-asset { display: none; }
+}
+@media (max-width: 1250px) {
+  .tx-table-wrap .col-fee, .tx-table-wrap .col-note { display: none; }
+}
+
+/* A wide screen gets a wider list (the other views keep their width). */
+main:has(> .tx-view) { max-width: 1760px; }
+.tx-month { display: flex; justify-content: space-between; padding: 6px 12px; background: var(--bg); color: var(--muted); font-weight: 600; font-size: var(--fs-12); border-bottom: 1px solid var(--border); }
+.tx-month:not(:first-child) { border-top: 1px solid var(--border); }
+
+/* Transactions on a phone: a list of two-line rows (the table needs a wide screen). */
+.tx-list { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); overflow: hidden; }
+.tx-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-bottom: 1px solid var(--band-line); font-size: var(--fs-14); }
+.tx-item:last-child { border-bottom: 0; }
+.tx-item.band-b { background: var(--band); }
+.tx-item.clickable { cursor: pointer; }
+.tx-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.tx-date { flex: none; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.85em; }
+.tx-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tx-amount { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* A long amount (an exchange: "-4 300,00 zł → 1 000,00 EUR") goes to a line of its own rather than squeezing the type away. */
+.tx-line:not(.tx-detail) { flex-wrap: wrap; }
+.tx-line:not(.tx-detail) .tx-what { min-width: 5rem; }
+.tx-detail { font-size: var(--fs-13); }
+.tx-detail > * { flex: none; }
+.tx-code { color: var(--fg); }
+.tx-detail .tx-note { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+tr.band-b:hover td { background: transparent; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.form-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-13); font-weight: 600; color: var(--muted); min-width: 0; }
+.form-field.wide, .form-grid .wide { grid-column: 1 / -1; }
+.form-field small { font-weight: 400; }
+.form-field small.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.new-instrument { border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.new-instrument legend { font-size: var(--fs-13); font-weight: 600; color: var(--muted); padding: 0 4px; }
+.new-instrument .inline { display: flex; gap: 8px; }
+.new-instrument .inline button { font: inherit; height: var(--ctl); padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--panel); color: var(--fg); cursor: pointer; }
+.form-summary { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--row); font-variant-numeric: tabular-nums; }
+.modal-footer .spacer { flex: 1; }
+@media (max-width: 720px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The instrument on a phone (InstrumentPicker): a field-like button, and a sheet from the bottom with a search and
+   two-line rows (code, type · currency; the name under them). */
+.picker-trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: var(--ctl); padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); font: inherit; font-size: 16px; font-weight: 400; text-align: left; cursor: pointer; }
+.picker-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.picker-trigger:disabled { cursor: progress; }
+.picker-value { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-chevron { color: var(--muted); font-size: 0.8em; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(17, 24, 39, 0.4); display: flex; align-items: flex-end; }
+.sheet-header { display: flex; align-items: center; justify-content: space-between; }
+.sheet-header h3 { margin: 0; font-size: var(--fs-15); }
+.sheet-search { font: inherit; font-size: 16px; margin: 8px 0 6px; padding: 8px 10px; width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); }
+.sheet-search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sheet-list { overflow-y: auto; overscroll-behavior: contain; padding-bottom: max(12px, env(safe-area-inset-bottom)); margin: 0 -14px; }
+.sheet-groupset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sheet-group { padding: 10px 14px 4px; font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.sheet-option { display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 8px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.sheet-group + .sheet-option { border-top-color: transparent; }
+.sheet-option:active, .sheet-option:hover { background: var(--row); }
+.sheet-option.selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.sheet-option.inactive { color: var(--muted); }
+.opt-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.opt-meta { margin-left: auto; font-size: var(--fs-12); color: var(--faint); white-space: nowrap; }
+.opt-name { font-size: var(--fs-13); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-more { color: var(--accent); border-top: 1px solid var(--border); }
+.sheet-new { color: var(--accent); font-weight: 600; border-top: 1px solid var(--border); }
+.sheet-more + .sheet-new { border-top-color: var(--line); }
+.sheet-empty { padding: 12px 14px; margin: 0; }
+
+/* An amount with its currency next to it. */
+.with-currency { display: flex; gap: 6px; }
+.with-currency input { flex: 1; }
+.modal .with-currency select { width: auto; flex: none; }
+.add-tx { flex-basis: 100%; margin-top: 4px; }
+
+/* On a computer a split button (AddTransactionButton.tsx): the main part opens the form, ▾ the menu of types. */
+.add-tx-split { flex-basis: 100%; margin-top: 4px; display: flex; }
+.add-tx-split .add-tx-main { flex: 1; min-width: 0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius) 0 0 var(--radius); }
+.add-tx-split .add-tx-more { flex: none; width: 34px; padding: 0; border-radius: 0 var(--radius) var(--radius) 0; border-left-color: rgba(255, 255, 255, 0.35); font-size: var(--fs-12); }
+.add-tx-menu { position: fixed; z-index: 70; min-width: 200px; max-height: calc(100dvh - 80px); overflow-y: auto; padding: 4px 0; background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); }
+.add-tx-menu-group { padding: 8px 12px 2px; font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.add-tx-menu button { display: block; width: 100%; padding: 6px 12px 6px 20px; border: 0; background: none; color: var(--fg); font: inherit; font-size: var(--fs-14); text-align: left; cursor: pointer; }
+.add-tx-menu button:hover, .add-tx-menu button:focus-visible { background: var(--row); outline: none; }
+
+/* On a phone the sheet's types: large buttons, two or three a row. */
+.type-sheet-list h4 { margin: 0; }
+.type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; padding: 0 14px 4px; }
+.type-tile { min-height: 48px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); font: inherit; font-size: var(--fs-14); cursor: pointer; }
+.type-tile:active, .type-tile:hover { background: var(--row); border-color: var(--accent); }
+@media (max-width: 720px) {
+  button.add-tx { flex: none; margin: 0 0 0 auto; width: var(--ctl); padding: 0; font-size: var(--fs-24); font-weight: 500; line-height: 1; }
+}
+.form-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-14); }

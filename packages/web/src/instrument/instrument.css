@@ -1,0 +1,47 @@
+/* Styles used by instrument/ only. */
+.chart-panel-actions-end button.settings-open { color: var(--muted); }
+.instrument-sections .manual-list { max-height: none; }
+.instrument-sections .manual-values input, .instrument-sections .manual-values form button { font: inherit; font-size: var(--fs-13); padding: 4px 9px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); }
+.instrument-sections .manual-values button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.asset-class { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); }
+.asset-class select { font: inherit; padding: 3px 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); }
+.manual-values { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; max-width: 100%; }
+.manual-values form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.manual-values input[type="date"] { width: 9.5rem; }
+.manual-values .with-unit { display: inline-flex; align-items: center; gap: 4px; }
+.manual-values .with-unit input { width: 8rem; }
+.manual-values button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.manual-values .error { margin: 0; }
+.manual-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: var(--fs-13); max-height: 4.2em; overflow-y: auto; }
+.manual-list li { display: inline-flex; align-items: center; gap: 6px; }
+.manual-list button.link { border: 0; background: none; color: var(--muted); padding: 0 2px; }
+.manual-list button.danger { padding: 1px 8px; font-size: var(--fs-12); }
+
+/* the app's red button: white "Delete?" on red */
+.manual-list button.danger .spinner { color: var(--on-neg); }
+.manual-list li.pending { opacity: 0.6; }
+.manual-status { margin: 0; font-size: var(--fs-12); min-height: 1.2em; display: flex; align-items: center; gap: 6px; }
+.manual-status .spinner { margin: 0; }
+@media (max-width: 720px) {
+  .manual-values input[type="date"] { width: 8.6rem; }
+  .manual-values .with-unit input { width: 5.6rem; }
+}
+.asset-class .class-dot { margin-right: 0; }
+.coupon-periods { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-13); }
+.coupon-periods table td, .coupon-periods table th { padding: 3px 8px; vertical-align: top; }
+.coupon-periods tr.current td { background: var(--accent-soft); }
+.coupon-periods tr.pending { opacity: 0.6; }
+.coupon-periods .small { font-size: var(--fs-12); }
+.coupon-periods input { font: inherit; font-size: var(--fs-13); padding: 2px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--fg); width: 9rem; }
+.coupon-periods input[inputmode="decimal"] { width: 5.5rem; text-align: right; }
+.coupon-periods button { font: inherit; font-size: var(--fs-12); padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--fg); cursor: pointer; }
+.coupon-periods button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.coupon-periods button.link { border: 0; background: none; color: var(--accent); padding: 0 4px; }
+.coupon-periods button.danger { padding: 1px 8px; }
+.coupon-actions { display: flex; flex-wrap: wrap; gap: 2px 6px; }
+.coupon-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.coupon-periods .error { margin: 0; }
+.coupon-periods td[data-testid="coupon-rate"] { white-space: nowrap; }
+@media (max-width: 720px) {
+  .coupon-periods .ends { display: none; }
+}

@@ -1,0 +1,112 @@
+/* Styles used by cashflows/ only. */
+
+/* Cash flows: accounts × months, the spreadsheet link under it */
+.cf-pick { display: flex; align-items: center; gap: 6px; font-size: var(--fs-14); }
+.cf-pick select { font: inherit; height: var(--ctl); padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); max-width: 15rem; }
+.cf-stale { opacity: 0.55; transition: opacity 0.15s 0.15s; }
+
+/* The year's balance: two sides, each a total, a split bar and its lines. */
+.cf-balance, .cf-balance-loading { margin-bottom: 14px; }
+.cf-balance { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 40px; font-variant-numeric: tabular-nums; }
+.cf-balance > p { margin: 0; }
+.cf-side-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cf-side-head h3, .cf-years h3, .cf-feed h3 { font-size: var(--fs-12); font-weight: 600; margin: 0 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.cf-side-head strong { font-size: var(--fs-24); font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.cf-bar { display: flex; gap: 2px; height: 18px; margin: 4px 0 8px; }
+.cf-bar i { display: block; min-width: 3px; flex-basis: 0; }
+.cf-bar i:first-child { border-radius: 4px 0 0 4px; }
+.cf-bar i:last-child { border-radius: 0 4px 4px 0; }
+.cf-bar i:only-child { border-radius: 4px; }
+.cf-side ul { list-style: none; margin: 0 -6px; padding: 0; }
+.cf-side li button { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 2.8rem; align-items: center; gap: 8px; width: 100%; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; font-size: var(--fs-14); font-variant-numeric: tabular-nums; text-align: right; cursor: pointer; }
+.cf-side li button:hover { background: var(--row); }
+.cf-side-name { text-align: left; }
+
+/* Every year, a strip per class (YearStrips.tsx): the years' buttons lie under the bars, over the whole height. */
+.ys { --ys-left: 9.5rem; position: relative; padding-bottom: 26px; font-variant-numeric: tabular-nums; }
+.ys-strip { position: relative; z-index: 1; pointer-events: none; display: grid; grid-template-columns: var(--ys-left) minmax(0, 1fr); align-items: center; padding: 5px 0; }
+.ys-strip + .ys-strip { border-top: 1px solid var(--line); }
+.ys-name { display: flex; flex-direction: column; font-size: var(--fs-14); }
+.ys-name .mix-dot { width: 8px; height: 8px; margin-right: 7px; vertical-align: 1px; }
+.ys-name small { font-size: var(--fs-12); white-space: nowrap; }
+.ys-plot { position: relative; display: flex; }
+.ys-zero { position: absolute; left: 0; right: 0; border-top: 1px solid var(--faint); opacity: 0.6; }
+.ys-cell { position: relative; flex: 1 1 0; min-width: 0; }
+.ys-cell i { position: absolute; left: 50%; transform: translateX(-50%); width: min(24px, 62%); border-radius: 4px 4px 0 0; }
+.ys-cell i.out { border-radius: 0 0 4px 4px; }
+.ys-cell span { position: absolute; left: 50%; transform: translateX(-50%); font-size: var(--fs-12); line-height: 17px; white-space: nowrap; }
+.ys-years { position: absolute; inset: 0 0 0 var(--ys-left); display: flex; }
+.ys-over { position: absolute; inset: 0 0 0 var(--ys-left); z-index: 2; pointer-events: none; }
+.ys-years button { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 4px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font: inherit; font-size: var(--fs-12); cursor: pointer; }
+.ys-years button:hover { background: var(--row); }
+.ys-years button.active { background: var(--band); color: var(--fg); font-weight: 600; }
+.ys-tip { position: absolute; top: 0; box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12); }
+.ys-tip > div { display: flex; justify-content: space-between; gap: 16px; white-space: nowrap; }
+.cf-table td, .cf-table th { white-space: nowrap; }
+.cf-table td:first-child { white-space: normal; min-width: 9rem; }
+.cf-table td.cf-sum { font-weight: 600; }
+.cf-table .cf-name { display: inline-flex; align-items: baseline; }
+.cf-table .cf-name .caret { width: 16px; flex: none; }
+.cf-note { margin: 8px 2px 14px; font-size: var(--fs-13); max-width: 70rem; }
+.hs-list.panel.cf-list { padding: 0; overflow: hidden; }
+.cf-list > li.muted { padding: 9px 12px; }
+.cf-more { margin: 0; padding: 0 12px 12px 24px; font-size: var(--fs-13); }
+.hs-list > li.cf-total { border-bottom: 2px solid var(--fg); }
+.cf-feed { margin-top: 14px; }
+.cf-years { margin-bottom: 14px; }
+.cf-feed p { margin: 6px 0; font-size: var(--fs-14); max-width: 70rem; }
+@media (max-width: 720px) {
+  .cf-balance { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .ys { --ys-left: 0px; }
+  .ys-strip { grid-template-columns: minmax(0, 1fr); }
+  .ys-name { flex-direction: row; justify-content: space-between; align-items: baseline; }
+  .cf-pick:not(.cf-pick-account) .muted { display: none; }
+  .cf-header .cf-pick { margin-left: auto; }
+  .cf-header .cf-pick-account { order: 4; width: 100%; margin: 0; }
+  .cf-pick-account select { flex: 1; max-width: none; min-width: 0; }
+}
+.cf-made { margin: 8px 0; }
+.cf-made p { margin: 4px 0 0; font-size: var(--fs-12); }
+.cf-buttons { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 8px; font-size: var(--fs-14); }
+
+/* IKE/IKZE limits (Limits.tsx): the panel in Cash flows, the Dashboard's block, the form's transfer box. */
+.cf-limits { margin-bottom: 14px; }
+.cf-limits h3 { font-size: var(--fs-12); font-weight: 600; margin: 0 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.cf-limits > p { margin: 6px 0 8px; font-size: var(--fs-14); max-width: 70rem; }
+.cf-limits .table-wrap { box-shadow: none; border: 0; padding: 0; }
+.limits-table td { vertical-align: top; }
+.limits-table td:first-child { font-weight: 600; width: 4rem; }
+.limit-cell { display: grid; gap: 3px; min-width: 9rem; font-variant-numeric: tabular-nums; }
+.limit-cell small { font-size: var(--fs-12); }
+.limit-bar { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; width: 100%; max-width: 12rem; }
+.limit-bar > span { display: block; height: 100%; background: var(--cf-in); }
+.limit-bar.over > span { background: var(--neg, #dc2626); }
+.limit-edit input { font: inherit; width: 8rem; max-width: 100%; padding: 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--fg); }
+.limit-actions { display: flex; gap: 10px; align-items: center; }
+.limits-summary { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 10px; padding: 10px 14px; color: var(--fg); text-decoration: none; font-size: var(--fs-14); }
+.limits-summary:hover { border-color: var(--accent); }
+.limits-summary-row { display: inline-flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.limits-summary-row .limit-bar { width: 6rem; }
+.limit-next { margin-top: 8px; }
+
+/* Phone: a card per year, the year and Edit on top, then a row per kind (its name, then paid in, the bar, left). */
+.limit-cards { list-style: none; margin: 0; padding: 0; }
+.limit-card { padding: 10px 2px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.limit-card-head { display: flex; justify-content: space-between; align-items: baseline; }
+.limit-card-head strong { font-size: var(--fs-15, 15px); }
+.limit-kind { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 8px; align-items: start; font-size: var(--fs-14); }
+.limit-kind-name { color: var(--muted); font-weight: 600; font-size: var(--fs-12); letter-spacing: 0.03em; padding-top: 2px; }
+.limit-card .limit-bar { max-width: none; }
+.limit-card.limit-edit .limit-kind { align-items: center; }
+.limit-card.limit-edit input { font: inherit; width: 100%; box-sizing: border-box; height: var(--ctl); padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--fg); }
+@media (max-width: 720px) {
+  .limit-cell { min-width: 0; }
+  .cf-limits > p { font-size: var(--fs-13); }
+
+/* One label column for both rows (subgrid), so IKE's and IKZE's amounts and bars start and end at the same place. */
+  .limits-summary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; padding: 10px 12px; }
+  .limits-summary-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 2px 10px; align-items: baseline; }
+  .limits-summary-row > strong { grid-row: span 2; }
+  .limits-summary-row .limit-bar { width: 100%; max-width: none; grid-column: 2; }
+  .limits-summary-row > span:last-child { grid-column: 2; font-size: var(--fs-13); }
+}

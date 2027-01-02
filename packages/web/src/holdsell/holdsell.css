@@ -1,0 +1,22 @@
+/* Styles used by holdsell/ only. */
+tr.hs-detail > td { background: var(--row); white-space: normal; }
+.hs-breakdown { display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(20rem, 1.4fr); gap: 12px 28px; padding: 6px 4px; }
+.hs-breakdown h4 { margin: 0 0 6px; font-size: var(--fs-14); }
+.hs-breakdown table.compact td, .hs-breakdown table.compact th { padding: 4px 6px; }
+.hs-notes { grid-column: 1 / -1; margin: 0; padding-left: 18px; font-size: var(--fs-13); }
+.hs-skipped { font-size: var(--fs-13); margin-top: 10px; }
+.hs-list .hs-breakdown { padding: 4px 12px 12px; }
+@media (max-width: 720px) {
+  .hs-breakdown { grid-template-columns: 1fr; min-width: 0; }
+  .hs-breakdown > div { min-width: 0; }
+  .hs-breakdown table.compact { font-size: var(--fs-12); }
+  .hs-breakdown table.compact td, .hs-breakdown table.compact th { white-space: normal; padding: 3px 4px; }
+}
+.hs-rules { display: flex; flex-wrap: wrap; gap: 8px 14px; padding-left: 14px; border-left: 1px solid var(--border); }
+.hs-risk, td .sub.hs-risk { color: var(--warn); white-space: normal; font-size: var(--fs-12); padding-left: 0; margin-top: 3px; }
+td.hs-verdict-cell { min-width: 10.5rem; }
+.hs-cautions { grid-column: 1 / -1; }
+.hs-cautions ul { margin: 0; padding-left: 1.1em; font-size: var(--fs-14); white-space: normal; }
+@media (max-width: 720px) {
+  .hs-rules { padding-left: 0; border-left: 0; gap: 8px 10px; }
+}

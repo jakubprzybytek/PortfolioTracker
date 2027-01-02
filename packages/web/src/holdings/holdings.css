@@ -1,0 +1,25 @@
+/* Styles used by holdings/ only. */
+
+/* Holdings by account: each account's header row stands out, so the accounts are easy to tell apart. */
+tr.account-group td { background: var(--band); font-size: var(--fs-14); font-weight: 700; padding-top: 11px; padding-bottom: 11px; border-top: 1px solid var(--band-line); border-bottom-color: var(--band-line); }
+tbody tr.account-group:first-child td { border-top: 0; }
+.chart-panel-actions-end .tx-toggle-icon { display: none; }
+@media (max-width: 480px) {
+  .chart-panel-actions-end .tx-toggle-icon { display: inline; }
+  .chart-panel-actions-end .tx-toggle-label { display: none; }
+}
+
+/* Holdings chart panel: the position's transactions next to the chart (below it on phones), scrolling on their own. */
+.chart-with-side { flex: 1; min-height: 0; display: flex; gap: 14px; }
+.chart-side { flex: 0 0 min(460px, 42%); overflow: auto; border-left: 1px solid var(--border); padding-left: 10px; }
+.chart-side table.position-tx { width: 100%; font-size: var(--fs-13); }
+.chart-side table.position-tx th { position: sticky; top: 0; background: var(--panel); }
+@media (max-width: 720px) {
+  .chart-with-side { flex-direction: column; }
+
+/* The transactions take the chart's place: the whole panel, tighter, no price column (it's in the row's tooltip). */
+  .chart-side { flex: 1; border-left: 0; padding: 0; }
+  .chart-side table.position-tx { font-size: var(--fs-12); }
+  .chart-side table.position-tx th, .chart-side table.position-tx td { padding: 7px 4px; }
+  .chart-side table.position-tx .tx-price { display: none; }
+}

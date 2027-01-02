@@ -1,0 +1,54 @@
+/* Styles used by performance/ only. */
+
+/* Performance: two parts that don't mix (By year: the whole history; Over time: the range picked in its header). */
+.perf-part + .perf-part { margin-top: 40px; padding-top: 18px; border-top: 2px solid var(--border); }
+.part-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.part-header .range { margin-bottom: 0; }
+.part-title { font-size: var(--fs-24); font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.part-header + h2 { margin-top: 14px; }
+.part-note { font-size: var(--fs-13); margin-right: auto; }
+
+/* Two charts side by side (Dashboard: drawdown, allocation over time); headings and panels line up across them. */
+.chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+.chart-pair > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+.chart-pair h2 { align-self: end; }
+@media (max-width: 960px) {
+  .chart-pair { grid-template-columns: minmax(0, 1fr); }
+}
+.chart-legend .legend-item { white-space: nowrap; margin-right: 12px; }
+
+/* The benchmarks: a tinted block under its own heading, right of Return (what they compare with, in bold). */
+.returns .bench { background: var(--band); }
+.returns .ret { font-weight: 600; }
+
+/* Narrower screens drop the least needed columns (money first, then XIRR) instead of scrolling sideways; return, inflation, real and the benchmarks stay. */
+@media (max-width: 1320px) {
+  .returns .col-start { display: none; }
+}
+@media (max-width: 1120px) {
+  .returns .col-end { display: none; }
+}
+@media (max-width: 960px) {
+  .returns .col-xirr { display: none; }
+}
+@media (max-width: 720px) {
+  .returns tr.years-detail-row > td { background: var(--row); white-space: normal; text-align: left; font-weight: 400; border-top: 0; padding: 10px 12px 12px; }
+  .returns .years-figures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 0; }
+  .returns .years-figures > div { min-width: 0; }
+  .returns .years-figures > .wide { grid-column: 1 / -1; }
+  .returns .years-figures.three { grid-template-columns: repeat(3, 1fr); }
+  .returns .years-figures dt { font-size: var(--fs-12); color: var(--muted); }
+  .returns .years-figures dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .returns .years-figures .vs { display: block; font-weight: 400; font-size: var(--fs-12); }
+  .returns .years-detail-head { margin: 12px 0 6px; font-size: var(--fs-12); }
+  .returns .years-detail-head .muted { font-weight: 400; }
+}
+
+/* A chart's key above its plot (Returns: return, inflation, real; growth of 100 zł). */
+.chart-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-12); color: var(--muted); margin-bottom: 6px; }
+.chart-key-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.chart-key-bar { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.chart-key-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.chart-key-line { width: 16px; height: 2px; display: inline-block; }
+.chart-key-dashed { width: 16px; height: 0; border-top: 2px dashed; display: inline-block; }
+.chart-key-dotted { width: 16px; height: 0; border-top: 2px dotted; display: inline-block; }

@@ -1,0 +1,164 @@
+/* Styles used by dashboard/ only. */
+.cards { display: flex; gap: 12px; flex-wrap: wrap; container: cards / inline-size; }
+
+/* A card that opens a view (the year's return → Performance): looks like the others, a hover hint. */
+a.link-card { color: inherit; text-decoration: none; }
+a.link-card:hover { border-color: var(--accent); }
+
+/* The allocation treemap (AllocationMap.tsx): groups with a heading, tiles in them, placed by core/allocation/treemap. */
+.tree-panel { padding: 12px 14px; }
+.tree-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 10px; font-size: var(--fs-14); }
+.tree-path { display: flex; flex-wrap: wrap; gap: 2px 6px; }
+.tree-colour { display: inline-flex; align-items: center; gap: 8px; }
+.tree-map { position: relative; height: clamp(520px, 70vh, 740px); font-size: var(--fs-13); line-height: 1.3; }
+.tree-group, .tree-tile { position: absolute; box-sizing: border-box; overflow: hidden; border: 0; border-radius: 3px; margin: 0; padding: 0; color: var(--fg); text-align: left; }
+.tree-group { font: inherit; background: var(--panel); border: 1px solid; border-radius: 4px; display: flex; align-items: flex-start; cursor: zoom-in; }
+.tree-outer { border-width: 2px; }
+.tree-outer > span { font-weight: 600; }
+.tree-group > span { width: 100%; box-sizing: border-box; padding: 1px 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tree-group:hover > span { text-decoration: underline; }
+.tree-group:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tree-on-BONDS, .tree-on-SHARES, .tree-on-OTHER { color: #fff; }
+.tree-on-CASH { color: #0b1220; }
+@media (prefers-color-scheme: dark) {
+  .tree-on-SHARES, .tree-on-OTHER { color: #0b1220; }
+}
+.tree-tile { padding-top: 4px; }
+.tree-tile > span { display: block; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tree-tile > span[hidden], .tree-tag[hidden], .tree-inline[hidden] { display: none; }
+.tree-tile b { font-weight: 600; }
+.tree-tile:hover { box-shadow: inset 0 0 0 2px var(--fg); }
+.tree-small { font-size: var(--fs-12); }
+.tree-small > span { padding: 0 3px; }
+.tree-flat { padding-top: 0; }
+.tree-young { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--panel) 55%, transparent) 0 5px, transparent 5px 10px); }
+.tree-tag { font-style: normal; font-size: 0.72rem; border: 1px solid currentColor; border-radius: 4px; padding: 0 3px; margin-left: 5px; opacity: 0.75; }
+.tree-note { margin: 8px 0 0; }
+.tree-tip { position: fixed; pointer-events: none; }
+.tree-tip > * { display: block; }
+.tree-figures { margin-top: 8px; overflow-x: auto; }
+@media (max-width: 720px) {
+  .tree-panel { padding: 12px; }
+  .tree-map { height: 720px; font-size: var(--fs-12); }
+  .tree-group > span { padding: 1px 3px; }
+  .tree-tile > span { padding: 0 3px; }
+  .tree-colour { width: 100%; }
+  .tree-colour .segmented button { padding: 0 9px; }
+  .tree-figures td, .tree-figures th { padding-left: 4px; padding-right: 4px; font-size: var(--fs-12); }
+}
+
+/* Asset mix: one bar split by asset class, legend below. */
+.asset-mix { margin-top: 12px; padding: 14px 16px; }
+@media (max-width: 720px) { .asset-mix { padding: 12px; } }
+.region-US { background: var(--region-us); }
+.region-EUROPE { background: var(--region-europe); }
+.region-JAPAN { background: var(--region-japan); }
+.region-EM { background: var(--region-em); }
+.region-OTHER { background: var(--region-other); }
+
+/* Cards two per row: smaller figures so 1 577 174,28 zł fits. */
+@media (max-width: 720px) {
+  .cards { gap: 8px; }
+}
+tr.base-row td { color: var(--muted); font-size: 0.9em; border-top: 0; }
+.breakdown-part { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+.breakdown-part .value { font-weight: 600; }
+.breakdown-part .value .skeleton-bar { width: 5rem; }
+
+/* Targets in the asset mix: the legend as aligned rows (share, target, difference, value); "Rebalance" and "Edit
+   targets" under it; the calculator or the form folds out below a line.
+   The layout goes by the panel's width, not the window's: next to the sidebar an 800 px window leaves it ~540 px.
+   Two columns (bonds and shares left, cash and other right) only where both rows fit side by side; one class per
+   line below that; and in a phone-narrow panel the value moves to the tooltip. */
+.asset-mix { container: asset-mix / inline-size; }
+.mix-legend.with-targets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.mix-legend.with-targets li { display: grid; grid-template-columns: 5.5rem 3.8rem 4.4rem 5.2rem auto; justify-content: start; gap: 12px; align-items: baseline; }
+@container asset-mix (min-width: 62rem) {
+  .mix-legend.with-targets { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 6px 32px; }
+  .mix-legend.with-targets li.mix-left { grid-column: 1; }
+  .mix-legend.with-targets li.mix-right { grid-column: 2; }
+}
+@container asset-mix (max-width: 32rem) {
+  .mix-legend.with-targets li { grid-template-columns: minmax(0, 1fr) 3.6rem 4.2rem 4.8rem; gap: 6px; }
+  .mix-legend.with-targets .mix-value { display: none; }
+}
+.mix-legend.with-targets li > :not(.mix-name) { text-align: right; }
+.mix-foot .mix-legend.with-targets { flex-basis: 100%; }
+.mix-foot .mix-legend.with-targets + .mix-actions { margin-top: 6px; }
+.asset-mix .targets { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.targets-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
+.targets-amount { display: inline-flex; align-items: center; gap: 4px; }
+.targets-amount input, .targets-inputs input { font: inherit; width: 7rem; height: var(--ctl); box-sizing: border-box; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); text-align: right; }
+.targets-inputs input { width: 4.5rem; }
+.targets-inputs .with-unit { display: inline-flex; align-items: center; gap: 4px; }
+.targets-inputs { width: auto; margin-bottom: 8px; }
+.targets-inputs td, .targets-inputs th { padding: 5px 10px; }
+.targets table[data-testid="targets-table"] { width: auto; min-width: 50%; }
+.targets td .sub { display: block; font-size: 0.8em; }
+.targets .hint { margin: 8px 0 0; font-size: var(--fs-13); }
+@media (max-width: 720px) {
+  .targets table { font-size: var(--fs-13); }
+
+/* Fixed columns that wrap: the table can't get wider than the screen, whatever the font. */
+  .targets table[data-testid="targets-table"] { table-layout: fixed; width: 100%; }
+  .targets td, .targets th { padding: 7px 4px; white-space: normal; }
+  .targets th:nth-child(1) { width: 36%; }
+  .targets-controls { flex-wrap: nowrap; gap: 8px; }
+  .targets-controls .segmented button { padding: 0 10px; font-size: var(--fs-14); white-space: nowrap; }
+  .targets-controls .segmented { flex-shrink: 0; }
+  .targets-amount { flex: 1; min-width: 0; }
+  .targets-amount input { width: 100%; min-width: 0; }
+}
+
+/* Read by screen readers only. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* A chart's numbers as a table, folded under it. */
+.chart-table { margin: 0.25rem 0 1rem; }
+.chart-table summary { cursor: pointer; color: var(--muted); font-size: 0.9em; }
+.chart-table .table-wrap { max-height: 22rem; overflow-y: auto; margin-top: 0.5rem; }
+
+/* Regions: notes, the funds and a fund's regions */
+.asset-mix .region-note { margin: 8px 0 0; font-size: var(--fs-13); }
+.region-funds table { width: 100%; }
+.region-funds td { vertical-align: top; }
+.region-funds .sub { display: block; font-size: 0.85em; }
+.region-fund .sub { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.region-funds th:nth-child(2), .region-funds td:nth-child(2), .region-funds td:nth-child(2) .sub { text-align: left; }
+.region-funds td.region-edit { text-align: right; width: 1%; }
+.region-form { margin-top: 8px; }
+.region-inputs { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.region-inputs label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-14); }
+.region-inputs .with-unit { display: inline-flex; align-items: center; gap: 4px; }
+.region-inputs input { font: inherit; width: 4.5rem; height: var(--ctl); box-sizing: border-box; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--fg); text-align: right; }
+.region-form .hint { margin: 8px 0; }
+@media (max-width: 720px) {
+  .region-fund .sub { max-width: 12rem; }
+  .region-funds td, .region-funds th { white-space: normal; }
+}
+.now .now-attention h3 { font-size: var(--fs-18); color: var(--fg); margin-bottom: 8px; }
+.now .now-calm h3 { margin-bottom: 2px; }
+.now-calm { display: flex; align-items: center; gap: 16px; min-height: 64px; }
+.now-ok { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-18); color: var(--pos); background: color-mix(in srgb, var(--pos) 12%, transparent); }
+.now-attention li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); }
+.now-attention li > :last-child { flex: none; }
+.calm-cards { margin-top: 12px; }
+.profit-total { flex: 1 1 240px; }
+.profit-total .value { font-size: var(--fs-24); font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.profit-total .label { font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
+.profit-total .note { font-size: var(--fs-13); padding: 0; min-height: 0; }
+.profit-parts { flex: 2 1 480px; display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.now-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin-bottom: 8px; }
+.now-head h3 { margin: 0; }
+.now-upcoming-body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px 32px; align-items: start; }
+.now-head .up-totals { margin: 0; }
+@media (max-width: 960px) {
+  .now-upcoming-body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .calm-cards { margin-top: 8px; }
+  .calm-cards .card:first-child { flex-basis: 100%; }
+  .calm-cards .card:first-child .value { font-size: var(--fs-24); }
+  .calm-cards .card .value, .profit-total .value { font-size: var(--fs-18); }
+  .profit-parts { display: grid; grid-template-columns: 1fr 1fr; }
+}
