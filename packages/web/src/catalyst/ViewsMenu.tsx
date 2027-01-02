@@ -1,8 +1,8 @@
 // Saved views of the Catalyst view: filters and sort under a name. In the header, above the filters it holds.
 import { useEffect, useRef, useState } from "react";
-import { apiSend } from "../api.ts";
-import { Icon } from "../Icons.tsx";
-import { useApi } from "../useApi.ts";
+import { apiSend } from "../app/api.ts";
+import { useApi } from "../app/useApi.ts";
+import { Icon } from "../ui/Icons.tsx";
 import { FILTER_KEYS } from "./filters.ts";
 import type { SavedView } from "./types.ts";
 

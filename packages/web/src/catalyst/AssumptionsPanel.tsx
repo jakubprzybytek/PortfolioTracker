@@ -1,8 +1,8 @@
 // The Catalyst view's assumptions (the cog): rates, the alternative, the commission.
 import { useEffect, useState } from "react";
-import { apiSend } from "../api.ts";
-import { fmtNum } from "../format.ts";
-import { useApi } from "../useApi.ts";
+import { apiSend } from "../app/api.ts";
+import { useApi } from "../app/useApi.ts";
+import { fmtNum } from "../ui/format.ts";
 import { pct } from "./labels.ts";
 import type { AssumptionsAnswer } from "./types.ts";
 

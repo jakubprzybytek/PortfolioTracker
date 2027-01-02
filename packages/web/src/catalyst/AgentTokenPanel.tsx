@@ -3,9 +3,9 @@
 // (`! npx catalyst login --stage <stage>`); the app keeps only its SHA-256. Revoking one stops it at once (the others
 // go on), so it asks first.
 import { useState } from "react";
-import { apiSend } from "../api.ts";
-import { fmtDateTime } from "../format.ts";
-import { useApi } from "../useApi.ts";
+import { apiSend } from "../app/api.ts";
+import { useApi } from "../app/useApi.ts";
+import { fmtDateTime } from "../ui/format.ts";
 
 interface TokenView {
   id: string;

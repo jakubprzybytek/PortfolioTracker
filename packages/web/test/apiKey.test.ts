@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiKey, parseApiKey } from "../src/apiKey.ts";
+import { apiKey, parseApiKey } from "../src/app/apiKey.ts";
 
 describe("apiKey", () => {
   it("is the path alone without params", () => {

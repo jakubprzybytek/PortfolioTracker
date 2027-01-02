@@ -1,6 +1,6 @@
 // Labels, formats and sort values of the Catalyst view.
-import { fmtMoney, fmtNum, fmtPct } from "../format.ts";
-import type { SortValue } from "../sort.ts";
+import { fmtMoney, fmtNum, fmtPct } from "../ui/format.ts";
+import type { SortValue } from "../ui/sort.ts";
 import { signalsScore } from "./issuer.tsx";
 import type { BondRow, CurrentPeriod, Level, Liquidity } from "./types.ts";
 

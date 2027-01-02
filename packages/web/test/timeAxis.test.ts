@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { timeAxis } from "../src/timeAxis.ts";
+import { timeAxis } from "../src/ui/timeAxis.ts";
 
 /** Weekdays from `from` to `to` (sessions). */
 function sessions(from: string, to: string): string[] {

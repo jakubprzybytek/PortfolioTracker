@@ -1,7 +1,7 @@
 // The Catalyst chart: yield against years to maturity, with the State's curve.
 import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
-import { fmtNum } from "../format.ts";
-import { chartMargin, useNarrow } from "../useNarrow.ts";
+import { fmtNum } from "../ui/format.ts";
+import { chartMargin, useNarrow } from "../ui/useNarrow.ts";
 import { DIMENSIONS, dimensionSignal, SIGNAL_COLOR } from "./issuer.tsx";
 import type { BondRow, CurvePoint, Level } from "./types.ts";
 

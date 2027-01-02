@@ -3,11 +3,11 @@
 // Opened from any issuer name (`issuer=<entityId>` in the URL); full screen on a phone.
 
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
-import { api, apiSend } from "../api.ts";
-import { fmtNum } from "../format.ts";
-import { Icon } from "../Icons.tsx";
-import { MarkdownText } from "../NotesView.tsx";
-import { useApi } from "../useApi.ts";
+import { api, apiSend } from "../app/api.ts";
+import { useApi } from "../app/useApi.ts";
+import { MarkdownText } from "../notes/NotesView.tsx";
+import { fmtNum } from "../ui/format.ts";
+import { Icon } from "../ui/Icons.tsx";
 import { TrackTab } from "./BondPanel.tsx";
 import { EventPricesTab } from "./EventPrices.tsx";
 import { groupName } from "./filters.ts";

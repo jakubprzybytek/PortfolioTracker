@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareValues, nextSort, parseSort, sortParam, sortRows } from "../src/sort.ts";
+import { compareValues, nextSort, parseSort, sortParam, sortRows } from "../src/ui/sort.ts";
 
 describe("sorting a table", () => {
   it("reads and writes the sort in the URL, ignoring unknown columns", () => {

@@ -45,7 +45,7 @@ const ROUTES: Record<RouteKey, Route> = {
 
 /**
  * Every response: no caching by proxies, and a GET's 200 gets an ETag of its body; asked again with it, an unchanged
- * answer is a bodiless 304 instead of the whole JSON. The site sends it as `x-if-none-match` (web/src/api.ts):
+ * answer is a bodiless 304 instead of the whole JSON. The site sends it as `x-if-none-match` (web/src/app/api.ts):
  * CloudFront, caching nothing for /api, drops a standard If-None-Match before it reaches here.
  */
 export async function handler(event: APIGatewayProxyEventV2WithJWTAuthorizer): Promise<APIGatewayProxyResultV2> {

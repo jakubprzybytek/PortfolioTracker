@@ -1,5 +1,5 @@
 // The Catalyst view's filters (in the URL).
-import { fold, matchesAny, type Option } from "../Filters.tsx";
+import { fold, matchesAny, type Option } from "../ui/Filters.tsx";
 import { confidenceAtLeast, scorecardMatches, stateMatches } from "./issuer.tsx";
 import { baseOf, LEVELS } from "./labels.ts";
 import type { BondRow, Level } from "./types.ts";

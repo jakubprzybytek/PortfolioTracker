@@ -1,16 +1,16 @@
 // The Catalyst view (docs/ui.md, "Catalyst"): the bond table, its filters, the chart and the panel.
 import { useCallback, useMemo, useState } from "react";
-import { ChartPanel } from "../ChartPanel.tsx";
-import { FilterBar, FilterSelect, FilterText, FilterToggle } from "../Filters.tsx";
-import { fmtNum } from "../format.ts";
-import { Icon } from "../Icons.tsx";
-import { InfoTip } from "../InfoTip.tsx";
-import { SkeletonRows } from "../Placeholders.tsx";
-import { SortTh } from "../SortTh.tsx";
-import { parseSort, type Sort, sortParam, sortRows } from "../sort.ts";
-import { StickyTable, useStickyToolbar } from "../sticky.tsx";
-import { useApi } from "../useApi.ts";
-import { useNarrow } from "../useNarrow.ts";
+import { useApi } from "../app/useApi.ts";
+import { ChartPanel } from "../ui/ChartPanel.tsx";
+import { FilterBar, FilterSelect, FilterText, FilterToggle } from "../ui/Filters.tsx";
+import { fmtNum } from "../ui/format.ts";
+import { Icon } from "../ui/Icons.tsx";
+import { InfoTip } from "../ui/InfoTip.tsx";
+import { SkeletonRows } from "../ui/Placeholders.tsx";
+import { SortTh } from "../ui/SortTh.tsx";
+import { parseSort, type Sort, sortParam, sortRows } from "../ui/sort.ts";
+import { StickyTable, useStickyToolbar } from "../ui/sticky.tsx";
+import { useNarrow } from "../ui/useNarrow.ts";
 import { AgentTokenPanel } from "./AgentTokenPanel.tsx";
 import { AssumptionsPanel } from "./AssumptionsPanel.tsx";
 import { BondPanel } from "./BondPanel.tsx";

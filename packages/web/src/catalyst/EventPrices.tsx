@@ -13,11 +13,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { fmtNum } from "../format.ts";
-import { timeAxisProps, yearLines } from "../TimeTick.tsx";
-import { timeAxis } from "../timeAxis.ts";
-import { useApi } from "../useApi.ts";
-import { chartMargin, narrowYAxis, useNarrow } from "../useNarrow.ts";
+import { useApi } from "../app/useApi.ts";
+import { fmtNum } from "../ui/format.ts";
+import { timeAxisProps, yearLines } from "../ui/TimeTick.tsx";
+import { timeAxis } from "../ui/timeAxis.ts";
+import { chartMargin, narrowYAxis, useNarrow } from "../ui/useNarrow.ts";
 
 interface PricedBond {
   isin: string;

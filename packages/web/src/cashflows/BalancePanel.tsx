@@ -1,5 +1,5 @@
 import type { MoneyFlow } from "@portfolio/core";
-import { fmtInt, fmtNum, fmtPln } from "../format.ts";
+import { fmtInt, fmtNum, fmtPln } from "../ui/format.ts";
 import { type BalanceItem, balanceOf, MONEY_COLORS, type MoneyKey } from "./balance.ts";
 
 const percent = (share: number) => (share < 0.005 ? "<1%" : `${fmtNum(share * 100, 0)}%`);

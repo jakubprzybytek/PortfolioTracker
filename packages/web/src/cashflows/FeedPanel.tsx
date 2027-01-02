@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { API_URL, apiSend } from "../api.ts";
-import { fmtTime } from "../format.ts";
+import { API_URL, apiSend } from "../app/api.ts";
+import { fmtTime } from "../ui/format.ts";
 
 /** The spreadsheet feed's token: when it was made and last used (the token itself is shown only when made). */
 export type Feed = { createdAt: string; lastUsedAt: string | null } | null;

@@ -1,15 +1,15 @@
 // The Issuers view (docs/catalyst.md, "Issuers"): one row per company with listed bonds, its AI analysis switch, its
 // bonds' amounts and premium, its scorecard in short and its latest judgement's date. A row opens the issuer dialog.
 import { useCallback, useMemo, useState } from "react";
-import { apiSend } from "../api.ts";
-import { FilterBar, FilterSelect, FilterText, matchesAny } from "../Filters.tsx";
-import { fmtNum } from "../format.ts";
-import { SkeletonRows } from "../Placeholders.tsx";
-import { SortTh } from "../SortTh.tsx";
-import { parseSort, type Sort, type SortValue, sortParam, sortRows } from "../sort.ts";
-import { StickyTable, useStickyToolbar } from "../sticky.tsx";
-import { useApi } from "../useApi.ts";
-import { useNarrow } from "../useNarrow.ts";
+import { apiSend } from "../app/api.ts";
+import { useApi } from "../app/useApi.ts";
+import { FilterBar, FilterSelect, FilterText, matchesAny } from "../ui/Filters.tsx";
+import { fmtNum } from "../ui/format.ts";
+import { SkeletonRows } from "../ui/Placeholders.tsx";
+import { SortTh } from "../ui/SortTh.tsx";
+import { parseSort, type Sort, type SortValue, sortParam, sortRows } from "../ui/sort.ts";
+import { StickyTable, useStickyToolbar } from "../ui/sticky.tsx";
+import { useNarrow } from "../ui/useNarrow.ts";
 import { CatalystTabs } from "./CatalystTabs.tsx";
 import { ChecklistTab } from "./ChecklistTab.tsx";
 import { opt } from "./filters.ts";

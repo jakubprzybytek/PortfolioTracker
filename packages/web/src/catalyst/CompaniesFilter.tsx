@@ -1,8 +1,8 @@
 // The view's companies (docs/ui.md, "Catalyst"): only these, or all but these; a button in the filters that opens
 // the list, its mode, a search to add one, and Remove all.
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { matchesAny } from "../Filters.tsx";
-import { Icon } from "../Icons.tsx";
+import { matchesAny } from "../ui/Filters.tsx";
+import { Icon } from "../ui/Icons.tsx";
 import { type Company, companyList, companyParam } from "./filters.ts";
 
 export function CompaniesFilter({

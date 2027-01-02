@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesText } from "../src/Filters.tsx";
+import { matchesText } from "../src/ui/Filters.tsx";
 
 describe("free-text filter", () => {
   const iz = { code: "IZ0836", name: "Obligacje skarbowe IZ0836 (indeksowane inflacją)" };

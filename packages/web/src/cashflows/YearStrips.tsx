@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { fmtCompact, fmtInt, fmtPln } from "../format.ts";
-import { useNarrow } from "../useNarrow.ts";
+import { fmtCompact, fmtInt, fmtPln } from "../ui/format.ts";
+import { useNarrow } from "../ui/useNarrow.ts";
 
 export interface Strip {
   id: string;

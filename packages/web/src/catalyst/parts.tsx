@@ -1,5 +1,5 @@
 // Small pieces of the Catalyst view: the liquidity dots, the interest period bar, a bond's title.
-import { fmtNum } from "../format.ts";
+import { fmtNum } from "../ui/format.ts";
 import { couponLabel, LEVELS, periodPosition } from "./labels.ts";
 import type { BondRow, CurrentPeriod, Level } from "./types.ts";
 

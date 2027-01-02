@@ -1,7 +1,7 @@
 import { type CSSProperties, Fragment, type ReactNode } from "react";
-import { fmtInt, fmtPln } from "../format.ts";
-import { SkeletonRows } from "../Placeholders.tsx";
-import { useNarrow } from "../useNarrow.ts";
+import { fmtInt, fmtPln } from "../ui/format.ts";
+import { SkeletonRows } from "../ui/Placeholders.tsx";
+import { useNarrow } from "../ui/useNarrow.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = [

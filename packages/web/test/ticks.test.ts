@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { finite, MAX_TICKS, stepTicks } from "../src/ticks.ts";
-import { amountAxis } from "../src/useNarrow.ts";
+import { finite, MAX_TICKS, stepTicks } from "../src/ui/ticks.ts";
+import { amountAxis } from "../src/ui/useNarrow.ts";
 
 describe("stepTicks", () => {
   it("round ticks over the range, the first step that fits", () => {

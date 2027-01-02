@@ -1,12 +1,12 @@
 // A bond's panel in the Catalyst view: price and liquidity, the yield's make-up, the coupons, the issuer's track record.
 import { type ReactNode, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { addDays, fmtInt, fmtNum, today } from "../format.ts";
-import { RangePicker } from "../RangePicker.tsx";
-import { timeAxisProps, yearLines } from "../TimeTick.tsx";
-import { timeAxis } from "../timeAxis.ts";
-import { useApi } from "../useApi.ts";
-import { chartMargin, narrowYAxis, useNarrow } from "../useNarrow.ts";
+import { useApi } from "../app/useApi.ts";
+import { addDays, fmtInt, fmtNum, today } from "../ui/format.ts";
+import { RangePicker } from "../ui/RangePicker.tsx";
+import { timeAxisProps, yearLines } from "../ui/TimeTick.tsx";
+import { timeAxis } from "../ui/timeAxis.ts";
+import { chartMargin, narrowYAxis, useNarrow } from "../ui/useNarrow.ts";
 import { couponLabel, FLAG_TITLE, LEVEL_LABEL, pct, pp, webHref } from "./labels.ts";
 import { PremiumChart, YieldChart } from "./PremiumChart.tsx";
 import { LiquidityDots, PeriodBar, periodTitle } from "./parts.tsx";

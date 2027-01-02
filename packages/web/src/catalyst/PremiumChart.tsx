@@ -3,10 +3,10 @@
 // "Premium" and "Yield" views. Pointing at a day shows its figures in the header, as the price view.
 import { useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { fmtNum } from "../format.ts";
-import { timeAxisProps, yearLines } from "../TimeTick.tsx";
-import { timeAxis } from "../timeAxis.ts";
-import { chartMargin, narrowYAxis, useNarrow } from "../useNarrow.ts";
+import { fmtNum } from "../ui/format.ts";
+import { timeAxisProps, yearLines } from "../ui/TimeTick.tsx";
+import { timeAxis } from "../ui/timeAxis.ts";
+import { chartMargin, narrowYAxis, useNarrow } from "../ui/useNarrow.ts";
 import type { BondRow, PremiumView } from "./types.ts";
 
 /** Percentage points from a fraction: "+3,45 pp". */

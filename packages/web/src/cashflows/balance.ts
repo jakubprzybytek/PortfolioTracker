@@ -6,7 +6,7 @@ import type { AssetClass } from "@portfolio/core/valuation/history";
 
 export type MoneyKey = "deposits" | "income" | "costs" | AssetClass;
 
-/** Each kind of money's colour (styles.css), the same wherever it's drawn. */
+/** Each kind of money's colour (ui/base.css), the same wherever it's drawn. */
 export const MONEY_COLORS: Record<MoneyKey, string> = {
   deposits: "var(--cf-in)",
   income: "var(--cf-income)",
