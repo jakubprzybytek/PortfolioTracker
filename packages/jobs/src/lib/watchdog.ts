@@ -4,7 +4,7 @@
 
 import type { JobRunItem } from "@portfolio/core";
 import { formatSlot, lastSlot } from "./cron.ts";
-import { JOBS, RUNNING_LIMIT_MS, type JobName } from "./jobs.ts";
+import { JOBS, type JobName, RUNNING_LIMIT_MS } from "./jobs.ts";
 
 /** A price job that wrote nothing at all over this long is flagged (a long weekend or holiday fits in it). */
 export const NO_PRICES_HOURS = 120;
@@ -33,15 +33,22 @@ export function watchdogIssues(
   for (const [job, cfg] of Object.entries(JOBS) as [JobName, (typeof JOBS)[JobName]][]) {
     const recent = runs.get(job) ?? [];
     for (const r of recent)
-      if (r.status === "running" && now.getTime() - Date.parse(r.startedAt) > RUNNING_LIMIT_MS) issues.push(`${job}: the run started ${r.startedAt} never finished (timed out?)`);
+      if (r.status === "running" && now.getTime() - Date.parse(r.startedAt) > RUNNING_LIMIT_MS)
+        issues.push(`${job}: the run started ${r.startedAt} never finished (timed out?)`);
     if (job === "watchdog") continue; // this run is about to be recorded
     const last = latest.get(job);
     const slot = "schedules" in cfg ? expectedSlot(cfg.schedules, now) : undefined;
     if (slot) {
       if (!last) {
         const seen = firstSeen.get(job);
-        if (!("optional" in cfg) && seen && Date.parse(seen) < slot.getTime()) issues.push(`${job}: has never run (its ${formatSlot(slot)} slot passed; added by ${formatSlot(new Date(seen))})`);
-      } else if (Date.parse(last.startedAt) < slot.getTime()) issues.push(`${job}: no run for its ${formatSlot(slot)} slot (last run ${formatSlot(new Date(last.startedAt))})`);
+        if (!("optional" in cfg) && seen && Date.parse(seen) < slot.getTime())
+          issues.push(
+            `${job}: has never run (its ${formatSlot(slot)} slot passed; added by ${formatSlot(new Date(seen))})`,
+          );
+      } else if (Date.parse(last.startedAt) < slot.getTime())
+        issues.push(
+          `${job}: no run for its ${formatSlot(slot)} slot (last run ${formatSlot(new Date(last.startedAt))})`,
+        );
     }
     // Runs with nothing to do (no instrument of the kind on this stage) don't count.
     const worked = recent.filter((r) => r.status === "ok" && !r.idle);

@@ -3,10 +3,19 @@
 // the day the market could first react, with how its bonds moved a week and a month after each. For reading the road
 // to a default: which news started the fall.
 import { useState } from "react";
-import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { fmtNum } from "../format.ts";
-import { timeAxis } from "../timeAxis.ts";
 import { timeAxisProps, yearLines } from "../TimeTick.tsx";
+import { timeAxis } from "../timeAxis.ts";
 import { useApi } from "../useApi.ts";
 import { chartMargin, narrowYAxis, useNarrow } from "../useNarrow.ts";
 
@@ -37,8 +46,20 @@ interface EventPricesData {
   events: MarkedEvent[];
 }
 
-const TONE: Record<MarkedEvent["weight"], string> = { flag: "var(--neg)", attention: "var(--warn)", confirmation: "var(--pos)", info: "var(--muted)", note: "var(--muted)" };
-const BADGE: Record<MarkedEvent["weight"], string> = { flag: "out-below-par", attention: "out-unknown", confirmation: "out-repaid", info: "out-zero", note: "out-zero" };
+const TONE: Record<MarkedEvent["weight"], string> = {
+  flag: "var(--neg)",
+  attention: "var(--warn)",
+  confirmation: "var(--pos)",
+  info: "var(--muted)",
+  note: "var(--muted)",
+};
+const BADGE: Record<MarkedEvent["weight"], string> = {
+  flag: "out-below-par",
+  attention: "out-unknown",
+  confirmation: "out-repaid",
+  info: "out-zero",
+  note: "out-zero",
+};
 
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
@@ -46,7 +67,8 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 };
 const points = (x: number | null) => (x === null ? "–" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${fmtNum(Math.abs(x))}`);
-const indexOf = (state: { activeTooltipIndex?: number | string | null }) => (state.activeTooltipIndex == null ? null : Number(state.activeTooltipIndex));
+const indexOf = (state: { activeTooltipIndex?: number | string | null }) =>
+  state.activeTooltipIndex == null ? null : Number(state.activeTooltipIndex);
 
 export function EventPricesTab({ entityId }: { entityId: string }) {
   const res = useApi<EventPricesData>(`/catalyst/entities/${encodeURIComponent(entityId)}/prices`);
@@ -66,7 +88,8 @@ export function EventPricesTab({ entityId }: { entityId: string }) {
 
   // One row per session any of its bonds traded; each bond's close, and the median of those that traded.
   const byDate = new Map<string, Record<string, number>>();
-  for (const b of traded) for (const p of b.points) (byDate.get(p.date) ?? byDate.set(p.date, {}).get(p.date)!)[b.code] = p.close;
+  for (const b of traded)
+    for (const p of b.points) (byDate.get(p.date) ?? byDate.set(p.date, {}).get(p.date)!)[b.code] = p.close;
   const dates = [...byDate.keys()].sort();
   const data = dates.map((date) => {
     const row = byDate.get(date)!;
@@ -92,38 +115,98 @@ export function EventPricesTab({ entityId }: { entityId: string }) {
       </div>
       <div className="cat-chart cat-chart-tall" data-testid="issuer-prices-chart">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={chartMargin(narrow)} onMouseMove={(st) => setActive(indexOf(st))} onTouchMove={(st) => setActive(indexOf(st))} onMouseLeave={() => setActive(null)}>
+          <ComposedChart
+            data={data}
+            margin={chartMargin(narrow)}
+            onMouseMove={(st) => setActive(indexOf(st))}
+            onTouchMove={(st) => setActive(indexOf(st))}
+            onMouseLeave={() => setActive(null)}
+          >
             <CartesianGrid stroke="var(--line)" vertical={false} />
             <XAxis dataKey="date" stroke="var(--muted)" {...timeAxisProps(axis)} />
-            <YAxis domain={[(min: number) => Math.floor(Math.min(min, 90) / 10) * 10, (max: number) => Math.ceil(Math.max(max, 100) / 5) * 5]} allowDecimals={false} tickFormatter={(v: number) => fmtNum(v, 0)} stroke="var(--muted)" {...(narrow ? narrowYAxis : { width: 36, tick: { fontSize: 12 } })} />
-            <Tooltip content={() => null} cursor={{ stroke: "var(--muted)", strokeDasharray: "3 3" }} isAnimationActive={false} />
+            <YAxis
+              domain={[
+                (min: number) => Math.floor(Math.min(min, 90) / 10) * 10,
+                (max: number) => Math.ceil(Math.max(max, 100) / 5) * 5,
+              ]}
+              allowDecimals={false}
+              tickFormatter={(v: number) => fmtNum(v, 0)}
+              stroke="var(--muted)"
+              {...(narrow ? narrowYAxis : { width: 36, tick: { fontSize: 12 } })}
+            />
+            <Tooltip
+              content={() => null}
+              cursor={{ stroke: "var(--muted)", strokeDasharray: "3 3" }}
+              isAnimationActive={false}
+            />
             {yearLines(axis)}
             <ReferenceLine y={100} stroke="var(--muted)" strokeDasharray="2 4" />
             {numbered
               .filter((e) => e.at)
               .map((e) => (
-                <ReferenceLine key={e.id} x={e.at!} stroke={TONE[e.weight]} strokeWidth={e.weight === "flag" ? 1.5 : 1} strokeDasharray={e.weight === "flag" ? undefined : "3 3"} label={{ value: String(e.n), position: "insideTop", fill: TONE[e.weight], fontSize: 11 }} ifOverflow="hidden" />
+                <ReferenceLine
+                  key={e.id}
+                  x={e.at!}
+                  stroke={TONE[e.weight]}
+                  strokeWidth={e.weight === "flag" ? 1.5 : 1}
+                  strokeDasharray={e.weight === "flag" ? undefined : "3 3"}
+                  label={{ value: String(e.n), position: "insideTop", fill: TONE[e.weight], fontSize: 11 }}
+                  ifOverflow="hidden"
+                />
               ))}
             {traded.map((b) => (
-              <Line key={b.isin} name={b.code} dataKey={(r: { values: Record<string, number> }) => r.values[b.code] ?? null} stroke="var(--accent)" strokeOpacity={one ? (one.code === b.code ? 1 : 0.12) : 0.35} strokeWidth={one?.code === b.code ? 2 : 1} dot={false} connectNulls isAnimationActive={false} />
+              <Line
+                key={b.isin}
+                name={b.code}
+                dataKey={(r: { values: Record<string, number> }) => r.values[b.code] ?? null}
+                stroke="var(--accent)"
+                strokeOpacity={one ? (one.code === b.code ? 1 : 0.12) : 0.35}
+                strokeWidth={one?.code === b.code ? 2 : 1}
+                dot={false}
+                connectNulls
+                isAnimationActive={false}
+              />
             ))}
-            {!one && <Line dataKey="median" stroke="var(--fg)" strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />}
+            {!one && (
+              <Line
+                dataKey="median"
+                stroke="var(--fg)"
+                strokeWidth={2}
+                dot={false}
+                connectNulls
+                isAnimationActive={false}
+              />
+            )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
       <div className="chart-chips">
-        <button type="button" className={`chart-chip${shown === null ? "" : " off"}`} aria-pressed={shown === null} onClick={() => setShown(null)}>
+        <button
+          type="button"
+          className={`chart-chip${shown === null ? "" : " off"}`}
+          aria-pressed={shown === null}
+          onClick={() => setShown(null)}
+        >
           <span className="chart-swatch solid" style={{ color: "var(--fg)" }} aria-hidden />
           Median of its bonds
         </button>
         {traded.map((b) => (
-          <button key={b.isin} type="button" className={`chart-chip${shown === b.code ? "" : " off"}`} aria-pressed={shown === b.code} onClick={() => setShown(shown === b.code ? null : b.code)}>
+          <button
+            key={b.isin}
+            type="button"
+            className={`chart-chip${shown === b.code ? "" : " off"}`}
+            aria-pressed={shown === b.code}
+            onClick={() => setShown(shown === b.code ? null : b.code)}
+          >
             {b.code}
           </button>
         ))}
       </div>
       {numbered.length === 0 ? (
-        <p className="muted">No events recorded: the agent records them from the company's current reports (catalyst events put), and GPW's measures come by themselves.</p>
+        <p className="muted">
+          No events recorded: the agent records them from the company's current reports (catalyst events put), and GPW's
+          measures come by themselves.
+        </p>
       ) : (
         <div className="table-wrap">
           <table className="static" data-testid="issuer-prices-events">
@@ -141,16 +224,33 @@ export function EventPricesTab({ entityId }: { entityId: string }) {
               {numbered.map((e) => (
                 <tr key={e.id}>
                   <td className="left num">{e.n}</td>
-                  <td className="left num" title={e.undated ? "Publication not recorded: the event's own date" : e.date !== e.day ? `Happened ${e.date}` : undefined}>
+                  <td
+                    className="left num"
+                    title={
+                      e.undated
+                        ? "Publication not recorded: the event's own date"
+                        : e.date !== e.day
+                          ? `Happened ${e.date}`
+                          : undefined
+                    }
+                  >
                     {e.day}
                     {e.undated && "*"}
                   </td>
                   <td className="left wrap">
-                    <span className={`cat-outcome ${BADGE[e.weight]}`}>{e.label}</span> {e.text} <span className="muted">({e.ref}{e.codes.length ? `; ${e.codes.join(", ")}` : ""})</span>
+                    <span className={`cat-outcome ${BADGE[e.weight]}`}>{e.label}</span> {e.text}{" "}
+                    <span className="muted">
+                      ({e.ref}
+                      {e.codes.length ? `; ${e.codes.join(", ")}` : ""})
+                    </span>
                   </td>
                   <td className="num">{e.reaction.before === null ? "–" : fmtNum(e.reaction.before)}</td>
-                  <td className={`num ${e.reaction.week !== null && e.reaction.week < 0 ? "neg" : ""}`}>{points(e.reaction.week)}</td>
-                  <td className={`num ${e.reaction.month !== null && e.reaction.month < 0 ? "neg" : ""}`}>{points(e.reaction.month)}</td>
+                  <td className={`num ${e.reaction.week !== null && e.reaction.week < 0 ? "neg" : ""}`}>
+                    {points(e.reaction.week)}
+                  </td>
+                  <td className={`num ${e.reaction.month !== null && e.reaction.month < 0 ? "neg" : ""}`}>
+                    {points(e.reaction.month)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -158,7 +258,9 @@ export function EventPricesTab({ entityId }: { entityId: string }) {
         </div>
       )}
       <p className="muted cat-facts">
-        Events show on the day their report was published (* where it wasn't recorded: the day it happened). Week and month: the median move, in price points, of its bonds that traded in the 60 days before and again after. Thin trading makes single moves noisy: compare several events and bonds.
+        Events show on the day their report was published (* where it wasn't recorded: the day it happened). Week and
+        month: the median move, in price points, of its bonds that traded in the 60 days before and again after. Thin
+        trading makes single moves noisy: compare several events and bonds.
       </p>
     </div>
   );

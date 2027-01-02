@@ -2,12 +2,12 @@
 // used to replay every transaction up to each day again (days × transactions); a Ledger sorts them once and applies
 // only each day's own as the date advances.
 
+import { round2 } from "../bonds/izIndex.ts";
 import type { IsoDate } from "../dates.ts";
 import type { TransactionItem } from "../db/items.ts";
-import { round2 } from "../bonds/izIndex.ts";
 import { cashEffects } from "./cash.ts";
-import { toPlnD1, type FxHistory } from "./fx.ts";
-import { positionKey, type Position, type RealisationPair } from "./positions.ts";
+import { type FxHistory, toPlnD1 } from "./fx.ts";
+import { type Position, positionKey, type RealisationPair } from "./positions.ts";
 import type { RetailLot } from "./retailLots.ts";
 
 const EPS = 1e-9;
@@ -29,7 +29,9 @@ export class Ledger {
   /** `fx`: NBP rates for amounts in another currency than PLN (at the rate of the day before). */
   constructor(transactions: TransactionItem[], fx?: FxHistory) {
     this.fx = fx;
-    this.sorted = [...transactions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : rank(a) - rank(b) || a.id.localeCompare(b.id)));
+    this.sorted = [...transactions].sort((a, b) =>
+      a.date < b.date ? -1 : a.date > b.date ? 1 : rank(a) - rank(b) || a.id.localeCompare(b.id),
+    );
     for (const t of transactions) {
       if (!t.isin) continue;
       const key = positionKey(t.account, t.isin);
@@ -41,9 +43,11 @@ export class Ledger {
 
   /** Applies every transaction up to and including `date`. Dates only go forward. */
   advanceTo(date: IsoDate): this {
-    if (this.date !== undefined && date < this.date) throw new Error(`Ledger is at ${this.date}, can't go back to ${date}`);
+    if (this.date !== undefined && date < this.date)
+      throw new Error(`Ledger is at ${this.date}, can't go back to ${date}`);
     this.date = date;
-    while (this.next < this.sorted.length && this.sorted[this.next]!.date <= date) this.apply(this.sorted[this.next++]!);
+    while (this.next < this.sorted.length && this.sorted[this.next]!.date <= date)
+      this.apply(this.sorted[this.next++]!);
     return this;
   }
 
@@ -55,7 +59,18 @@ export class Ledger {
 
     const isin = t.isin;
     const key = positionKey(t.account, isin);
-    const p = this.open.get(key) ?? { account: t.account, isin, quantity: 0, cost: 0, couponsReceived: 0, firstDate: t.date, peakQuantity: 0, peakCost: 0, lots: [], realised: [] };
+    const p = this.open.get(key) ?? {
+      account: t.account,
+      isin,
+      quantity: 0,
+      cost: 0,
+      couponsReceived: 0,
+      firstDate: t.date,
+      peakQuantity: 0,
+      peakCost: 0,
+      lots: [],
+      realised: [],
+    };
     const qty = t.quantity ?? 0;
     const currency = t.currency || "PLN";
     const pln = (v: number) => (currency === "PLN" ? v : toPlnD1(v, currency, t.date, this.fx));
@@ -69,7 +84,10 @@ export class Ledger {
       case "REDEMPTION":
       case "WRITE_OFF": {
         // A write-off is a disposal for nothing: its remaining cost becomes a realised loss.
-        let left = Math.min(qty, p.lots.reduce((n, l) => n + l.quantity, 0));
+        let left = Math.min(
+          qty,
+          p.lots.reduce((n, l) => n + l.quantity, 0),
+        );
         const sold = left;
         let cost = 0;
         const pairs: RealisationPair[] = [];
@@ -94,7 +112,15 @@ export class Ledger {
             x.quantity = Math.round(x.quantity * 1e6) / 1e6;
             rest -= x.cost;
           });
-          p.realised.push({ id: t.id, type: t.type, date: t.date, quantity: sold, proceeds: round2(pln(t.amount)), cost: total, pairs });
+          p.realised.push({
+            id: t.id,
+            type: t.type,
+            date: t.date,
+            quantity: sold,
+            proceeds: round2(pln(t.amount)),
+            cost: total,
+            pairs,
+          });
         }
         break;
       }
@@ -136,10 +162,16 @@ export class Ledger {
     for (const [key, p] of this.open) {
       // Fully sold and nothing else to tell: gone. With sales on record it stays (closed, quantity 0) for realised gains.
       if (p.quantity <= 0 && p.couponsReceived === 0 && p.realised.length === 0) continue;
-      const copy: Position = { ...p, cost: round2(p.lots.reduce((s, l) => s + l.cost, 0)), lots: p.lots.map((l) => ({ ...l })), realised: [...p.realised] };
+      const copy: Position = {
+        ...p,
+        cost: round2(p.lots.reduce((s, l) => s + l.cost, 0)),
+        lots: p.lots.map((l) => ({ ...l })),
+        realised: [...p.realised],
+      };
       const currencies = new Set(p.lots.map((l) => l.currency));
       const [only] = currencies;
-      if (currencies.size === 1 && only !== "PLN") copy.costNative = { amount: round2(p.lots.reduce((s, l) => s + l.costNative, 0)), currency: only! };
+      if (currencies.size === 1 && only !== "PLN")
+        copy.costNative = { amount: round2(p.lots.reduce((s, l) => s + l.costNative, 0)), currency: only! };
       out.set(key, copy);
     }
     return out;
@@ -147,7 +179,12 @@ export class Ledger {
 
   /** Cash of every account with transactions so far, per currency (see cashByAccount). */
   cashByAccount(): Map<string, Map<string, number>> {
-    return new Map([...this.cash].map(([account, byCurrency]) => [account, new Map([...byCurrency].map(([c, v]) => [c, round2(v)]))]));
+    return new Map(
+      [...this.cash].map(([account, byCurrency]) => [
+        account,
+        new Map([...byCurrency].map(([c, v]) => [c, round2(v)])),
+      ]),
+    );
   }
 
   /** Open lots of one retail position (see retailLotsAt). */

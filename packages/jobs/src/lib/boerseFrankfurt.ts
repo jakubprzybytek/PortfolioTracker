@@ -40,7 +40,16 @@ export interface FrankfurtPrice {
 /** The local date and time (HH:MM:SS) of an instant in Frankfurt. */
 function frankfurtClock(at: Date): { date: IsoDate; time: string } {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Berlin",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })
       .formatToParts(at)
       .map((p) => [p.type, p.value]),
   );
@@ -66,8 +75,15 @@ export function parsePriceInformation(json: PriceInformation, now: Date): Frankf
 }
 
 /** The bond's last price on the exchange (`mic`, XFRA), or undefined when it has none or the exchange doesn't list it. */
-export async function fetchFrankfurtPrice(isin: string, mic: string, now = new Date()): Promise<FrankfurtPrice | undefined> {
-  const res = await fetchSource(`${BASE}/price_information/single?isin=${encodeURIComponent(isin)}&mic=${encodeURIComponent(mic)}`, { headers: { Accept: "application/json" } });
+export async function fetchFrankfurtPrice(
+  isin: string,
+  mic: string,
+  now = new Date(),
+): Promise<FrankfurtPrice | undefined> {
+  const res = await fetchSource(
+    `${BASE}/price_information/single?isin=${encodeURIComponent(isin)}&mic=${encodeURIComponent(mic)}`,
+    { headers: { Accept: "application/json" } },
+  );
   if (res.status === 404) return undefined;
   if (!res.ok) throw new Error(`Börse Frankfurt ${isin}: HTTP ${res.status}`);
   return parsePriceInformation((await res.json()) as PriceInformation, now);

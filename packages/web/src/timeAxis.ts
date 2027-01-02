@@ -33,14 +33,31 @@ export function timeAxis(dates: string[], maxTicks: number): TimeAxis {
 
   if (span <= WEEKLY_UP_TO_DAYS) {
     // The first point of each week (Monday on), every n-th week to fit.
-    const weekStarts = dates.filter((d, i) => i > 0 && Math.floor((days("1970-01-05", d) + 0.5) / 7) !== Math.floor((days("1970-01-05", dates[i - 1]!) + 0.5) / 7));
+    const weekStarts = dates.filter(
+      (d, i) =>
+        i > 0 &&
+        Math.floor((days("1970-01-05", d) + 0.5) / 7) !== Math.floor((days("1970-01-05", dates[i - 1]!) + 0.5) / 7),
+    );
     const step = Math.max(1, Math.ceil(weekStarts.length / Math.max(1, maxTicks)));
     const ticks = weekStarts.filter((_, i) => i % step === 0);
-    return { ticks, yearStarts, isYearStart, format: (d) => (isYearStart(d) ? d.slice(0, 4) : `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`) };
+    return {
+      ticks,
+      yearStarts,
+      isYearStart,
+      format: (d) =>
+        isYearStart(d) ? d.slice(0, 4) : `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`,
+    };
   }
 
   // A month's first point, every `step` months counted from January, so a year's start always stays a tick.
-  const step = MONTH_STEPS.find((s) => monthStarts.filter((d) => monthIndex(d) % s === 0).length <= maxTicks) ?? MONTH_STEPS.at(-1)!;
+  const step =
+    MONTH_STEPS.find((s) => monthStarts.filter((d) => monthIndex(d) % s === 0).length <= maxTicks) ??
+    MONTH_STEPS.at(-1)!;
   const ticks = monthStarts.filter((d) => monthIndex(d) % step === 0);
-  return { ticks, yearStarts, isYearStart, format: (d) => (isYearStart(d) ? d.slice(0, 4) : MONTHS[Number(d.slice(5, 7)) - 1]!) };
+  return {
+    ticks,
+    yearStarts,
+    isYearStart,
+    format: (d) => (isYearStart(d) ? d.slice(0, 4) : MONTHS[Number(d.slice(5, 7)) - 1]!),
+  };
 }

@@ -6,8 +6,8 @@
 
 import { randomUUID } from "node:crypto";
 import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
+import { type CatalystMessage, sessionsBetween } from "@portfolio/core/catalyst/index";
 import { Resource } from "sst";
-import { sessionsBetween, type CatalystMessage } from "@portfolio/core/catalyst/index";
 
 const args = process.argv.slice(2);
 const opt = (name: string) => {
@@ -19,7 +19,9 @@ const to = opt("--to");
 const size = Number(opt("--sessions") ?? 20);
 const dryRun = args.includes("--dry-run");
 if (!from || !to || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || !(size > 0))
-  throw new Error("usage: node scripts/catalyst-backfill.ts --from YYYY-MM-DD --to YYYY-MM-DD [--sessions 20] [--dry-run]");
+  throw new Error(
+    "usage: node scripts/catalyst-backfill.ts --from YYYY-MM-DD --to YYYY-MM-DD [--sessions 20] [--dry-run]",
+  );
 
 // Ranges of `size` sessions, newest first.
 const sessions = sessionsBetween(from, to);
@@ -29,12 +31,21 @@ for (let i = 0; i < sessions.length; i += size) {
   messages.push({ kind: "backfill", from: chunk.at(-1)!, to: chunk[0]! });
 }
 messages.push({ kind: "metrics" });
-console.log(`${sessions.length} sessions in ${messages.length - 1} ranges, ${messages[0]?.kind === "backfill" ? `${messages[0].to} back to ${from}` : "none"}, then the metrics`);
+console.log(
+  `${sessions.length} sessions in ${messages.length - 1} ranges, ${messages[0]?.kind === "backfill" ? `${messages[0].to} back to ${from}` : "none"}, then the metrics`,
+);
 if (dryRun) {
   for (const m of messages) console.log(JSON.stringify(m));
 } else {
   const sqs = new SQSClient({});
   for (const m of messages)
-    await sqs.send(new SendMessageCommand({ QueueUrl: Resource.CatalystQueue.url, MessageBody: JSON.stringify(m), MessageGroupId: "catalyst", MessageDeduplicationId: randomUUID() }));
+    await sqs.send(
+      new SendMessageCommand({
+        QueueUrl: Resource.CatalystQueue.url,
+        MessageBody: JSON.stringify(m),
+        MessageGroupId: "catalyst",
+        MessageDeduplicationId: randomUUID(),
+      }),
+    );
   console.log(`queued on ${Resource.CatalystQueue.url}`);
 }

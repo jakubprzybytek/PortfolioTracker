@@ -1,7 +1,8 @@
 // IBKR's marks for the foreign bonds of the composite venue (FOREIGN-MIX): always stored under the venue IBKR, where
 // the composite series picks them up for the days the exchanges have no close for.
+
+import { type InstrumentItem, type PriceItem, parseFlexStatement } from "@portfolio/core";
 import { describe, expect, it, vi } from "vitest";
-import { parseFlexStatement, type InstrumentItem, type PriceItem } from "@portfolio/core";
 
 const repo = { queryPrices: vi.fn(), putPrices: vi.fn(async (items: PriceItem[]) => items.length) };
 vi.mock("../../src/lib/context.ts", () => ({ repo, archiveRaw: vi.fn() }));
@@ -18,7 +19,15 @@ const STATEMENT = parseFlexStatement(`<FlexQueryResponse queryName="Positions" t
 <PriorPeriodPosition currency="EUR" assetCategory="BOND" symbol="DBR 0 11/15/27" description="DBR 0 11/15/27" conid="420668636" isin="DE0001102523" expiry="" date="2026-12-03" price="97.38" />
 </PriorPeriodPositions></FlexStatement></FlexStatements></FlexQueryResponse>`);
 
-const bund = { isin: "DE0001102523", code: "DE0001102523", type: "BOND_IBKR", venue: "FOREIGN-MIX", currency: "EUR", active: true, sourceIds: { "boerse-frankfurt": "XFRA" } } as unknown as InstrumentItem;
+const bund = {
+  isin: "DE0001102523",
+  code: "DE0001102523",
+  type: "BOND_IBKR",
+  venue: "FOREIGN-MIX",
+  currency: "EUR",
+  active: true,
+  sourceIds: { "boerse-frankfurt": "XFRA" },
+} as unknown as InstrumentItem;
 
 describe("IBKR's marks", () => {
   it("are stored for instruments priced from IBKR alone and for the composite venue's bonds", () => {
@@ -39,6 +48,8 @@ describe("IBKR's marks", () => {
   });
 
   it("list positions at IBKR the app doesn't know", () => {
-    expect(unknownPositions([bund], STATEMENT)).toEqual(["IT0005454241 (BTPS 0 08/01/26) held at IBKR, not an instrument in the app"]);
+    expect(unknownPositions([bund], STATEMENT)).toEqual([
+      "IT0005454241 (BTPS 0 08/01/26) held at IBKR, not an instrument in the app",
+    ]);
   });
 });

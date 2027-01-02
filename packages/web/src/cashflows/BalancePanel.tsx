@@ -1,11 +1,23 @@
 import type { MoneyFlow } from "@portfolio/core";
 import { fmtInt, fmtNum, fmtPln } from "../format.ts";
-import { balanceOf, MONEY_COLORS, type BalanceItem, type MoneyKey } from "./balance.ts";
+import { type BalanceItem, balanceOf, MONEY_COLORS, type MoneyKey } from "./balance.ts";
 
 const percent = (share: number) => (share < 0.005 ? "<1%" : `${fmtNum(share * 100, 0)}%`);
 
 /** One side: its total, a bar split by what it's made of, and the same as a list; a line opens its figures below. */
-function Side({ title, total, items, testId, onPick }: { title: string; total: number; items: BalanceItem[]; testId: string; onPick: (key: MoneyKey) => void }) {
+function Side({
+  title,
+  total,
+  items,
+  testId,
+  onPick,
+}: {
+  title: string;
+  total: number;
+  items: BalanceItem[];
+  testId: string;
+  onPick: (key: MoneyKey) => void;
+}) {
   return (
     <div className="cf-side" data-testid={testId}>
       <div className="cf-side-head">
@@ -14,13 +26,23 @@ function Side({ title, total, items, testId, onPick }: { title: string; total: n
       </div>
       <div className="cf-bar" aria-hidden>
         {items.map((i) => (
-          <i key={i.key} style={{ flexGrow: i.share, background: MONEY_COLORS[i.key] }} title={`${i.label}: ${fmtPln(i.value)} (${percent(i.share)})`} />
+          <i
+            key={i.key}
+            style={{ flexGrow: i.share, background: MONEY_COLORS[i.key] }}
+            title={`${i.label}: ${fmtPln(i.value)} (${percent(i.share)})`}
+          />
         ))}
       </div>
       <ul>
         {items.map((i) => (
           <li key={i.key}>
-            <button type="button" onClick={() => onPick(i.key)} title={i.hint} data-testid="cf-balance-item" data-key={i.key}>
+            <button
+              type="button"
+              onClick={() => onPick(i.key)}
+              title={i.hint}
+              data-testid="cf-balance-item"
+              data-key={i.key}
+            >
               <i className="mix-dot" style={{ background: MONEY_COLORS[i.key] }} aria-hidden />
               <span className="cf-side-name">{i.label}</span>
               <span title={fmtPln(i.value)}>{fmtInt(Math.round(i.value))}</span>
@@ -34,10 +56,22 @@ function Side({ title, total, items, testId, onPick }: { title: string; total: n
 }
 
 /** The year at a glance: where the money came from and where it went, two bars of the same length. */
-export function BalancePanel({ money, period, onPick }: { money: MoneyFlow; period: string; onPick: (key: MoneyKey) => void }) {
+export function BalancePanel({
+  money,
+  period,
+  onPick,
+}: {
+  money: MoneyFlow;
+  period: string;
+  onPick: (key: MoneyKey) => void;
+}) {
   const { came, went, total } = balanceOf(money);
   return (
-    <section className="panel cf-balance" data-testid="cf-balance" aria-label={`Where the money came from and went, ${period}`}>
+    <section
+      className="panel cf-balance"
+      data-testid="cf-balance"
+      aria-label={`Where the money came from and went, ${period}`}
+    >
       {total === 0 ? (
         <p className="muted">No money moved in {period}.</p>
       ) : (

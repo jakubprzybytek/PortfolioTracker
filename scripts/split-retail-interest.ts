@@ -13,7 +13,8 @@ import { DynamoDBDocumentClient, ScanCommand, TransactWriteCommand } from "@aws-
 import type { TransactionItem } from "@portfolio/core";
 
 const [table, market, flag] = process.argv.slice(2);
-if (!table || !market) throw new Error("Usage: node scripts/split-retail-interest.ts <transactions table> <market table> [--write]");
+if (!table || !market)
+  throw new Error("Usage: node scripts/split-retail-interest.ts <transactions table> <market table> [--write]");
 const write = flag === "--write";
 const doc = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const BY = "split-retail-interest";
@@ -30,7 +31,14 @@ async function scanAll<T>(params: ConstructorParameters<typeof ScanCommand>[0]):
 }
 
 const retail = new Map(
-  (await scanAll<{ isin: string; code: string; type: string }>({ TableName: market, FilterExpression: "begins_with(PK, :p) AND SK = :m AND #t = :r", ExpressionAttributeNames: { "#t": "type" }, ExpressionAttributeValues: { ":p": "INST#", ":m": "META", ":r": "BOND_RETAIL" } })).map((i) => [i.isin, i.code]),
+  (
+    await scanAll<{ isin: string; code: string; type: string }>({
+      TableName: market,
+      FilterExpression: "begins_with(PK, :p) AND SK = :m AND #t = :r",
+      ExpressionAttributeNames: { "#t": "type" },
+      ExpressionAttributeValues: { ":p": "INST#", ":m": "META", ":r": "BOND_RETAIL" },
+    })
+  ).map((i) => [i.isin, i.code]),
 );
 const txs = (await scanAll<TransactionItem>({ TableName: table })).filter((t) => String(t.SK).startsWith("TX#"));
 
@@ -44,7 +52,14 @@ interface Change {
 }
 const changes: Change[] = [];
 for (const t of txs) {
-  if ((t.type !== "SELL" && t.type !== "REDEMPTION") || !t.isin || !retail.has(t.isin) || !t.quantity || t.currency !== "PLN") continue;
+  if (
+    (t.type !== "SELL" && t.type !== "REDEMPTION") ||
+    !t.isin ||
+    !retail.has(t.isin) ||
+    !t.quantity ||
+    t.currency !== "PLN"
+  )
+    continue;
   const principal = round2(t.quantity * 100);
   const gross = round2(t.amount + (t.tax ?? 0));
   const { tax: _tax, fee: _fee, ...base } = strip(t);
@@ -81,11 +96,20 @@ for (const c of changes) {
   console.log(
     `${b.date}  ${b.account.padEnd(22)} ${b.type.padEnd(10)} ${code(b.isin).padEnd(8)} ${String(b.quantity).padStart(5)} × ${String(b.price).padStart(6)}  amount ${money(b.amount).padStart(10)} tax ${money(b.tax).padStart(7)} fee ${money(b.fee)}`,
   );
-  console.log(`${"".padEnd(36)}→ ${b.type.padEnd(10)} ${String(c.after.quantity).padStart(5)} × ${String(c.after.price).padStart(6)}  amount ${money(c.after.amount).padStart(10)} fee ${money(c.after.fee)}`);
-  if (c.coupon) console.log(`${"".padEnd(36)}+ COUPON                       amount ${money(c.coupon.amount).padStart(10)} tax ${money(c.coupon.tax)}  (cash ${money(c.after.amount + c.coupon.amount)} = ${money(b.amount)})`);
+  console.log(
+    `${"".padEnd(36)}→ ${b.type.padEnd(10)} ${String(c.after.quantity).padStart(5)} × ${String(c.after.price).padStart(6)}  amount ${money(c.after.amount).padStart(10)} fee ${money(c.after.fee)}`,
+  );
+  if (c.coupon)
+    console.log(
+      `${"".padEnd(36)}+ COUPON                       amount ${money(c.coupon.amount).padStart(10)} tax ${money(c.coupon.tax)}  (cash ${money(c.after.amount + c.coupon.amount)} = ${money(b.amount)})`,
+    );
 }
-console.log(`\n${changes.length} transactions change, ${changes.filter((c) => c.coupon).length} coupons added; earliest ${changes[0]?.before.date ?? "–"}.`);
-for (const c of changes) if (c.coupon && round2(c.after.amount + c.coupon.amount) !== round2(c.before.amount)) throw new Error(`cash differs for ${c.before.id}`);
+console.log(
+  `\n${changes.length} transactions change, ${changes.filter((c) => c.coupon).length} coupons added; earliest ${changes[0]?.before.date ?? "–"}.`,
+);
+for (const c of changes)
+  if (c.coupon && round2(c.after.amount + c.coupon.amount) !== round2(c.before.amount))
+    throw new Error(`cash differs for ${c.before.id}`);
 if (!write) {
   console.log("Dry run: nothing written (add --write).");
   process.exit(0);
@@ -101,16 +125,42 @@ for (const c of changes) {
         TableName: table,
         Item: { PK: b.PK, SK: b.SK, GSI1PK: b.GSI1PK, GSI1SK: b.GSI1SK, ...c.after },
         // Still as read: same amount, price, tax and fee.
-        ConditionExpression: "amount = :amount AND price = :price AND " + (b.tax === undefined ? "attribute_not_exists(tax)" : "tax = :tax") + " AND " + (b.fee === undefined ? "attribute_not_exists(fee)" : "fee = :fee"),
-        ExpressionAttributeValues: { ":amount": b.amount, ":price": b.price, ...(b.tax === undefined ? {} : { ":tax": b.tax }), ...(b.fee === undefined ? {} : { ":fee": b.fee }) },
+        ConditionExpression:
+          "amount = :amount AND price = :price AND " +
+          (b.tax === undefined ? "attribute_not_exists(tax)" : "tax = :tax") +
+          " AND " +
+          (b.fee === undefined ? "attribute_not_exists(fee)" : "fee = :fee"),
+        ExpressionAttributeValues: {
+          ":amount": b.amount,
+          ":price": b.price,
+          ...(b.tax === undefined ? {} : { ":tax": b.tax }),
+          ...(b.fee === undefined ? {} : { ":fee": b.fee }),
+        },
       },
     },
-    { Put: { TableName: table, Item: { PK: "TXLOG", SK: `${at}#${b.id}`, at, action: "edited", by: BY, before: strip(b), after: c.after } } },
+    {
+      Put: {
+        TableName: table,
+        Item: { PK: "TXLOG", SK: `${at}#${b.id}`, at, action: "edited", by: BY, before: strip(b), after: c.after },
+      },
+    },
   ];
   if (c.coupon) {
     const k = c.coupon;
     items.push(
-      { Put: { TableName: table, Item: { PK: `ACCT#${k.account}`, SK: `TX#${k.date}#${k.id}`, GSI1PK: "TX", GSI1SK: `${k.date}#${k.id}`, ...k }, ConditionExpression: "attribute_not_exists(PK)" } as never },
+      {
+        Put: {
+          TableName: table,
+          Item: {
+            PK: `ACCT#${k.account}`,
+            SK: `TX#${k.date}#${k.id}`,
+            GSI1PK: "TX",
+            GSI1SK: `${k.date}#${k.id}`,
+            ...k,
+          },
+          ConditionExpression: "attribute_not_exists(PK)",
+        } as never,
+      },
       { Put: { TableName: table, Item: { PK: "TXLOG", SK: `${at}#${k.id}`, at, action: "added", by: BY, after: k } } },
     );
   }

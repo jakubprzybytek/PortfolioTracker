@@ -33,7 +33,12 @@ function mainRow(rows: CatalystFileRow[]): CatalystFileRow {
  * widens the stored bonds' first sessions, and a bond it sees for the first time has ended (the backfill goes from
  * the newest day back, so the bond is in no later session), its last session being this one.
  */
-export function planDailyFile(file: CatalystDailyFile, stored: Map<string, CatalystBondItem>, fetchedAt: string, latest: boolean): DailyPlan {
+export function planDailyFile(
+  file: CatalystDailyFile,
+  stored: Map<string, CatalystBondItem>,
+  fetchedAt: string,
+  latest: boolean,
+): DailyPlan {
   const byIsin = new Map<string, CatalystFileRow[]>();
   for (const r of file.rows) byIsin.set(r.isin, [...(byIsin.get(r.isin) ?? []), r]);
 
@@ -81,7 +86,17 @@ export function planDailyFile(file: CatalystDailyFile, stored: Map<string, Catal
     // The file's fields win when it's at least as new as what's stored; an older one only widens the span.
     const newer = file.date >= old.lastSeen;
     const next: BondFields = {
-      ...(newer ? now : { isin, code: old.code, segment: old.segment, currency: old.currency, markets: old.markets, maturity: old.maturity, nominal: old.nominal }),
+      ...(newer
+        ? now
+        : {
+            isin,
+            code: old.code,
+            segment: old.segment,
+            currency: old.currency,
+            markets: old.markets,
+            maturity: old.maturity,
+            nominal: old.nominal,
+          }),
       // Only the newest session lists a bond: a backfilled day never changes a stored status (backfill ranges can run
       // out of order when one is queued again), and a bond it adds has ended (listed later, the newer day says so).
       status: newer && latest ? "listed" : old.status,

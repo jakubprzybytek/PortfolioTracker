@@ -4,18 +4,29 @@ import { fmtMoney, fmtPct, fmtPln, signClass } from "./format.ts";
 import { SkeletonRows } from "./Placeholders.tsx";
 import type { AccountSummary, Snapshot } from "./types.ts";
 
-const mixOf = (snapshot: Snapshot, account: string) => ({ holdings: snapshot.holdings.filter((h) => h.account === account), cash: snapshot.accounts?.[account]?.cash ?? 0 });
+const mixOf = (snapshot: Snapshot, account: string) => ({
+  holdings: snapshot.holdings.filter((h) => h.account === account),
+  cash: snapshot.accounts?.[account]?.cash ?? 0,
+});
 const pct = (v: number | null) => (v === null ? "–" : fmtPct(v * 100));
 
-function Row({ a, total = false, snapshot, largest = 0 }: { a: AccountSummary; total?: boolean; snapshot?: Snapshot | undefined; largest?: number }) {
+function Row({
+  a,
+  total = false,
+  snapshot,
+  largest = 0,
+}: {
+  a: AccountSummary;
+  total?: boolean;
+  snapshot?: Snapshot | undefined;
+  largest?: number;
+}) {
   return (
     <tr
       className={total ? "total" : a.closed ? "closed" : ""}
       data-testid={total ? "accounts-total" : "account-row"}
       data-account={a.account}
-      title={
-        a.closed ? `Closed: emptied on ${a.lastDate}. Its profit stays in the total.` : ""
-      }
+      title={a.closed ? `Closed: emptied on ${a.lastDate}. Its profit stays in the total.` : ""}
     >
       <td className="left">
         {total ? (
@@ -30,7 +41,11 @@ function Row({ a, total = false, snapshot, largest = 0 }: { a: AccountSummary; t
       </td>
       <td>{fmtPln(a.cash)}</td>
       <td>{fmtPln(a.netDeposits)}</td>
-      <td title={`positions ${fmtPln(a.positions)} + cash ${fmtPln(a.cash)}; profit ${fmtPln(a.profit)} (total − net deposits)`}>{fmtPln(a.total)}</td>
+      <td
+        title={`positions ${fmtPln(a.positions)} + cash ${fmtPln(a.cash)}; profit ${fmtPln(a.profit)} (total − net deposits)`}
+      >
+        {fmtPln(a.total)}
+      </td>
       <td className={signClass(a.unrealised)}>{fmtPln(a.unrealised)}</td>
       <td className={signClass(a.realised)}>{fmtPln(a.realised)}</td>
       <td className={signClass(a.xirr)} title={`Money-weighted annual return since ${a.firstDate}`}>
@@ -46,7 +61,12 @@ function Row({ a, total = false, snapshot, largest = 0 }: { a: AccountSummary; t
 function BaseRow({ a }: { a: AccountSummary }) {
   const b = a.base!;
   return (
-    <tr className={`base-row${a.closed ? " closed" : ""}`} data-testid="account-base-row" data-account={a.account} title={`${a.account} in ${b.currency}: deposits in ${b.currency} as made, others at the NBP rate of the day before; the total at today's rate`}>
+    <tr
+      className={`base-row${a.closed ? " closed" : ""}`}
+      data-testid="account-base-row"
+      data-account={a.account}
+      title={`${a.account} in ${b.currency}: deposits in ${b.currency} as made, others at the NBP rate of the day before; the total at today's rate`}
+    >
       <td className="left">
         <span className="sub">└ in {b.currency}</span>
       </td>
@@ -93,7 +113,9 @@ export function AccountsTable({ data, snapshot }: { data: AccountsData; snapshot
             <th className="left">Account</th>
             <th>Cash</th>
             <th title="Deposits − withdrawals (transfers between your accounts count on both sides)">Net deposits</th>
-            <th title="Positions + cash; the split and the profit (total − net deposits) in each cell's tooltip">Total</th>
+            <th title="Positions + cash; the split and the profit (total − net deposits) in each cell's tooltip">
+              Total
+            </th>
             <th title="Open positions: value now − what they cost (FIFO)">Unrealised</th>
             <th title="Sales and redemptions: proceeds − what the units sold cost (FIFO), PLN at NBP D-1">Realised</th>
             <th title="Money-weighted annual return (XIRR) of deposits, withdrawals and today's total">XIRR</th>
@@ -112,7 +134,13 @@ export function AccountsTable({ data, snapshot }: { data: AccountsData; snapshot
           {closed.length > 0 && (
             <tr className="closed" data-testid="closed-accounts">
               <td className="left" colSpan={9}>
-                <button type="button" className="link expand" aria-expanded={showClosed} onClick={() => setShowClosed((s) => !s)} data-testid="toggle-closed">
+                <button
+                  type="button"
+                  className="link expand"
+                  aria-expanded={showClosed}
+                  onClick={() => setShowClosed((s) => !s)}
+                  data-testid="toggle-closed"
+                >
                   {showClosed ? "▾" : "▸"} {closed.length} closed account{closed.length > 1 ? "s" : ""}
                 </button>
               </td>

@@ -9,7 +9,9 @@ describe("tokenExpiry", () => {
   });
 
   it("e-mails 14, 7, 3 and 1 days before, and only notes it on the days between", () => {
-    const mailed = Array.from({ length: 15 }, (_, i) => `2027-03-${17 + i}`).filter((d) => d <= EXPIRES && tokenExpiry(d, EXPIRES).alert);
+    const mailed = Array.from({ length: 15 }, (_, i) => `2027-03-${17 + i}`).filter(
+      (d) => d <= EXPIRES && tokenExpiry(d, EXPIRES).alert,
+    );
     expect(mailed).toEqual(["2027-03-17", "2027-03-24", "2027-03-28", "2027-03-30"]);
     expect(tokenExpiry("2027-03-20", EXPIRES)).toEqual({ note: "the IBKR token expires in 11 days (2027-03-31)" });
   });

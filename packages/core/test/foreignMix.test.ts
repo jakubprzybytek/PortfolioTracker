@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { foreignMixChanges, foreignMixPrices, type PriceItem } from "../src/index.ts";
 
 const BUND = "DE0001102523";
-const px = (venue: string, date: string, close: number, status: "final" | "provisional" = "final", source = venue.toLowerCase()): PriceItem => ({
+const px = (
+  venue: string,
+  date: string,
+  close: number,
+  status: "final" | "provisional" = "final",
+  source = venue.toLowerCase(),
+): PriceItem => ({
   PK: `INST#${BUND}`,
   SK: `PX#${venue}#${date}`,
   isin: BUND,
@@ -40,14 +46,24 @@ describe("the foreign bonds' composite series", () => {
   });
 
   it("prefers a final price of a lesser venue to a provisional quote of a better one", () => {
-    const { prices } = foreignMixPrices([px("XFRA", "2026-12-15", 97.4, "provisional"), px("IBKR", "2026-12-15", 97.36)]);
+    const { prices } = foreignMixPrices([
+      px("XFRA", "2026-12-15", 97.4, "provisional"),
+      px("IBKR", "2026-12-15", 97.36),
+    ]);
     expect(prices.map((p) => [p.fromVenue, p.status])).toEqual([["IBKR", "final"]]);
     expect(foreignMixPrices([px("XFRA", "2026-12-15", 97.4, "provisional")]).prices[0]!.status).toBe("provisional");
   });
 
   it("takes a calculated price only when no market has one, not even a provisional quote", () => {
-    const { prices } = foreignMixPrices([px("CALC", "2026-12-15", 98.2), px("XFRA", "2026-12-15", 97.4, "provisional"), px("CALC", "2026-12-16", 98.21)]);
-    expect(prices.map((p) => [p.date, p.fromVenue])).toEqual([["2026-12-15", "XFRA"], ["2026-12-16", "CALC"]]);
+    const { prices } = foreignMixPrices([
+      px("CALC", "2026-12-15", 98.2),
+      px("XFRA", "2026-12-15", 97.4, "provisional"),
+      px("CALC", "2026-12-16", 98.21),
+    ]);
+    expect(prices.map((p) => [p.date, p.fromVenue])).toEqual([
+      ["2026-12-15", "XFRA"],
+      ["2026-12-16", "CALC"],
+    ]);
   });
 
   it("reports days on which another venue's final price is more than 0.05 off (calculated prices aside)", () => {

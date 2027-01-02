@@ -4,14 +4,14 @@
 
 import {
   addDays,
+  type FlexStatement,
   FOREIGN_MIX_VENUE,
   IBKR_SOURCE_ID,
+  type InstrumentItem,
+  type IsoDate,
   ibkrPrices,
   parseFlexStatement,
   tradeDayPrices,
-  type FlexStatement,
-  type InstrumentItem,
-  type IsoDate,
 } from "@portfolio/core";
 import { archiveRaw, repo } from "./context.ts";
 import { fetchFlexStatement, flexToken } from "./ibkrFlex.ts";
@@ -33,7 +33,8 @@ const asIbkr = <T extends Pick<InstrumentItem, "venue">>(inst: T): T => ({ ...in
 export async function loadStatement(from: IsoDate, to: IsoDate, archiveDay: IsoDate): Promise<FlexStatement> {
   const token = flexToken();
   const queryId = process.env.IBKR_FLEX_QUERY_ID;
-  if (!token || !queryId) throw new Error("IBKR Flex isn't set up on this stage (secret IbkrFlexToken, IBKR_FLEX_QUERY_ID)");
+  if (!token || !queryId)
+    throw new Error("IBKR Flex isn't set up on this stage (secret IbkrFlexToken, IBKR_FLEX_QUERY_ID)");
   const start = from < addDays(to, -MAX_DAYS + 1) ? addDays(to, -MAX_DAYS + 1) : from;
   const xml = await fetchFlexStatement({ token, queryId, from: start, to });
   await archiveRaw("ibkr-flex", archiveDay, `positions-${start}-${to}.xml`, new TextEncoder().encode(xml));
@@ -41,7 +42,10 @@ export async function loadStatement(from: IsoDate, to: IsoDate, archiveDay: IsoD
 }
 
 /** Writes the IBKR prices of the given instruments found in the statement. Returns the rows written per instrument. */
-export async function storeIbkrPrices(instruments: InstrumentItem[], statement: FlexStatement): Promise<Map<string, number>> {
+export async function storeIbkrPrices(
+  instruments: InstrumentItem[],
+  statement: FlexStatement,
+): Promise<Map<string, number>> {
   const fetchedAt = new Date().toISOString();
   const written = new Map<string, number>();
   for (const inst of instruments) {
@@ -59,7 +63,8 @@ export async function backfillIbkrHistory(inst: InstrumentItem, today: IsoDate) 
   const statement = await loadStatement(from, to, today);
   const fetchedAt = new Date().toISOString();
   const items = ibkrPrices(asIbkr(inst), statement, fetchedAt);
-  if (items.length === 0) throw new Error(`IBKR has no prices for ${inst.isin} between ${from} and ${to} (not held then?)`);
+  if (items.length === 0)
+    throw new Error(`IBKR has no prices for ${inst.isin} between ${from} and ${to} (not held then?)`);
   items.unshift(...tradeDayPrices(asIbkr(inst), items[0]!.date, fetchedAt));
   const rows = await repo.putPrices(items);
   return { from: items[0]!.date, to: items.at(-1)!.date, rows };
@@ -68,5 +73,7 @@ export async function backfillIbkrHistory(inst: InstrumentItem, today: IsoDate) 
 /** Positions at IBKR that the app doesn't know: one line each, for the job's note. (Prices are compared across venues by the composite series.) */
 export function unknownPositions(instruments: InstrumentItem[], statement: FlexStatement): string[] {
   const known = new Set(instruments.map((i) => i.isin));
-  return statement.open.filter((p) => !known.has(p.isin) && p.assetCategory !== "CASH").map((p) => `${p.isin} (${p.description}) held at IBKR, not an instrument in the app`);
+  return statement.open
+    .filter((p) => !known.has(p.isin) && p.assetCategory !== "CASH")
+    .map((p) => `${p.isin} (${p.description}) held at IBKR, not an instrument in the app`);
 }

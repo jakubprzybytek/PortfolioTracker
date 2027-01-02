@@ -25,4 +25,5 @@ export function stepTicks(lo: number, hi: number, steps: number[], fit: number):
 }
 
 /** The finite values only (a chart's bounds come from these). */
-export const finite = (values: (number | null | undefined)[]): number[] => values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+export const finite = (values: (number | null | undefined)[]): number[] =>
+  values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));

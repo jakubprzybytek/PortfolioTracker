@@ -1,10 +1,23 @@
-import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { fmtInt, fmtPln } from "../format.ts";
 import { SkeletonRows } from "../Placeholders.tsx";
 import { useNarrow } from "../useNarrow.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS_LONG = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 /** What a row is made of, under it when open. */
 export interface FlowPart {
@@ -55,7 +68,9 @@ function Months({ net, color, max }: { net: number[]; color?: string; max?: numb
     <>
       {net.map((v, i) => {
         const strength = max && Math.round(v) !== 0 ? Math.round(6 + 22 * Math.sqrt(Math.abs(v) / max)) : 0;
-        const style: CSSProperties | undefined = strength ? { background: `color-mix(in srgb, ${v > 0 ? color : "var(--faint)"} ${strength}%, transparent)` } : undefined;
+        const style: CSSProperties | undefined = strength
+          ? { background: `color-mix(in srgb, ${v > 0 ? color : "var(--faint)"} ${strength}%, transparent)` }
+          : undefined;
         return (
           <td key={i} style={style} title={v ? `${MONTHS_LONG[i]}: ${fmtPln(v)}` : undefined}>
             {cell(v)}
@@ -73,7 +88,12 @@ function WideTable({ rows, total, heading, year, open, onToggle, empty, loading 
     const folds = r.parts.length > 0;
     return (
       <Fragment key={r.id}>
-        <tr className={`${folds ? "clickable" : ""}${isOpen ? " selected" : ""}${isTotal ? " total" : ""}`} onClick={folds ? () => onToggle(r.id) : undefined} data-testid={isTotal ? "cf-total" : "cf-row"} data-account={r.id}>
+        <tr
+          className={`${folds ? "clickable" : ""}${isOpen ? " selected" : ""}${isTotal ? " total" : ""}`}
+          onClick={folds ? () => onToggle(r.id) : undefined}
+          data-testid={isTotal ? "cf-total" : "cf-row"}
+          data-account={r.id}
+        >
           <td className="left">
             {folds ? (
               <button type="button" className="link-button plain cf-name" aria-expanded={isOpen}>
@@ -157,14 +177,28 @@ function NarrowTable({ rows, total, open, onToggle, empty, loading }: Props) {
     <ul className="hs-list panel cf-list" data-testid="cf-table">
       {!rows && loading && <li className="muted">Loading…</li>}
       {rows?.length === 0 && <li className="muted">{empty}</li>}
-      {rows && rows.length > 0 && total && <NarrowRow row={total} isTotal open={open === total.id} onToggle={() => onToggle(total.id)} />}
-      {rows?.map((r) => <NarrowRow key={r.id} row={r} open={open === r.id} onToggle={() => onToggle(r.id)} />)}
+      {rows && rows.length > 0 && total && (
+        <NarrowRow row={total} isTotal open={open === total.id} onToggle={() => onToggle(total.id)} />
+      )}
+      {rows?.map((r) => (
+        <NarrowRow key={r.id} row={r} open={open === r.id} onToggle={() => onToggle(r.id)} />
+      ))}
     </ul>
   );
 }
 
 /** Phones: the name and the year's figure, what it's made of under it; open, the months with any, then its instruments. */
-function NarrowRow({ row, isTotal = false, open, onToggle }: { row: FlowRow; isTotal?: boolean; open: boolean; onToggle: () => void }) {
+function NarrowRow({
+  row,
+  isTotal = false,
+  open,
+  onToggle,
+}: {
+  row: FlowRow;
+  isTotal?: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const figures = row.parts.filter((p) => !p.href);
   const instruments = row.parts.filter((p) => p.href);
   const months = row.net.map((v, i) => ({ i, v })).filter(({ i, v }) => v || figures.some((p) => p.net[i]));
@@ -174,7 +208,11 @@ function NarrowRow({ row, isTotal = false, open, onToggle }: { row: FlowRow; isT
       .map((p) => `${p.label.toLowerCase()} ${fmtInt(Math.round(value(p)))}`)
       .join(" · ");
   return (
-    <li className={`${open ? "selected" : ""}${isTotal ? " cf-total" : ""}`} data-testid={isTotal ? "cf-total" : "cf-row"} data-account={row.id}>
+    <li
+      className={`${open ? "selected" : ""}${isTotal ? " cf-total" : ""}`}
+      data-testid={isTotal ? "cf-total" : "cf-row"}
+      data-account={row.id}
+    >
       <button type="button" className="hs-item" onClick={onToggle} aria-expanded={open}>
         <span className="hs-line">
           <span>{isTotal ? <strong>{row.name}</strong> : <RowName row={row} />}</span>

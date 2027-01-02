@@ -5,8 +5,8 @@
 // obligacje.pl (it blocks AI assistants), one page every 2 s. Then the new bonds' issuers are linked to companies
 // (../identity.ts: GLEIF and the KRS register).
 
-import { currentPeriodStart, parseCoupon, termsWork } from "@portfolio/core/catalyst/index";
 import { mergePublishedTerms, today } from "@portfolio/core";
+import { currentPeriodStart, parseCoupon, termsWork } from "@portfolio/core/catalyst/index";
 import { archiveRaw, runJob } from "../../lib/context.ts";
 import { fetchBondPage, parseBondPage } from "../../lib/obligacjePl.ts";
 import { catalystRepo } from "../context.ts";
@@ -29,7 +29,11 @@ export async function handler() {
       identity = { itemsWritten: 0, note: `identity failed: ${String((err as Error).message ?? err).slice(0, 200)}` };
     }
     const itemsWritten = terms.itemsWritten + identity.itemsWritten;
-    return { itemsWritten, ...(itemsWritten === 0 && terms.idle ? { idle: true } : {}), note: `${terms.note}; ${identity.note}` };
+    return {
+      itemsWritten,
+      ...(itemsWritten === 0 && terms.idle ? { idle: true } : {}),
+      note: `${terms.note}; ${identity.note}`,
+    };
   });
 }
 
@@ -49,7 +53,14 @@ async function readTerms(): Promise<{ itemsWritten: number; note: string; idle?:
       const fetchedAt = new Date().toISOString();
       const html = await fetchBondPage(bond.code);
       if (!html) {
-        await catalystRepo.putTerms({ isin: bond.isin, code: bond.code, notFound: true, coupon: { kind: "OTHER" }, source: SOURCE, fetchedAt });
+        await catalystRepo.putTerms({
+          isin: bond.isin,
+          code: bond.code,
+          notFound: true,
+          coupon: { kind: "OTHER" },
+          source: SOURCE,
+          fetchedAt,
+        });
         notFound.push(bond.code);
         continue;
       }
@@ -57,7 +68,15 @@ async function readTerms(): Promise<{ itemsWritten: number; note: string; idle?:
       const page = parseBondPage(html, { lenient: true });
       // The site's page for the code is another bond's (GRU1138, 2026-11-06): recorded as not found, read again in a month.
       if (page.isin !== bond.isin) {
-        await catalystRepo.putTerms({ isin: bond.isin, code: bond.code, notFound: true, periodsProblem: `obligacje.pl's page is ${page.isin}`, coupon: { kind: "OTHER" }, source: SOURCE, fetchedAt });
+        await catalystRepo.putTerms({
+          isin: bond.isin,
+          code: bond.code,
+          notFound: true,
+          periodsProblem: `obligacje.pl's page is ${page.isin}`,
+          coupon: { kind: "OTHER" },
+          source: SOURCE,
+          fetchedAt,
+        });
         notFound.push(`${bond.code} (the page is ${page.isin})`);
         continue;
       }
@@ -80,7 +99,13 @@ async function readTerms(): Promise<{ itemsWritten: number; note: string; idle?:
         fetchedAt,
       });
       const stored = await catalystRepo.listCoupons(bond.isin);
-      const { put } = mergePublishedTerms(bond.isin, stored, { periods: page.periods, currentRate: page.currentRate, fixedRate: page.fixedRate }, day, fetchedAt);
+      const { put } = mergePublishedTerms(
+        bond.isin,
+        stored,
+        { periods: page.periods, currentRate: page.currentRate, fixedRate: page.fixedRate },
+        day,
+        fetchedAt,
+      );
       written += 1 + (put.length ? await catalystRepo.putCoupons(put) : 0);
       read++;
       if (page.periodsProblem) noPeriods.push(`${bond.code} (${page.periodsProblem})`);
@@ -90,11 +115,26 @@ async function readTerms(): Promise<{ itemsWritten: number; note: string; idle?:
       // An ended bond is read once (its margin for the premium history): a page that fails is recorded as not found,
       // or it would be tried again every run (12 pages without an ISIN, 2026-11-14). A listed one is tried again.
       if (bond.status === "ended")
-        await catalystRepo.putTerms({ isin: bond.isin, code: bond.code, notFound: true, periodsProblem: `read failed: ${message}`, coupon: { kind: "OTHER" }, source: SOURCE, fetchedAt: new Date().toISOString() }).catch(() => undefined);
+        await catalystRepo
+          .putTerms({
+            isin: bond.isin,
+            code: bond.code,
+            notFound: true,
+            periodsProblem: `read failed: ${message}`,
+            coupon: { kind: "OTHER" },
+            source: SOURCE,
+            fetchedAt: new Date().toISOString(),
+          })
+          .catch(() => undefined);
     }
   }
   if (read === 0 && failed.length > 0) throw new Error(`no page read: ${failed.slice(0, 5).join("; ")}`);
-  const left = termsWork(bonds, new Map((await catalystRepo.listTerms()).map((t) => [t.isin, t])), day, Number.MAX_SAFE_INTEGER).length;
+  const left = termsWork(
+    bonds,
+    new Map((await catalystRepo.listTerms()).map((t) => [t.isin, t])),
+    day,
+    Number.MAX_SAFE_INTEGER,
+  ).length;
   return {
     itemsWritten: written,
     note: `terms: ${read} bonds read${noPeriods.length ? `, ${noPeriods.length} without periods (the page's dates don't add up: ${noPeriods.slice(0, 3).join("; ")})` : ""}${notFound.length ? `, ${notFound.length} not on obligacje.pl (${notFound.slice(0, 5).join(", ")})` : ""}${failed.length ? `, ${failed.length} failed: ${failed.slice(0, 3).join("; ")}` : ""}; ${left} left`,

@@ -12,6 +12,11 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"]],
   globalSetup: "./e2e/global-setup.ts",
-  use: { baseURL, viewport: { width: 1280, height: 900 }, trace: "retain-on-failure", storageState: "packages/web/e2e/.auth/user.json" },
+  use: {
+    baseURL,
+    viewport: { width: 1280, height: 900 },
+    trace: "retain-on-failure",
+    storageState: "packages/web/e2e/.auth/user.json",
+  },
   projects: [{ name: "chromium", use: { browserName: "chromium" } }],
 });

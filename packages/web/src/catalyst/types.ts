@@ -95,7 +95,14 @@ export interface SavedView {
 }
 export interface BondDetail {
   bond: { isin: string; code: string; maturity: string | null; firstSeen: string; markets: string[] };
-  terms: { issuer?: string; series?: string; couponText?: string; secured?: boolean; issueValue?: { amount: number; currency: string; nominal: number }; periodsProblem?: string } | null;
+  terms: {
+    issuer?: string;
+    series?: string;
+    couponText?: string;
+    secured?: boolean;
+    issueValue?: { amount: number; currency: string; nominal: number };
+    periodsProblem?: string;
+  } | null;
   coupons: { start: string; end: string; recordDate?: string; paymentDate: string; rate?: number }[];
   market: string;
   sessions: { date: string; close: number | null; trades: number; turnover: number; nominal: number | null }[];
@@ -123,7 +130,15 @@ export interface PremiumView {
   /** The issuer's other bonds with a premium history. */
   issuerBonds: number;
   series: { date: string; bond: number | null; issuer?: number; sector?: PremiumBand; market?: PremiumBand }[];
-  moves: { from: string | null; to: string | null; bond: number | null; issuer: number | null; sector: number | null; market: number | null; verdict: "unchanged" | "market" | "sector" | "issuer" | "bond" | null };
+  moves: {
+    from: string | null;
+    to: string | null;
+    bond: number | null;
+    issuer: number | null;
+    sector: number | null;
+    market: number | null;
+    verdict: "unchanged" | "market" | "sector" | "issuer" | "bond" | null;
+  };
   /** A fixed coupon: its yield and the State's at the same years, on its traded sessions. */
   yields?: { date: string; yield: number; gov: number }[];
 }
@@ -138,12 +153,31 @@ export interface BondEvent {
   inForce: boolean;
 }
 
-export type BondOutcome = "repaid" | "early" | "below-par" | "past-maturity" | "not-paid" | "paid-late" | "listed" | "unknown";
+export type BondOutcome =
+  | "repaid"
+  | "early"
+  | "below-par"
+  | "past-maturity"
+  | "not-paid"
+  | "paid-late"
+  | "listed"
+  | "unknown";
 
 /** What the issuer's own report says about a payment (recorded by the AI agent, with the passage that says it). */
 export interface ReportedEvent {
   id: string;
-  kind: "missed-payment" | "late-payment" | "terms-changed" | "bondholders-meeting" | "covenant-breach" | "waiver" | "insolvency" | "buyback-below-par" | "paid" | "reviewed" | "other";
+  kind:
+    | "missed-payment"
+    | "late-payment"
+    | "terms-changed"
+    | "bondholders-meeting"
+    | "covenant-breach"
+    | "waiver"
+    | "insolvency"
+    | "buyback-below-par"
+    | "paid"
+    | "reviewed"
+    | "other";
   date: string;
   codes: string[];
   text: string;
@@ -162,7 +196,20 @@ export interface TrackRecord {
   prefix: string | null;
   since: string | null;
   counts: Record<BondOutcome, number>;
-  bonds: { isin: string; code: string; maturity: string | null; status: string; lastSeen: string; lastClose: number | null; outcome: BondOutcome; inferred: boolean; confirmed?: boolean; note: string; flags: string[]; attention: string[] }[];
+  bonds: {
+    isin: string;
+    code: string;
+    maturity: string | null;
+    status: string;
+    lastSeen: string;
+    lastClose: number | null;
+    outcome: BondOutcome;
+    inferred: boolean;
+    confirmed?: boolean;
+    note: string;
+    flags: string[];
+    attention: string[];
+  }[];
   flags: string[];
   attention: string[];
   /** From the issuer's reports, newest first; and the date those reports were last read to (null: never). */
@@ -263,7 +310,19 @@ export interface ScheduledBond {
 }
 export interface Refinancing {
   bonds: ScheduledBond[];
-  report?: { periodEnd: string; scope: string; currency: string; cash?: number; operatingCashFlow?: number; balanceSheetBonds?: number; due12: number; due24: number; listed: number; cashCover12?: number; liquidityCover24?: number };
+  report?: {
+    periodEnd: string;
+    scope: string;
+    currency: string;
+    cash?: number;
+    operatingCashFlow?: number;
+    balanceSheetBonds?: number;
+    due12: number;
+    due24: number;
+    listed: number;
+    cashCover12?: number;
+    liquidityCover24?: number;
+  };
   signal: Signal;
   notes: string[];
 }
@@ -271,7 +330,14 @@ export interface CompanyAnalysis {
   state: "scored" | "no-report" | "out-of-scope";
   ruleSet: string;
   scorecard?: { dimensions: Dimension[]; confidence?: Confidence };
-  source?: { format: string; scope: string; latestPeriodEnd: string; years: number; interim?: { periodEnd: string; months: number; label: string; ttm: string[]; comparative?: string }; interimSkipped?: string };
+  source?: {
+    format: string;
+    scope: string;
+    latestPeriodEnd: string;
+    years: number;
+    interim?: { periodEnd: string; months: number; label: string; ttm: string[]; comparative?: string };
+    interimSkipped?: string;
+  };
   refinancing?: Refinancing;
 }
 export type ReviewStatus = "parsed" | "hand-checked" | "flagged";
@@ -326,7 +392,17 @@ export interface CompanyDetail {
   filings: CompanyFiling[];
   analyses: Judgement[];
   collected: { at: string; by?: string; source?: string }[];
-  documents?: { sha256: string; fileName: string; kind: string; date: string; title: string; sourceUrl?: string; size: number; by: string; at: string }[];
+  documents?: {
+    sha256: string;
+    fileName: string;
+    kind: string;
+    date: string;
+    title: string;
+    sourceUrl?: string;
+    size: number;
+    by: string;
+    at: string;
+  }[];
   names: { name: string; status: string }[];
   bonds: { isin: string; code: string; status: string; maturity: string | null; segment: string }[];
   track: TrackRecord;

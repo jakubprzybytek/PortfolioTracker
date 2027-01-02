@@ -3,7 +3,23 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type View = "dashboard" | "performance" | "holdings" | "prices" | "holdsell" | "sales" | "tax" | "cashflows" | "indicators" | "transactions" | "notes" | "wiki" | "catalyst" | "catalystIssuers" | "instrument" | "status";
+export type View =
+  | "dashboard"
+  | "performance"
+  | "holdings"
+  | "prices"
+  | "holdsell"
+  | "sales"
+  | "tax"
+  | "cashflows"
+  | "indicators"
+  | "transactions"
+  | "notes"
+  | "wiki"
+  | "catalyst"
+  | "catalystIssuers"
+  | "instrument"
+  | "status";
 /** `hidden`: not in the menu (opened from another view). */
 export const VIEWS: { view: View; label: string; path: string; hidden?: true }[] = [
   { view: "dashboard", label: "Dashboard", path: "#/" },

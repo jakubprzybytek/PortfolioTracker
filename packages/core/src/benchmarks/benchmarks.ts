@@ -6,7 +6,7 @@
 import { lotSeries, publishedRatePeriods, valueRetailBond } from "../bonds/retail.ts";
 import type { IsoDate } from "../dates.ts";
 import type { RetailTerms } from "../mf/retailRates.ts";
-import { rateOn, type FxHistory } from "../valuation/fx.ts";
+import { type FxHistory, rateOn } from "../valuation/fx.ts";
 
 export interface Benchmark {
   id: string;
@@ -25,7 +25,16 @@ export interface Benchmark {
 
 /** Both count dividends (WIG is a total-return index, IWDA accumulates), so they compare fairly with the portfolio. */
 export const BENCHMARKS: Benchmark[] = [
-  { id: "WIG", label: "WIG", short: "WIG", note: "WIG: every company on GPW's main market, dividends reinvested (GPW)", source: "gpw", symbol: "WIG", isin: "PL9999999995", currency: "PLN" },
+  {
+    id: "WIG",
+    label: "WIG",
+    short: "WIG",
+    note: "WIG: every company on GPW's main market, dividends reinvested (GPW)",
+    source: "gpw",
+    symbol: "WIG",
+    isin: "PL9999999995",
+    currency: "PLN",
+  },
   {
     id: "MSCI_WORLD",
     label: "MSCI World",
@@ -88,7 +97,11 @@ export interface BenchmarkPoint {
 }
 
 /** A benchmark's closes in PLN: closes in another currency at that day's NBP rate (the latest on or before it); a day without a rate is left out. */
-export function benchmarkInPln(closes: { date: IsoDate; close: number }[], currency: string, fx: FxHistory): BenchmarkPoint[] {
+export function benchmarkInPln(
+  closes: { date: IsoDate; close: number }[],
+  currency: string,
+  fx: FxHistory,
+): BenchmarkPoint[] {
   const out: BenchmarkPoint[] = [];
   for (const c of [...closes].sort((a, b) => a.date.localeCompare(b.date))) {
     const rate = rateOn(fx, currency, c.date);

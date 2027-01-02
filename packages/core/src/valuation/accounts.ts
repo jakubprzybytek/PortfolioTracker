@@ -1,14 +1,14 @@
 // Per-account summary for the Dashboard: money put in, what it's worth now, profit, income, costs and the
 // money-weighted annual return (XIRR), and their total.
 
+import { round2 } from "../bonds/izIndex.ts";
 import type { IsoDate } from "../dates.ts";
 import type { SnapshotItem, TransactionItem } from "../db/items.ts";
-import { round2 } from "../bonds/izIndex.ts";
-import { rateD1, rateOn, type FxHistory } from "./fx.ts";
+import { type FxHistory, rateD1, rateOn } from "./fx.ts";
 import { positionsAt } from "./positions.ts";
-import { xirr, type CashFlow } from "./xirr.ts";
+import { type CashFlow, xirr } from "./xirr.ts";
 
-export { xirr, type CashFlow } from "./xirr.ts";
+export { type CashFlow, xirr } from "./xirr.ts";
 
 export interface AccountSummary {
   account: string;
@@ -63,7 +63,11 @@ export function accountSummaries(
 ): { accounts: AccountSummary[]; total: AccountSummary } {
   const date = snapshot.date;
   const txs = transactions.filter((t) => t.date <= date);
-  const names = new Set([...Object.keys(snapshot.accounts ?? {}), ...snapshot.holdings.map((h) => h.account), ...txs.map((t) => t.account)]);
+  const names = new Set([
+    ...Object.keys(snapshot.accounts ?? {}),
+    ...snapshot.holdings.map((h) => h.account),
+    ...txs.map((t) => t.account),
+  ]);
   /** `amount` of a transaction in `currency`, as `target` (PLN or a base currency) at the NBP rates of the day before. */
   const convert = (amount: number, currency: string, d: IsoDate, target = "PLN"): number => {
     if (currency === target) return amount;
@@ -72,59 +76,107 @@ export function accountSummaries(
   };
   const plnOf = (t: TransactionItem, v = t.amount) => convert(v, t.currency || "PLN", t.date);
   const flowsOf = (ts: TransactionItem[], target = "PLN"): CashFlow[] =>
-    ts.filter((t) => t.type === "DEPOSIT" || t.type === "WITHDRAWAL").map((t) => ({ date: t.date, amount: -convert(t.amount, t.currency || "PLN", t.date, target) }));
+    ts
+      .filter((t) => t.type === "DEPOSIT" || t.type === "WITHDRAWAL")
+      .map((t) => ({ date: t.date, amount: -convert(t.amount, t.currency || "PLN", t.date, target) }));
 
   // The account in its own currency: its deposits as made (others converted), its total at today's rate.
-  const baseSummary = (currency: string, own: TransactionItem[], totalPln: number): NonNullable<AccountSummary["base"]> => {
+  const baseSummary = (
+    currency: string,
+    own: TransactionItem[],
+    totalPln: number,
+  ): NonNullable<AccountSummary["base"]> => {
     const flows = flowsOf(own, currency);
     const rate = rateOn(fx, currency, date)?.mid;
     const total = rate ? round2(totalPln / rate) : NaN;
     const netDeposits = round2(-flows.reduce((s, f) => s + f.amount, 0));
-    return { currency, netDeposits, total, profit: round2(total - netDeposits), xirr: Number.isNaN(total) ? null : xirr([...flows, { date, amount: total }]) };
+    return {
+      currency,
+      netDeposits,
+      total,
+      profit: round2(total - netDeposits),
+      xirr: Number.isNaN(total) ? null : xirr([...flows, { date, amount: total }]),
+    };
   };
 
   // Realised gains: every sale and redemption so far, FIFO (positions keep their sales even when closed).
   const realisedBy = new Map<string, number>();
-  for (const p of positionsAt(txs, date, fx).values()) realisedBy.set(p.account, (realisedBy.get(p.account) ?? 0) + p.realised.reduce((s, r) => s + r.proceeds - r.cost, 0));
+  for (const p of positionsAt(txs, date, fx).values())
+    realisedBy.set(
+      p.account,
+      (realisedBy.get(p.account) ?? 0) + p.realised.reduce((s, r) => s + r.proceeds - r.cost, 0),
+    );
 
-  const rows = [...names].sort((a, b) => a.localeCompare(b)).map((account): AccountSummary => {
-    const own = txs.filter((t) => t.account === account);
-    const info = snapshot.accounts?.[account];
-    const positions = round2(snapshot.holdings.filter((h) => h.account === account).reduce((s, h) => s + (h.value ?? 0), 0));
-    const cash = info?.cash ?? 0;
-    const total = round2(positions + cash);
-    const flows = flowsOf(own);
-    const held = snapshot.holdings.some((h) => h.account === account && h.quantity !== 0);
-    const closed = !held && cash === 0 && own.length > 0;
-    const netDeposits = round2(-flows.reduce((s, f) => s + f.amount, 0));
-    const profit = round2(total - netDeposits);
-    const income = round2(own.filter((t) => INCOME.has(t.type)).reduce((s, t) => s + plnOf(t), 0));
-    const unrealised = round2(snapshot.holdings.filter((h) => h.account === account && h.value !== null).reduce((s, h) => s + (h.value! - h.cost), 0));
-    const realised = round2(realisedBy.get(account) ?? 0);
-    const fees = round2(own.reduce((s, t) => s + plnOf(t, t.type === "FEE" || t.type === "TAX" ? -t.amount : t.type === "EXCHANGE" ? (t.fee ?? 0) : 0), 0));
-    return {
-      account,
-      ...(closed ? { closed: true as const } : {}),
-      netDeposits,
-      positions,
-      cash,
-      total,
-      profit,
-      income,
-      unrealised,
-      realised,
-      fees,
-      other: round2(profit - unrealised - realised - income + fees),
-      costs: round2(own.reduce((s, t) => s + plnOf(t, (t.fee ?? 0) + (t.type === "FEE" || t.type === "TAX" ? -t.amount : 0)), 0)),
-      xirr: xirr([...flows, { date, amount: total }]),
-      firstDate: own.map((t) => t.date).sort()[0] ?? date,
-      lastDate: own.map((t) => t.date).sort().at(-1) ?? date,
-      ...(info?.baseCurrency ? { base: baseSummary(info.baseCurrency, own, total) } : {}),
-    };
-  });
+  const rows = [...names]
+    .sort((a, b) => a.localeCompare(b))
+    .map((account): AccountSummary => {
+      const own = txs.filter((t) => t.account === account);
+      const info = snapshot.accounts?.[account];
+      const positions = round2(
+        snapshot.holdings.filter((h) => h.account === account).reduce((s, h) => s + (h.value ?? 0), 0),
+      );
+      const cash = info?.cash ?? 0;
+      const total = round2(positions + cash);
+      const flows = flowsOf(own);
+      const held = snapshot.holdings.some((h) => h.account === account && h.quantity !== 0);
+      const closed = !held && cash === 0 && own.length > 0;
+      const netDeposits = round2(-flows.reduce((s, f) => s + f.amount, 0));
+      const profit = round2(total - netDeposits);
+      const income = round2(own.filter((t) => INCOME.has(t.type)).reduce((s, t) => s + plnOf(t), 0));
+      const unrealised = round2(
+        snapshot.holdings
+          .filter((h) => h.account === account && h.value !== null)
+          .reduce((s, h) => s + (h.value! - h.cost), 0),
+      );
+      const realised = round2(realisedBy.get(account) ?? 0);
+      const fees = round2(
+        own.reduce(
+          (s, t) =>
+            s + plnOf(t, t.type === "FEE" || t.type === "TAX" ? -t.amount : t.type === "EXCHANGE" ? (t.fee ?? 0) : 0),
+          0,
+        ),
+      );
+      return {
+        account,
+        ...(closed ? { closed: true as const } : {}),
+        netDeposits,
+        positions,
+        cash,
+        total,
+        profit,
+        income,
+        unrealised,
+        realised,
+        fees,
+        other: round2(profit - unrealised - realised - income + fees),
+        costs: round2(
+          own.reduce((s, t) => s + plnOf(t, (t.fee ?? 0) + (t.type === "FEE" || t.type === "TAX" ? -t.amount : 0)), 0),
+        ),
+        xirr: xirr([...flows, { date, amount: total }]),
+        firstDate: own.map((t) => t.date).sort()[0] ?? date,
+        lastDate:
+          own
+            .map((t) => t.date)
+            .sort()
+            .at(-1) ?? date,
+        ...(info?.baseCurrency ? { base: baseSummary(info.baseCurrency, own, total) } : {}),
+      };
+    });
 
-  const sum = (k: "netDeposits" | "positions" | "cash" | "total" | "profit" | "income" | "costs" | "unrealised" | "realised" | "fees" | "other") =>
-    round2(rows.reduce((s, r) => s + r[k], 0));
+  const sum = (
+    k:
+      | "netDeposits"
+      | "positions"
+      | "cash"
+      | "total"
+      | "profit"
+      | "income"
+      | "costs"
+      | "unrealised"
+      | "realised"
+      | "fees"
+      | "other",
+  ) => round2(rows.reduce((s, r) => s + r[k], 0));
   const total: AccountSummary = {
     account: "Total",
     netDeposits: sum("netDeposits"),
@@ -140,7 +192,11 @@ export function accountSummaries(
     other: sum("other"),
     xirr: xirr([...flowsOf(txs), { date, amount: sum("total") }]),
     firstDate: rows.map((r) => r.firstDate).sort()[0] ?? date,
-    lastDate: rows.map((r) => r.lastDate).sort().at(-1) ?? date,
+    lastDate:
+      rows
+        .map((r) => r.lastDate)
+        .sort()
+        .at(-1) ?? date,
   };
   return { accounts: rows, total };
 }
@@ -149,10 +205,17 @@ export function accountSummaries(
  * Money put in minus taken out (deposits − withdrawals) up to and including each of `dates`, in PLN: other currencies
  * at the NBP rate of the day before, as in the account summary.
  */
-export function netDepositsByDate(transactions: TransactionItem[], dates: IsoDate[], fx?: FxHistory): Map<IsoDate, number> {
+export function netDepositsByDate(
+  transactions: TransactionItem[],
+  dates: IsoDate[],
+  fx?: FxHistory,
+): Map<IsoDate, number> {
   const flows = transactions
     .filter((t) => t.type === "DEPOSIT" || t.type === "WITHDRAWAL")
-    .map((t) => ({ date: t.date, pln: (t.currency || "PLN") === "PLN" ? t.amount : t.amount * (rateD1(fx, t.currency, t.date) ?? NaN) }))
+    .map((t) => ({
+      date: t.date,
+      pln: (t.currency || "PLN") === "PLN" ? t.amount : t.amount * (rateD1(fx, t.currency, t.date) ?? NaN),
+    }))
     .sort((a, b) => a.date.localeCompare(b.date));
   const out = new Map<IsoDate, number>();
   let i = 0;

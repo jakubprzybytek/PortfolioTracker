@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { apiSend } from "../api.ts";
 import { Icon } from "../Icons.tsx";
 import { useApi } from "../useApi.ts";
-import type { SavedView } from "./types.ts";
 import { FILTER_KEYS } from "./filters.ts";
+import type { SavedView } from "./types.ts";
 
 /** The view last chosen (picked, saved or renamed), remembered in this browser: Catalyst opens with it. */
 const VIEW_KEY = "pt.catalyst.view";
@@ -26,11 +26,18 @@ const remember = (name: string | undefined) => {
 
 const sameParams = (a: Record<string, string>, b: Record<string, string>) => {
   // Only the filters and the sort count: another key stored with a view (an older one) doesn't make it "changed".
-  const keys = (o: Record<string, string>) => Object.keys(o).filter((k) => (FILTER_KEYS as readonly string[]).includes(k) && o[k] !== undefined && o[k] !== "");
+  const keys = (o: Record<string, string>) =>
+    Object.keys(o).filter((k) => (FILTER_KEYS as readonly string[]).includes(k) && o[k] !== undefined && o[k] !== "");
   return keys(a).length === keys(b).length && keys(a).every((k) => String(a[k]) === String(b[k]));
 };
 
-export function ViewsMenu({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+export function ViewsMenu({
+  params,
+  setParams,
+}: {
+  params: Record<string, string>;
+  setParams: (p: Record<string, string | undefined>) => void;
+}) {
   const views = useApi<{ views: SavedView[] }>("/catalyst/views");
   // Naming a new view, or renaming the one in use.
   const [naming, setNaming] = useState<"new" | "rename" | null>(null);
@@ -95,7 +102,9 @@ export function ViewsMenu({ params, setParams }: { params: Record<string, string
     if (!n) return;
     const next =
       naming === "rename" && active
-        ? list.filter((v) => v === active || v.name !== n).map((v) => (v === active ? { name: n, params: v.params } : v))
+        ? list
+            .filter((v) => v === active || v.name !== n)
+            .map((v) => (v === active ? { name: n, params: v.params } : v))
         : [...list.filter((v) => v.name !== n), { name: n, params: current }];
     void save(next, naming === "rename" ? `Renamed to "${n}"` : `Saved "${n}"`).then((ok) => {
       if (!ok) return;
@@ -117,12 +126,34 @@ export function ViewsMenu({ params, setParams }: { params: Record<string, string
             submit();
           }}
         >
-          {/* biome-ignore lint/a11y/noAutofocus: the name is what the button just asked for */}
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={naming === "rename" ? "New name" : "View name"} aria-label={naming === "rename" ? "New name of the view" : "Name of the new view"} maxLength={60} autoFocus data-testid="catalyst-view-name" />
-          <button type="submit" className="icon-button" title={naming === "rename" ? "Rename" : "Save"} aria-label={naming === "rename" ? "Rename" : "Save"} disabled={!name.trim() || saving} data-testid="catalyst-view-save">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={naming === "rename" ? "New name" : "View name"}
+            aria-label={naming === "rename" ? "New name of the view" : "Name of the new view"}
+            maxLength={60}
+            // biome-ignore lint/a11y/noAutofocus: the name is what the button just asked for
+            autoFocus
+            data-testid="catalyst-view-name"
+          />
+          <button
+            type="submit"
+            className="icon-button"
+            title={naming === "rename" ? "Rename" : "Save"}
+            aria-label={naming === "rename" ? "Rename" : "Save"}
+            disabled={!name.trim() || saving}
+            data-testid="catalyst-view-save"
+          >
             <Icon name="check" size={18} />
           </button>
-          <button type="button" className="icon-button" onClick={() => setNaming(null)} title="Cancel" aria-label="Cancel" data-testid="catalyst-view-cancel">
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setNaming(null)}
+            title="Cancel"
+            aria-label="Cancel"
+            data-testid="catalyst-view-cancel"
+          >
             <Icon name="close" size={18} />
           </button>
         </form>
@@ -149,16 +180,43 @@ export function ViewsMenu({ params, setParams }: { params: Record<string, string
             </select>
           </label>
           {active && changed && (
-            <button type="button" className="icon-button" onClick={() => void save(list.map((v) => (v === active ? { name: v.name, params: current } : v)), `Saved "${active.name}"`)} disabled={saving} title={`Save changes: these filters and the sort into "${active.name}"`} aria-label="Save changes" data-testid="catalyst-view-update">
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() =>
+                void save(
+                  list.map((v) => (v === active ? { name: v.name, params: current } : v)),
+                  `Saved "${active.name}"`,
+                )
+              }
+              disabled={saving}
+              title={`Save changes: these filters and the sort into "${active.name}"`}
+              aria-label="Save changes"
+              data-testid="catalyst-view-update"
+            >
               <Icon name="save" size={18} />
             </button>
           )}
-          <button type="button" className="icon-button" onClick={() => startNaming("new")} title={active ? "Save as a new view" : "Save these filters and the sort as a view"} aria-label={active ? "Save as" : "Save view"} data-testid="catalyst-view-new">
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => startNaming("new")}
+            title={active ? "Save as a new view" : "Save these filters and the sort as a view"}
+            aria-label={active ? "Save as" : "Save view"}
+            data-testid="catalyst-view-new"
+          >
             <Icon name="save-as" size={18} />
           </button>
           {active && (
             <>
-              <button type="button" className="icon-button" onClick={() => startNaming("rename")} title={`Rename "${active.name}"`} aria-label="Rename" data-testid="catalyst-view-rename">
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => startNaming("rename")}
+                title={`Rename "${active.name}"`}
+                aria-label="Rename"
+                data-testid="catalyst-view-rename"
+              >
                 <Icon name="edit" size={18} />
               </button>
               {confirming ? (
@@ -167,7 +225,10 @@ export function ViewsMenu({ params, setParams }: { params: Record<string, string
                     type="button"
                     className="danger"
                     onClick={() =>
-                      void save(list.filter((v) => v !== active), `Deleted "${active.name}"`).then((ok) => {
+                      void save(
+                        list.filter((v) => v !== active),
+                        `Deleted "${active.name}"`,
+                      ).then((ok) => {
                         if (!ok) return;
                         setConfirming(false);
                         if (remembered() === active.name) remember(undefined);
@@ -179,12 +240,25 @@ export function ViewsMenu({ params, setParams }: { params: Record<string, string
                   >
                     Delete?
                   </button>
-                  <button type="button" className="icon-button" onClick={() => setConfirming(false)} title="Keep the view" aria-label="Cancel">
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => setConfirming(false)}
+                    title="Keep the view"
+                    aria-label="Cancel"
+                  >
                     <Icon name="close" size={18} />
                   </button>
                 </>
               ) : (
-                <button type="button" className="icon-button view-delete" onClick={() => setConfirming(true)} title={`Delete "${active.name}"`} aria-label="Delete" data-testid="catalyst-view-delete">
+                <button
+                  type="button"
+                  className="icon-button view-delete"
+                  onClick={() => setConfirming(true)}
+                  title={`Delete "${active.name}"`}
+                  aria-label="Delete"
+                  data-testid="catalyst-view-delete"
+                >
                   <Icon name="trash" size={18} />
                 </button>
               )}

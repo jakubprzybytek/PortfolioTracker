@@ -97,10 +97,21 @@ export function cpiIndicators(
   const change = (v: number) => Number((v - 100).toFixed(1));
   const sorted = byMonth(months);
   const ytd = byMonth(gus.ytd);
-  const [yoyInfo, annualInfo, ytdInfo, mom, index] = CPI_INDICATORS as [IndicatorInfo, IndicatorInfo, IndicatorInfo, IndicatorInfo, IndicatorInfo];
+  const [yoyInfo, annualInfo, ytdInfo, mom, index] = CPI_INDICATORS as [
+    IndicatorInfo,
+    IndicatorInfo,
+    IndicatorInfo,
+    IndicatorInfo,
+    IndicatorInfo,
+  ];
   return [
     { ...yoyInfo, points: byMonth(gus.yoy).map((m) => ({ date: m.month, value: change(m.value) })) },
-    { ...annualInfo, points: ytd.filter((m) => m.month.endsWith("-12")).map((m) => ({ date: m.month.slice(0, 4), value: change(m.value) })) },
+    {
+      ...annualInfo,
+      points: ytd
+        .filter((m) => m.month.endsWith("-12"))
+        .map((m) => ({ date: m.month.slice(0, 4), value: change(m.value) })),
+    },
     { ...ytdInfo, points: ytd.map((m) => ({ date: m.month, value: change(m.value) })) },
     { ...mom, points: sorted.map((m) => ({ date: m.month, value: Number((m.wr * 100).toFixed(2)) })) },
     { ...index, points: sorted.map((m) => ({ date: m.month, value: m.w })) },

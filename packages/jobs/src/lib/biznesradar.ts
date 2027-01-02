@@ -20,7 +20,12 @@ export interface BrBar {
   time?: string;
 }
 
-const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+const text = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 const num = (s: string | undefined) => {
   const v = Number((s ?? "").replace(/\s/g, "").replace(",", "."));
   return s && Number.isFinite(v) ? v : null;
@@ -39,7 +44,14 @@ export function parseHistoryPage(html: string, code: string): { bars: BrBar[]; l
     const date = isoFromPl(cells[0] ?? "");
     const close = num(cells[4]);
     if (!date || close === null) continue;
-    bars.push({ date, open: num(cells[1]), high: num(cells[2]), low: num(cells[3]), close, volume: num(cells[5]) ?? 0 });
+    bars.push({
+      date,
+      open: num(cells[1]),
+      high: num(cells[2]),
+      low: num(cells[3]),
+      close,
+      volume: num(cells[5]) ?? 0,
+    });
   }
   const pages = [...html.matchAll(new RegExp(`/notowania-historyczne/${code},(\\d+)`, "g"))].map((m) => Number(m[1]));
   return { bars, lastPage: Math.max(1, ...pages) };
@@ -56,7 +68,15 @@ export function parseQuotePage(html: string): BrBar | undefined {
   const close = num(text(cell("close") ?? ""));
   if (!date || close === null) return undefined;
   const n = (id: string) => num(text(cell(id) ?? ""));
-  return { date, open: n("open"), high: n("max"), low: n("min"), close, volume: n("vol") ?? 0, ...(stamp?.[2] ? { time: `${date}${stamp[2].replace(/([+-]\d{2})(\d{2})$/, "$1:$2")}` } : {}) };
+  return {
+    date,
+    open: n("open"),
+    high: n("max"),
+    low: n("min"),
+    close,
+    volume: n("vol") ?? 0,
+    ...(stamp?.[2] ? { time: `${date}${stamp[2].replace(/([+-]\d{2})(\d{2})$/, "$1:$2")}` } : {}),
+  };
 }
 
 async function get(path: string): Promise<string | undefined> {
@@ -66,5 +86,6 @@ async function get(path: string): Promise<string | undefined> {
   return res.text();
 }
 
-export const fetchHistoryPage = (code: string, page = 1) => get(`/notowania-historyczne/${code}${page > 1 ? `,${page}` : ""}`);
+export const fetchHistoryPage = (code: string, page = 1) =>
+  get(`/notowania-historyczne/${code}${page > 1 ? `,${page}` : ""}`);
 export const fetchQuotePage = (code: string) => get(`/notowania/${code}`);

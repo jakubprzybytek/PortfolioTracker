@@ -56,7 +56,12 @@ function stats(values: number[] | undefined, minGroup = MIN_GROUP): IndexStats |
  * (the session itself included), then per group the median and quartiles. `industryOf`: the bond's company's industry
  * (none: only in "all" and its coupon type).
  */
-export function premiumIndex(sessions: IsoDate[], bonds: BondPremiums[], industryOf: (isin: string) => string | undefined, minGroup = MIN_GROUP): PremiumIndex[] {
+export function premiumIndex(
+  sessions: IsoDate[],
+  bonds: BondPremiums[],
+  industryOf: (isin: string) => string | undefined,
+  minGroup = MIN_GROUP,
+): PremiumIndex[] {
   const at = new Map(sessions.map((d, i) => [d, i]));
   type Groups = { all: number[]; fixed: number[]; floating: number[]; industry: Map<string, number[]> };
   const perSession: Groups[] = sessions.map(() => ({ all: [], fixed: [], floating: [], industry: new Map() }));
@@ -83,10 +88,12 @@ export function premiumIndex(sessions: IsoDate[], bonds: BondPremiums[], industr
   }
   return sessions.map((date, i) => {
     const g = perSession[i]!;
-    const industry = Object.fromEntries([...g.industry].flatMap(([name, v]) => {
-      const s = stats(v, minGroup);
-      return s ? [[name, s] as const] : [];
-    }));
+    const industry = Object.fromEntries(
+      [...g.industry].flatMap(([name, v]) => {
+        const s = stats(v, minGroup);
+        return s ? [[name, s] as const] : [];
+      }),
+    );
     const all = stats(g.all, minGroup);
     const fixed = stats(g.fixed, minGroup);
     const floating = stats(g.floating, minGroup);
@@ -113,7 +120,13 @@ const band = (x: IndexStats | undefined) => (x ? { median: x.median, q1: x.q1, q
  * The bond's premium chart over `sessions` (ascending): its own premiums, its issuer's other bonds' median (any number
  * of them), its industry's and the market's index.
  */
-export function premiumSeries(sessions: IsoDate[], bond: BondPremiums | undefined, others: BondPremiums[], index: PremiumIndex[], industry: string | undefined): PremiumPoint[] {
+export function premiumSeries(
+  sessions: IsoDate[],
+  bond: BondPremiums | undefined,
+  others: BondPremiums[],
+  index: PremiumIndex[],
+  industry: string | undefined,
+): PremiumPoint[] {
   const issuer = others.length ? premiumIndex(sessions, others, () => undefined, 1) : [];
   const indexBy = new Map(index.map((x) => [x.date, x]));
   return sessions.map((date, i) => {
@@ -121,7 +134,13 @@ export function premiumSeries(sessions: IsoDate[], bond: BondPremiums | undefine
     const sector = band(industry ? x?.industry[industry] : undefined);
     const market = band(x?.all);
     const own = issuer[i]?.all?.median;
-    return { date, bond: bond?.points[date] ?? null, ...(own !== undefined ? { issuer: own } : {}), ...(sector ? { sector } : {}), ...(market ? { market } : {}) };
+    return {
+      date,
+      bond: bond?.points[date] ?? null,
+      ...(own !== undefined ? { issuer: own } : {}),
+      ...(sector ? { sector } : {}),
+      ...(market ? { market } : {}),
+    };
   });
 }
 
@@ -162,19 +181,30 @@ export function premiumMoves(all: PremiumPoint[]): PremiumMoves {
   const issuer = change(series.map((p) => p.issuer));
   const sector = change(series.map((p) => p.sector?.median));
   const market = change(series.map((p) => p.market?.median));
-  const moves = { from: first >= 0 ? all[first]!.date : null, to: last >= 0 ? all[last]!.date : null, bond, issuer, sector, market };
+  const moves = {
+    from: first >= 0 ? all[first]!.date : null,
+    to: last >= 0 ? all[last]!.date : null,
+    bond,
+    issuer,
+    sector,
+    market,
+  };
   if (bond === null) return { ...moves, verdict: null };
   if (Math.abs(bond) < NO_MOVE) return { ...moves, verdict: "unchanged" };
   // The comparison: the bond's sector when it has one, else the market.
   const peers = sector ?? market;
   const own = bond - (peers ?? 0);
   // Most of the move is the peers' (and in its direction).
-  if (peers !== null && Math.sign(peers) === Math.sign(bond) && Math.abs(own) < 0.4 * Math.abs(bond)) return { ...moves, verdict: sector !== null ? "sector" : "market" };
+  if (peers !== null && Math.sign(peers) === Math.sign(bond) && Math.abs(own) < 0.4 * Math.abs(bond))
+    return { ...moves, verdict: sector !== null ? "sector" : "market" };
   // The rest is the issuer's: its other bonds moved the same way (a third as much will do: a bond near maturity moves
   // several times as much for the same news; GHE0327 +43 pp, Ghelamco's others +21, 2026), or this bond alone.
   if (issuer !== null) {
     const issuerOwn = issuer - (peers ?? 0);
-    return { ...moves, verdict: Math.sign(issuerOwn) === Math.sign(own) && Math.abs(issuerOwn) >= Math.abs(own) / 3 ? "issuer" : "bond" };
+    return {
+      ...moves,
+      verdict: Math.sign(issuerOwn) === Math.sign(own) && Math.abs(issuerOwn) >= Math.abs(own) / 3 ? "issuer" : "bond",
+    };
   }
   return { ...moves, verdict: "issuer" };
 }

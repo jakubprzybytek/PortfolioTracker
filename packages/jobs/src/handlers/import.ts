@@ -9,28 +9,28 @@
 //   imports/notes/*.json           notes [{ id, title, body, createdAt, updatedAt }] (the backup's notes.json)
 //   imports/limits/*.json          IKE/IKZE limits [{ year, IKE?, IKZE? }] (the backup's limits.json; replaces the setting)
 
-import type { S3Event } from "aws-lambda";
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { Resource } from "sst";
 import {
+  type BondTerms,
   canonicalJson,
   defaultAssetClass,
+  type InstrumentItem,
+  type IsoDate,
+  LIMITS_SETTING,
   parseAccountsFile,
   parseCouponPeriods,
   parseInstrumentFile,
+  parseLimitsFile,
   parseManualPrices,
   parseMfCalculator,
   parseNotesFile,
-  parseLimitsFile,
-  LIMITS_SETTING,
   parseRetailRates,
   parseTransactionFile,
-  type BondTerms,
-  type InstrumentItem,
-  type IsoDate,
   type RetailTerms,
   today,
 } from "@portfolio/core";
+import type { S3Event } from "aws-lambda";
+import { Resource } from "sst";
 import { archiveRaw, invokeAsync, queueValuation, repo, runJob } from "../lib/context.ts";
 import { fetchRetailFile } from "../lib/mfRetail.ts";
 import type { BackfillEvent } from "./backfill.ts";
@@ -109,15 +109,23 @@ export async function importInstruments(json: string) {
     let retail: RetailTerms | undefined;
     if (i.terms === "mf") {
       terms = mf.get(i.code);
-      if (!terms) throw new Error(`${i.code}: no terms in the imported MF calculator; import kalkulatorodsetek.xlsm first`);
+      if (!terms)
+        throw new Error(`${i.code}: no terms in the imported MF calculator; import kalkulatorodsetek.xlsm first`);
     } else if (i.terms === "mf-retail") {
       const item = await repo.getRetailSeries(i.code);
-      if (!item) throw new Error(`${i.code}: not in the imported retail-bond file; import it first (imports/mf-retail/)`);
-      if (item.isin !== i.isin) throw new Error(`${i.code}: ISIN ${i.isin} doesn't match the Ministry file (${item.isin})`);
+      if (!item)
+        throw new Error(`${i.code}: not in the imported retail-bond file; import it first (imports/mf-retail/)`);
+      if (item.isin !== i.isin)
+        throw new Error(`${i.code}: ISIN ${i.isin} doesn't match the Ministry file (${item.isin})`);
       const { PK: _p, SK: _s, source: _src, updatedAt: _u, ...t } = item;
       retail = t;
     } else if (i.terms) {
-      terms = { isin: i.isin, code: i.code, ...i.terms, periods: i.terms.periods.map((p) => ({ ...p, paymentDate: p.paymentDate ?? p.end })) };
+      terms = {
+        isin: i.isin,
+        code: i.code,
+        ...i.terms,
+        periods: i.terms.periods.map((p) => ({ ...p, paymentDate: p.paymentDate ?? p.end })),
+      };
     }
     const item: Omit<InstrumentItem, "PK" | "SK" | "GSI1PK" | "GSI1SK" | "updatedAt"> = {
       isin: i.isin,
@@ -137,7 +145,11 @@ export async function importInstruments(json: string) {
     };
     const before = await repo.getInstrument(i.isin);
     // Regions are typed in the app and exist nowhere else: from the file (a backup) when it has them, else the stored ones.
-    const regions = i.regions ? { regions: i.regions, ...(i.regionsAsOf ? { regionsAsOf: i.regionsAsOf } : {}) } : before?.regions ? { regions: before.regions, ...(before.regionsAsOf ? { regionsAsOf: before.regionsAsOf } : {}) } : {};
+    const regions = i.regions
+      ? { regions: i.regions, ...(i.regionsAsOf ? { regionsAsOf: i.regionsAsOf } : {}) }
+      : before?.regions
+        ? { regions: before.regions, ...(before.regionsAsOf ? { regionsAsOf: before.regionsAsOf } : {}) }
+        : {};
     // The country too (set in the app for Eurobonds and the like).
     const country = i.country ? { country: i.country } : before?.country ? { country: before.country } : {};
     // And a bond fund's issuer.
@@ -152,9 +164,12 @@ export async function importInstruments(json: string) {
     // Calculated prices: recompute whenever the known points change (a new trade).
     const pathChanged = canonicalJson(before?.pricePath ?? []) !== canonicalJson(item.pricePath ?? []);
     // A new source or venue (e.g. an IBKR bond going from calculated to quoted prices): load its history.
-    const sourceChanged = !!before && (before.venue !== item.venue || canonicalJson(before.sourceIds) !== canonicalJson(item.sourceIds));
-    if (item.pricePath?.length && pathChanged) await invokeAsync(Resource.Backfill.name, { isin: i.isin } satisfies BackfillEvent);
-    else if (hasSource && (splitsChanged || sourceChanged || !(await repo.getBackfillStatus(i.isin)))) await invokeAsync(Resource.Backfill.name, { isin: i.isin } satisfies BackfillEvent);
+    const sourceChanged =
+      !!before && (before.venue !== item.venue || canonicalJson(before.sourceIds) !== canonicalJson(item.sourceIds));
+    if (item.pricePath?.length && pathChanged)
+      await invokeAsync(Resource.Backfill.name, { isin: i.isin } satisfies BackfillEvent);
+    else if (hasSource && (splitsChanged || sourceChanged || !(await repo.getBackfillStatus(i.isin))))
+      await invokeAsync(Resource.Backfill.name, { isin: i.isin } satisfies BackfillEvent);
   }
   // Instruments priced in another currency need NBP rates for their whole history: fetch what's missing now.
   if (inputs.some((i) => i.currency !== "PLN")) await invokeAsync(Resource.Fx.name, {});
@@ -166,7 +181,8 @@ export async function importTransactions(json: string, source: string) {
   return { transactions: await repo.putTransactions(rows), from: earliest(rows.map((r) => r.date)) };
 }
 
-const earliest = (dates: IsoDate[]): IsoDate | undefined => dates.reduce<IsoDate | undefined>((m, d) => (m === undefined || d < m ? d : m), undefined);
+const earliest = (dates: IsoDate[]): IsoDate | undefined =>
+  dates.reduce<IsoDate | undefined>((m, d) => (m === undefined || d < m ? d : m), undefined);
 
 /**
  * What an imported file asks to revalue: from its earliest date, from the first transaction of the instruments it
@@ -175,7 +191,10 @@ const earliest = (dates: IsoDate[]): IsoDate | undefined => dates.reduce<IsoDate
 type Revalue = Pick<ValuationEvent, "from" | "isins"> | undefined;
 const fromDate = (from: IsoDate | undefined): Revalue => (from ? { from } : undefined);
 
-export async function importKey(bucket: string, key: string): Promise<{ itemsWritten: number; note: string; revalue: Revalue }> {
+export async function importKey(
+  bucket: string,
+  key: string,
+): Promise<{ itemsWritten: number; note: string; revalue: Revalue }> {
   const kind = key.split("/")[1];
   const content = await readObject(bucket, key);
   switch (kind) {
@@ -191,17 +210,30 @@ export async function importKey(bucket: string, key: string): Promise<{ itemsWri
     case "coupons": {
       const periods = parseCouponPeriods(content.toString("utf8"));
       const n = await repo.putCouponPeriods(periods);
-      return { itemsWritten: n, note: `${key}: ${n} coupon periods`, revalue: fromDate(earliest(periods.map((p) => p.start))) };
+      return {
+        itemsWritten: n,
+        note: `${key}: ${n} coupon periods`,
+        revalue: fromDate(earliest(periods.map((p) => p.start))),
+      };
     }
     case "accounts": {
       // Who settles an account's tax is set in the app: kept when the file doesn't say.
       const stored = new Map((await repo.listAccounts()).map((a) => [a.account, a]));
-      const n = await repo.putAccounts(parseAccountsFile(content.toString("utf8")).map((a) => ({ ...a, taxMode: a.taxMode ?? stored.get(a.account)?.taxMode })));
+      const n = await repo.putAccounts(
+        parseAccountsFile(content.toString("utf8")).map((a) => ({
+          ...a,
+          taxMode: a.taxMode ?? stored.get(a.account)?.taxMode,
+        })),
+      );
       return { itemsWritten: n, note: `${key}: ${n} accounts`, revalue: {} };
     }
     case "mf-retail": {
       const r = await importRetailRates(content, key);
-      return { itemsWritten: r.series + r.refreshed, note: `${key}: ${r.series} series, ${r.refreshed} instruments refreshed`, revalue: r.refreshed ? { isins: r.refreshedIsins } : undefined };
+      return {
+        itemsWritten: r.series + r.refreshed,
+        note: `${key}: ${r.series} series, ${r.refreshed} instruments refreshed`,
+        revalue: r.refreshed ? { isins: r.refreshedIsins } : undefined,
+      };
     }
     case "instruments": {
       const r = await importInstruments(content.toString("utf8"));
@@ -210,7 +242,11 @@ export async function importKey(bucket: string, key: string): Promise<{ itemsWri
     }
     case "transactions": {
       const r = await importTransactions(content.toString("utf8"), key);
-      return { itemsWritten: r.transactions, note: `${key}: ${r.transactions} transactions`, revalue: fromDate(r.from) };
+      return {
+        itemsWritten: r.transactions,
+        note: `${key}: ${r.transactions} transactions`,
+        revalue: fromDate(r.from),
+      };
     }
     case "notes": {
       const n = await repo.putNotes(parseNotesFile(content.toString("utf8")));
@@ -219,7 +255,11 @@ export async function importKey(bucket: string, key: string): Promise<{ itemsWri
     case "limits": {
       const limits = parseLimitsFile(content.toString("utf8"));
       await repo.putSetting(LIMITS_SETTING, limits);
-      return { itemsWritten: limits.length, note: `${key}: ${limits.length} years of IKE/IKZE limits`, revalue: undefined };
+      return {
+        itemsWritten: limits.length,
+        note: `${key}: ${limits.length} years of IKE/IKZE limits`,
+        revalue: undefined,
+      };
     }
     default:
       throw new Error(`Unknown import kind "${kind}" in ${key}`);

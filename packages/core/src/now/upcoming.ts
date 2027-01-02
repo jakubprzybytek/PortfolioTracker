@@ -3,9 +3,9 @@
 // Dividends aren't predicted: a fund announces them.
 
 import { INTEREST_TAX, quantityHeld } from "../bonds/couponPeriods.ts";
-import { addDays, shiftMonth, type IsoDate } from "../dates.ts";
+import { addDays, type IsoDate, shiftMonth } from "../dates.ts";
 import type { AccountItem } from "../db/items.ts";
-import { BOND_TYPES, heldBondFlows, type HoldSellInput, type HoldSellSkipped } from "../holdsell/holdSell.ts";
+import { BOND_TYPES, type HoldSellInput, type HoldSellSkipped, heldBondFlows } from "../holdsell/holdSell.ts";
 import { taxModeOf } from "../tax/taxMode.ts";
 import { retailLotsAt } from "../valuation/retailLots.ts";
 
@@ -50,7 +50,10 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
 export function upcomingPayments(input: HoldSellInput, accounts: Pick<AccountItem, "account" | "taxMode">[]): Upcoming {
   const { today } = input;
   const first = today.slice(0, 7);
-  const months = Array.from({ length: UPCOMING_MONTHS }, (_, i): UpcomingMonth => ({ month: shiftMonth(first, i), income: 0, back: 0 }));
+  const months = Array.from(
+    { length: UPCOMING_MONTHS },
+    (_, i): UpcomingMonth => ({ month: shiftMonth(first, i), income: 0, back: 0 }),
+  );
   const payments: UpcomingPayment[] = [];
   const unknown: HoldSellSkipped[] = [];
 
@@ -71,16 +74,39 @@ export function upcomingPayments(input: HoldSellInput, accounts: Pick<AccountIte
       }
       for (const f of flows) {
         if (f.date.slice(0, 7) > months.at(-1)!.month) continue;
-        if (own.some((t) => (t.type === "COUPON" || t.type === "INTEREST" || t.type === "REDEMPTION") && t.date >= addDays(f.date, -BOOKED_EARLY_DAYS))) continue;
+        if (
+          own.some(
+            (t) =>
+              (t.type === "COUPON" || t.type === "INTEREST" || t.type === "REDEMPTION") &&
+              t.date >= addDays(f.date, -BOOKED_EARLY_DAYS),
+          )
+        )
+          continue;
         // Bonds bought after a coupon's record day don't get it.
-        const record = f.kind === "coupon" ? input.couponPeriods.get(h.isin)?.find((p) => p.paymentDate === f.date)?.recordDate : undefined;
-        const quantity = record && record <= today ? Math.min(h.quantity, quantityHeld(input.transactions, h.account, h.isin, record)) : lot.quantity;
+        const record =
+          f.kind === "coupon"
+            ? input.couponPeriods.get(h.isin)?.find((p) => p.paymentDate === f.date)?.recordDate
+            : undefined;
+        const quantity =
+          record && record <= today
+            ? Math.min(h.quantity, quantityHeld(input.transactions, h.account, h.isin, record))
+            : lot.quantity;
         if (quantity <= 0) continue;
         const gross = f.perBond * quantity * fx;
         // Listed bonds: the gain over cost is taxed at redemption; retail ones carry their taxed part.
         const taxed = f.kind === "redemption" && h.type !== "BOND_RETAIL" ? gross - h.cost : f.taxBase * quantity * fx;
         const key = `${f.date}#${f.kind}`;
-        const p = byDay.get(key) ?? { date: f.date, kind: f.kind, account: h.account, isin: h.isin, code: h.code, name: h.name, gross: 0, tax: 0, net: 0 };
+        const p = byDay.get(key) ?? {
+          date: f.date,
+          kind: f.kind,
+          account: h.account,
+          isin: h.isin,
+          code: h.code,
+          name: h.name,
+          gross: 0,
+          tax: 0,
+          net: 0,
+        };
         p.gross += gross;
         p.tax += Math.max(0, taxed) * taxRate;
         if (f.projected) p.projected = true;
@@ -88,10 +114,23 @@ export function upcomingPayments(input: HoldSellInput, accounts: Pick<AccountIte
       }
     }
     if (reason) unknown.push({ account: h.account, isin: h.isin, code: h.code, reason });
-    else for (const p of byDay.values()) payments.push({ ...p, gross: round2(p.gross), tax: round2(p.tax), net: round2(round2(p.gross) - round2(p.tax)) });
+    else
+      for (const p of byDay.values())
+        payments.push({
+          ...p,
+          gross: round2(p.gross),
+          tax: round2(p.tax),
+          net: round2(round2(p.gross) - round2(p.tax)),
+        });
   }
 
-  payments.sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code) || a.account.localeCompare(b.account) || a.kind.localeCompare(b.kind));
+  payments.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      a.code.localeCompare(b.code) ||
+      a.account.localeCompare(b.account) ||
+      a.kind.localeCompare(b.kind),
+  );
   for (const p of payments) {
     const m = months.find((x) => x.month === p.date.slice(0, 7))!;
     if (p.kind === "redemption") m.back = round2(m.back + p.net);
@@ -106,7 +145,19 @@ function merged(payments: UpcomingPayment[]): UpcomingPayment[] {
   for (const p of payments) {
     const key = `${p.date}#${p.isin}#${p.kind}`;
     const m = by.get(key);
-    by.set(key, m ? { ...m, account: `${m.account}, ${p.account}`, gross: m.gross + p.gross, tax: m.tax + p.tax, net: m.net + p.net, ...(m.projected || p.projected ? { projected: true } : {}) } : p);
+    by.set(
+      key,
+      m
+        ? {
+            ...m,
+            account: `${m.account}, ${p.account}`,
+            gross: m.gross + p.gross,
+            tax: m.tax + p.tax,
+            net: m.net + p.net,
+            ...(m.projected || p.projected ? { projected: true } : {}),
+          }
+        : p,
+    );
   }
   return [...by.values()];
 }

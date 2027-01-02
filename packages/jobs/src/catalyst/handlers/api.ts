@@ -23,14 +23,12 @@
 //                                         (core/catalyst/agent.ts, AGENT_WRITES), as the routes above
 // The routes are in catalyst/api/routes/, one file per topic, listed in catalyst/api/routeKeys.ts.
 
-import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 } from "aws-lambda";
 import { agentMayCall } from "@portfolio/core/catalyst/index";
+import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 } from "aws-lambda";
 import { hasAnyGroup } from "../../lib/access.ts";
 import { shouldTouch } from "../../lib/feedToken.ts";
 import { AGENT_TOKENS_SETTING, LEGACY_AGENT_TOKEN_SETTING, LEGACY_ID, matchToken } from "../agentTokens.ts";
-import { catalystRepo } from "../context.ts";
 import { type Handler, json } from "../api/http.ts";
-import { agentTokens } from "../api/tokens.ts";
 import { CATALYST_ROUTE_KEYS, type CatalystRouteKey } from "../api/routeKeys.ts";
 import { agentTokensRoutes } from "../api/routes/agentTokens.ts";
 import { bondsRoutes } from "../api/routes/bonds.ts";
@@ -39,6 +37,8 @@ import { filingsRoutes } from "../api/routes/filings.ts";
 import { judgementsRoutes } from "../api/routes/judgements.ts";
 import { namesRoutes } from "../api/routes/names.ts";
 import { settingsRoutes } from "../api/routes/settings.ts";
+import { agentTokens } from "../api/tokens.ts";
+import { catalystRepo } from "../context.ts";
 
 const ACCESS_GROUPS = (process.env["ACCESS_GROUPS"] ?? "portfolio-tracker").split(",");
 
@@ -55,7 +55,8 @@ const ROUTES: Record<CatalystRouteKey, Handler> = {
 
 export async function handler(event: APIGatewayProxyEventV2WithJWTAuthorizer): Promise<APIGatewayProxyResultV2> {
   if (event.routeKey === AGENT_ROUTE) return agentHandler(event);
-  if (!hasAnyGroup(event.requestContext.authorizer?.jwt?.claims, ACCESS_GROUPS)) return json(403, { error: "This account has no access" });
+  if (!hasAnyGroup(event.requestContext.authorizer?.jwt?.claims, ACCESS_GROUPS))
+    return json(403, { error: "This account has no access" });
   const handle = Object.hasOwn(ROUTES, event.routeKey) ? ROUTES[event.routeKey as CatalystRouteKey] : undefined;
   if (!handle) return json(404, { error: `No route ${event.routeKey}` });
   try {
@@ -96,13 +97,23 @@ async function agentHandler(event: APIGatewayProxyEventV2WithJWTAuthorizer): Pro
   // a token revoked in between.
   if (shouldTouch(stored)) {
     const at = new Date().toISOString();
-    if (stored.id === LEGACY_ID) await catalystRepo.setSettingFieldIfHash(LEGACY_AGENT_TOKEN_SETTING, stored.hash, "lastUsedAt", at);
-    else await catalystRepo.setSettingListFieldIfHash(AGENT_TOKENS_SETTING, list.indexOf(stored) - (list[0]?.id === LEGACY_ID ? 1 : 0), stored.hash, "lastUsedAt", at);
+    if (stored.id === LEGACY_ID)
+      await catalystRepo.setSettingFieldIfHash(LEGACY_AGENT_TOKEN_SETTING, stored.hash, "lastUsedAt", at);
+    else
+      await catalystRepo.setSettingListFieldIfHash(
+        AGENT_TOKENS_SETTING,
+        list.indexOf(stored) - (list[0]?.id === LEGACY_ID ? 1 : 0),
+        stored.hash,
+        "lastUsedAt",
+        at,
+      );
   }
   const rest = event.rawPath.split("/catalyst/agent/")[1] ?? "";
   const path = `/catalyst/${rest}`;
   const method = event.requestContext.http.method;
-  const match = PATTERNS.filter((p) => p.method === method).map((p) => ({ p, m: p.re.exec(path) })).find((x) => x.m);
+  const match = PATTERNS.filter((p) => p.method === method)
+    .map((p) => ({ p, m: p.re.exec(path) }))
+    .find((x) => x.m);
   if (!match) return json(404, { error: `No route ${method} ${path}` });
   if (!agentMayCall(match.p.key)) return json(403, { error: `The agent token can't call ${match.p.key}` });
   const by = (event.headers["x-catalyst-by"] ?? "").replace(/[^\w .:/()-]/g, "").slice(0, 80) || "unnamed";
@@ -110,7 +121,14 @@ async function agentHandler(event: APIGatewayProxyEventV2WithJWTAuthorizer): Pro
     ...event,
     routeKey: match.p.key,
     pathParameters: Object.fromEntries(match.p.names.map((n, i) => [n, match.m![i + 1]!])),
-    requestContext: { ...event.requestContext, authorizer: { principalId: "agent", integrationLatency: 0, jwt: { claims: { email: `agent (${by}; ${stored.name})`, agent: "true" }, scopes: [] } } },
+    requestContext: {
+      ...event.requestContext,
+      authorizer: {
+        principalId: "agent",
+        integrationLatency: 0,
+        jwt: { claims: { email: `agent (${by}; ${stored.name})`, agent: "true" }, scopes: [] },
+      },
+    },
   };
   try {
     return await ROUTES[match.p.key](routed);

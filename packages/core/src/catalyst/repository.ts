@@ -2,19 +2,58 @@
 // functions link only this table.
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand, type QueryCommandInput } from "@aws-sdk/lib-dynamodb";
+import {
+  BatchWriteCommand,
+  DynamoDBDocumentClient,
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  type QueryCommandInput,
+  UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
+import type { InterestPeriod } from "../bonds/couponPeriods.ts";
 import type { IsoDate } from "../dates.ts";
 import { JobRunStore } from "../db/jobRuns.ts";
-import type { InterestPeriod } from "../bonds/couponPeriods.ts";
-import { catalystKeys, type CatalystBondItem, type CatalystCouponItem, type CatalystAnalysisItem, type CatalystCollectedFiguresItem, type CatalystChecklistItem, type CatalystDocumentItem, type CatalystPaymentEventItem, type CatalystEntityItem, type CatalystEventItem, type CatalystFilingItem, type CatalystKnownItem, type CatalystYearItem, type CatalystExitsNowItem, type CatalystLinkItem, type CatalystMarkingItem, type CatalystNameItem, type CatalystCurveItem, type CatalystPremiumsItem, type CatalystPremiumIndexItem, type CatalystDayItem, type CatalystQuoteDayItem, type CatalystQuoteItem, type CatalystScreenItem, type CatalystSessionItem, type CatalystTermsItem, type CatalystScheduleItem } from "./items.ts";
-import { correctedTerms } from "./terms.ts";
-import type { ScreenRow } from "./screen.ts";
 import type { FinancialYear } from "./financials.ts";
+import {
+  type CatalystAnalysisItem,
+  type CatalystBondItem,
+  type CatalystChecklistItem,
+  type CatalystCollectedFiguresItem,
+  type CatalystCouponItem,
+  type CatalystCurveItem,
+  type CatalystDayItem,
+  type CatalystDocumentItem,
+  type CatalystEntityItem,
+  type CatalystEventItem,
+  type CatalystExitsNowItem,
+  type CatalystFilingItem,
+  type CatalystKnownItem,
+  type CatalystLinkItem,
+  type CatalystMarkingItem,
+  type CatalystNameItem,
+  type CatalystPaymentEventItem,
+  type CatalystPremiumIndexItem,
+  type CatalystPremiumsItem,
+  type CatalystQuoteDayItem,
+  type CatalystQuoteItem,
+  type CatalystScheduleItem,
+  type CatalystScreenItem,
+  type CatalystSessionItem,
+  type CatalystTermsItem,
+  type CatalystYearItem,
+  catalystKeys,
+} from "./items.ts";
 import type { BondPremiums, PremiumIndex } from "./premiums.ts";
+import type { ScreenRow } from "./screen.ts";
+import { correctedTerms } from "./terms.ts";
 
 /** Reads only these attributes (names escaped: some, like `scope`, are reserved words). */
 function projection(fields: string[]): Pick<QueryCommandInput, "ProjectionExpression" | "ExpressionAttributeNames"> {
-  return { ProjectionExpression: fields.map((_, i) => `#p${i}`).join(", "), ExpressionAttributeNames: Object.fromEntries(fields.map((f, i) => [`#p${i}`, f])) };
+  return {
+    ProjectionExpression: fields.map((_, i) => `#p${i}`).join(", "),
+    ExpressionAttributeNames: Object.fromEntries(fields.map((f, i) => [`#p${i}`, f])),
+  };
 }
 
 /** Batches of 25 written at once, at most. */
@@ -34,12 +73,18 @@ export class CatalystRepository {
   }
 
   getBond(isin: string): Promise<CatalystBondItem | undefined> {
-    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.bond(isin) })).then((r) => r.Item as CatalystBondItem | undefined);
+    return this.doc
+      .send(new GetCommand({ TableName: this.table(), Key: catalystKeys.bond(isin) }))
+      .then((r) => r.Item as CatalystBondItem | undefined);
   }
 
   /** Every bond ever seen (listed, suspended and ended). */
   listBonds(): Promise<CatalystBondItem[]> {
-    return this.queryAll<CatalystBondItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "BOND" } });
+    return this.queryAll<CatalystBondItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t",
+      ExpressionAttributeValues: { ":t": "BOND" },
+    });
   }
 
   /** How many bonds the table holds (counted on the index, no items read back). */
@@ -47,7 +92,16 @@ export class CatalystRepository {
     let count = 0;
     let ExclusiveStartKey: Record<string, unknown> | undefined;
     do {
-      const res = await this.doc.send(new QueryCommand({ TableName: this.table(), IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "BOND" }, Select: "COUNT", ExclusiveStartKey }));
+      const res = await this.doc.send(
+        new QueryCommand({
+          TableName: this.table(),
+          IndexName: "GSI1",
+          KeyConditionExpression: "GSI1PK = :t",
+          ExpressionAttributeValues: { ":t": "BOND" },
+          Select: "COUNT",
+          ExclusiveStartKey,
+        }),
+      );
       count += res.Count ?? 0;
       ExclusiveStartKey = res.LastEvaluatedKey;
     } while (ExclusiveStartKey);
@@ -56,7 +110,9 @@ export class CatalystRepository {
 
   putBonds(items: Omit<CatalystBondItem, "PK" | "SK" | "GSI1PK" | "GSI1SK" | "updatedAt">[]): Promise<number> {
     const updatedAt = new Date().toISOString();
-    return this.batchPut(items.map((b) => ({ ...catalystKeys.bond(b.isin), GSI1PK: "BOND", GSI1SK: b.code, ...b, updatedAt })));
+    return this.batchPut(
+      items.map((b) => ({ ...catalystKeys.bond(b.isin), GSI1PK: "BOND", GSI1SK: b.code, ...b, updatedAt })),
+    );
   }
 
   putSessions(items: Omit<CatalystSessionItem, "PK" | "SK">[]): Promise<number> {
@@ -77,13 +133,23 @@ export class CatalystRepository {
 
   /** Bonds whose code starts with `prefix` (one query on the index): an issuer's bonds until companies are known. */
   listBondsByPrefix(prefix: string): Promise<CatalystBondItem[]> {
-    return this.queryAll<CatalystBondItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t AND begins_with(GSI1SK, :p)", ExpressionAttributeValues: { ":t": "BOND", ":p": prefix } });
+    return this.queryAll<CatalystBondItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t AND begins_with(GSI1SK, :p)",
+      ExpressionAttributeValues: { ":t": "BOND", ":p": prefix },
+    });
   }
 
   /** A bond's last session (any market), or undefined. */
   async lastSession(isin: string): Promise<CatalystSessionItem | undefined> {
     const res = await this.doc.send(
-      new QueryCommand({ TableName: this.table(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :d)", ExpressionAttributeValues: { ":pk": `BOND#${isin}`, ":d": "D#" }, ScanIndexForward: false, Limit: 1 }),
+      new QueryCommand({
+        TableName: this.table(),
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :d)",
+        ExpressionAttributeValues: { ":pk": `BOND#${isin}`, ":d": "D#" },
+        ScanIndexForward: false,
+        Limit: 1,
+      }),
     );
     return res.Items?.[0] as CatalystSessionItem | undefined;
   }
@@ -94,11 +160,17 @@ export class CatalystRepository {
 
   /** A bond's GPW measures, oldest first. */
   listEvents(isin: string): Promise<CatalystEventItem[]> {
-    return this.queryAll<CatalystEventItem>({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :e)", ExpressionAttributeValues: { ":pk": `BOND#${isin}`, ":e": "EVENT#" } });
+    return this.queryAll<CatalystEventItem>({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :e)",
+      ExpressionAttributeValues: { ":pk": `BOND#${isin}`, ":e": "EVENT#" },
+    });
   }
 
   listMarkings(): Promise<CatalystMarkingItem[]> {
-    return this.queryAll<CatalystMarkingItem>({ KeyConditionExpression: "PK = :pk", ExpressionAttributeValues: { ":pk": "MARKS" } });
+    return this.queryAll<CatalystMarkingItem>({
+      KeyConditionExpression: "PK = :pk",
+      ExpressionAttributeValues: { ":pk": "MARKS" },
+    });
   }
 
   putMarkings(items: Omit<CatalystMarkingItem, "PK" | "SK">[]): Promise<number> {
@@ -106,7 +178,9 @@ export class CatalystRepository {
   }
 
   getExitsNow(): Promise<CatalystExitsNowItem | undefined> {
-    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.exitsNow() })).then((r) => r.Item as CatalystExitsNowItem | undefined);
+    return this.doc
+      .send(new GetCommand({ TableName: this.table(), Key: catalystKeys.exitsNow() }))
+      .then((r) => r.Item as CatalystExitsNowItem | undefined);
   }
 
   async putExitsNow(item: Omit<CatalystExitsNowItem, "PK" | "SK">): Promise<void> {
@@ -115,11 +189,17 @@ export class CatalystRepository {
 
   /** Every bond's issuer link (one query on the index). */
   listLinks(): Promise<CatalystLinkItem[]> {
-    return this.queryAll<CatalystLinkItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "LINK" } });
+    return this.queryAll<CatalystLinkItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t",
+      ExpressionAttributeValues: { ":t": "LINK" },
+    });
   }
 
   getLink(isin: string): Promise<CatalystLinkItem | undefined> {
-    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.link(isin) })).then((r) => r.Item as CatalystLinkItem | undefined);
+    return this.doc
+      .send(new GetCommand({ TableName: this.table(), Key: catalystKeys.link(isin) }))
+      .then((r) => r.Item as CatalystLinkItem | undefined);
   }
 
   putLinks(items: Omit<CatalystLinkItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">[]): Promise<number> {
@@ -127,11 +207,17 @@ export class CatalystRepository {
   }
 
   listNames(): Promise<CatalystNameItem[]> {
-    return this.queryAll<CatalystNameItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "NAME" } });
+    return this.queryAll<CatalystNameItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t",
+      ExpressionAttributeValues: { ":t": "NAME" },
+    });
   }
 
   getName(name: string): Promise<CatalystNameItem | undefined> {
-    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.name(name) })).then((r) => r.Item as CatalystNameItem | undefined);
+    return this.doc
+      .send(new GetCommand({ TableName: this.table(), Key: catalystKeys.name(name) }))
+      .then((r) => r.Item as CatalystNameItem | undefined);
   }
 
   putNames(items: Omit<CatalystNameItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">[]): Promise<number> {
@@ -139,26 +225,41 @@ export class CatalystRepository {
   }
 
   listEntities(): Promise<CatalystEntityItem[]> {
-    return this.queryAll<CatalystEntityItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "ENTITY" } });
+    return this.queryAll<CatalystEntityItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t",
+      ExpressionAttributeValues: { ":t": "ENTITY" },
+    });
   }
 
   getEntity(entityId: string): Promise<CatalystEntityItem | undefined> {
-    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.entity(entityId) })).then((r) => r.Item as CatalystEntityItem | undefined);
+    return this.doc
+      .send(new GetCommand({ TableName: this.table(), Key: catalystKeys.entity(entityId) }))
+      .then((r) => r.Item as CatalystEntityItem | undefined);
   }
 
   putEntities(items: Omit<CatalystEntityItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">[]): Promise<number> {
-    return this.batchPut(items.map((e) => ({ ...catalystKeys.entity(e.entityId), GSI1PK: "ENTITY", GSI1SK: e.shortName, ...e })));
+    return this.batchPut(
+      items.map((e) => ({ ...catalystKeys.entity(e.entityId), GSI1PK: "ENTITY", GSI1SK: e.shortName, ...e })),
+    );
   }
 
   /** A company's financial years (current versions), oldest first. */
   listYears(entityId: string): Promise<CatalystYearItem[]> {
-    return this.queryAll<CatalystYearItem>({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :f)", ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":f": "FIN#" } });
+    return this.queryAll<CatalystYearItem>({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :f)",
+      ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":f": "FIN#" },
+    });
   }
 
   /** Stores years; `replaced` rows are kept under FINOLD#. */
   /** A company's financial years without their statement lines: what's stored, not the figures (`catalyst work`). */
   listYearHeads(entityId: string): Promise<Pick<CatalystYearItem, "periodEnd" | "scope" | "months" | "importedAt">[]> {
-    return this.queryAll({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :f)", ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":f": "FIN#" }, ...projection(["periodEnd", "scope", "months", "importedAt"]) });
+    return this.queryAll({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :f)",
+      ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":f": "FIN#" },
+      ...projection(["periodEnd", "scope", "months", "importedAt"]),
+    });
   }
 
   async putYears(rows: FinancialYear[], replaced: FinancialYear[] = []): Promise<number> {
@@ -170,21 +271,36 @@ export class CatalystRepository {
   }
 
   listFilings(entityId: string): Promise<CatalystFilingItem[]> {
-    return this.queryAll<CatalystFilingItem>({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :f)", ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":f": "FILING#" } });
+    return this.queryAll<CatalystFilingItem>({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :f)",
+      ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":f": "FILING#" },
+    });
   }
 
   async putFiling(item: Omit<CatalystFilingItem, "PK" | "SK">): Promise<void> {
-    await this.doc.send(new PutCommand({ TableName: this.table(), Item: { ...catalystKeys.filing(item.entityId, item.sha256), ...item } }));
+    await this.doc.send(
+      new PutCommand({
+        TableName: this.table(),
+        Item: { ...catalystKeys.filing(item.entityId, item.sha256), ...item },
+      }),
+    );
   }
 
   /** A company's judgements, oldest first (the last is the latest). */
   listAnalyses(entityId: string): Promise<CatalystAnalysisItem[]> {
-    return this.queryAll<CatalystAnalysisItem>({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :a)", ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":a": "ANALYSIS#" } });
+    return this.queryAll<CatalystAnalysisItem>({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :a)",
+      ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":a": "ANALYSIS#" },
+    });
   }
 
   /** A company's judgements without their text, oldest first. */
   listAnalysisHeads(entityId: string): Promise<Pick<CatalystAnalysisItem, "at" | "basedOn">[]> {
-    return this.queryAll({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :a)", ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":a": "ANALYSIS#" }, ...projection(["at", "basedOn"]) });
+    return this.queryAll({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :a)",
+      ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":a": "ANALYSIS#" },
+      ...projection(["at", "basedOn"]),
+    });
   }
 
   putAnalyses(items: Omit<CatalystAnalysisItem, "PK" | "SK">[]): Promise<number> {
@@ -192,12 +308,19 @@ export class CatalystRepository {
   }
 
   listCollectedFigures(entityId: string): Promise<CatalystCollectedFiguresItem[]> {
-    return this.queryAll<CatalystCollectedFiguresItem>({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :a)", ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":a": "AIFIG#" } });
+    return this.queryAll<CatalystCollectedFiguresItem>({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :a)",
+      ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":a": "AIFIG#" },
+    });
   }
 
   /** When figures were collected for a company, oldest first. */
   async listCollectedDates(entityId: string): Promise<string[]> {
-    const items = await this.queryAll<{ at: string }>({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :a)", ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":a": "AIFIG#" }, ...projection(["at"]) });
+    const items = await this.queryAll<{ at: string }>({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :a)",
+      ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":a": "AIFIG#" },
+      ...projection(["at"]),
+    });
     return items.map((i) => i.at);
   }
 
@@ -206,12 +329,18 @@ export class CatalystRepository {
   }
 
   listDocuments(entityId: string): Promise<CatalystDocumentItem[]> {
-    return this.queryAll<CatalystDocumentItem>({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :d)", ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":d": "DOC#" } });
+    return this.queryAll<CatalystDocumentItem>({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :d)",
+      ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":d": "DOC#" },
+    });
   }
 
   /** A company's payment events, the retracted ones included, oldest first. */
   listPaymentEvents(entityId: string): Promise<CatalystPaymentEventItem[]> {
-    return this.queryAll<CatalystPaymentEventItem>({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :d)", ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":d": "PAY#" } });
+    return this.queryAll<CatalystPaymentEventItem>({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :d)",
+      ExpressionAttributeValues: { ":pk": `ENTITY#${entityId}`, ":d": "PAY#" },
+    });
   }
 
   putPaymentEvents(items: Omit<CatalystPaymentEventItem, "PK" | "SK">[]): Promise<number> {
@@ -223,46 +352,91 @@ export class CatalystRepository {
   }
 
   listChecklist(): Promise<CatalystChecklistItem[]> {
-    return this.queryAll<CatalystChecklistItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "CHECK" } });
+    return this.queryAll<CatalystChecklistItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t",
+      ExpressionAttributeValues: { ":t": "CHECK" },
+    });
   }
 
   putChecklist(items: Omit<CatalystChecklistItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">[]): Promise<number> {
-    return this.batchPut(items.map((c) => ({ ...catalystKeys.check(c.entityId, c.year, c.scope), GSI1PK: "CHECK", GSI1SK: `${c.status}#${c.entityId}#${c.year}`, ...c })));
+    return this.batchPut(
+      items.map((c) => ({
+        ...catalystKeys.check(c.entityId, c.year, c.scope),
+        GSI1PK: "CHECK",
+        GSI1SK: `${c.status}#${c.entityId}#${c.year}`,
+        ...c,
+      })),
+    );
   }
 
   listKnown(): Promise<CatalystKnownItem[]> {
-    return this.queryAll<CatalystKnownItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "KNOWN" } });
+    return this.queryAll<CatalystKnownItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t",
+      ExpressionAttributeValues: { ":t": "KNOWN" },
+    });
   }
 
   putKnown(items: Omit<CatalystKnownItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">[]): Promise<number> {
-    return this.batchPut(items.map((k) => ({ ...catalystKeys.known(k.entityId, k.period), GSI1PK: "KNOWN", GSI1SK: `${k.entityId}#${k.period}`, ...k })));
+    return this.batchPut(
+      items.map((k) => ({
+        ...catalystKeys.known(k.entityId, k.period),
+        GSI1PK: "KNOWN",
+        GSI1SK: `${k.entityId}#${k.period}`,
+        ...k,
+      })),
+    );
   }
 
   /** Every bond's terms (one query on the index). */
   listTerms(): Promise<CatalystTermsItem[]> {
-    return this.queryAll<CatalystTermsItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "TERMS" } }).then((ts) => ts.map(correctedTerms));
+    return this.queryAll<CatalystTermsItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t",
+      ExpressionAttributeValues: { ":t": "TERMS" },
+    }).then((ts) => ts.map(correctedTerms));
   }
 
   getTerms(isin: string): Promise<CatalystTermsItem | undefined> {
-    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.terms(isin) })).then((r) => (r.Item ? correctedTerms(r.Item as CatalystTermsItem) : undefined));
+    return this.doc
+      .send(new GetCommand({ TableName: this.table(), Key: catalystKeys.terms(isin) }))
+      .then((r) => (r.Item ? correctedTerms(r.Item as CatalystTermsItem) : undefined));
   }
 
   async putTerms(item: Omit<CatalystTermsItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">): Promise<void> {
-    await this.doc.send(new PutCommand({ TableName: this.table(), Item: { ...catalystKeys.terms(item.isin), GSI1PK: "TERMS", GSI1SK: item.isin, ...item } }));
+    await this.doc.send(
+      new PutCommand({
+        TableName: this.table(),
+        Item: { ...catalystKeys.terms(item.isin), GSI1PK: "TERMS", GSI1SK: item.isin, ...item },
+      }),
+    );
   }
 
   /** Every bond's amortization schedule (one query on the index). */
   listSchedules(): Promise<CatalystScheduleItem[]> {
-    return this.queryAll<CatalystScheduleItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "SCHEDULE" } });
+    return this.queryAll<CatalystScheduleItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t",
+      ExpressionAttributeValues: { ":t": "SCHEDULE" },
+    });
   }
 
   async putSchedule(item: Omit<CatalystScheduleItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">): Promise<void> {
-    await this.doc.send(new PutCommand({ TableName: this.table(), Item: { ...catalystKeys.schedule(item.isin), GSI1PK: "SCHEDULE", GSI1SK: item.isin, ...item } }));
+    await this.doc.send(
+      new PutCommand({
+        TableName: this.table(),
+        Item: { ...catalystKeys.schedule(item.isin), GSI1PK: "SCHEDULE", GSI1SK: item.isin, ...item },
+      }),
+    );
   }
 
   /** A bond's interest periods, oldest first. */
   async listCoupons(isin: string): Promise<InterestPeriod[]> {
-    const items = await this.queryAll<CatalystCouponItem>({ KeyConditionExpression: "PK = :pk AND begins_with(SK, :c)", ExpressionAttributeValues: { ":pk": `BOND#${isin}`, ":c": "COUPON#" } });
+    const items = await this.queryAll<CatalystCouponItem>({
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :c)",
+      ExpressionAttributeValues: { ":pk": `BOND#${isin}`, ":c": "COUPON#" },
+    });
     return items.map(({ PK: _p, SK: _s, updatedAt: _u, ...p }) => p);
   }
 
@@ -273,21 +447,31 @@ export class CatalystRepository {
 
   /** Every screen row (one query on the index; ended bonds' last rows too: the bond's status decides). */
   listScreen(): Promise<CatalystScreenItem[]> {
-    return this.queryAll<CatalystScreenItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "SCREEN" } });
+    return this.queryAll<CatalystScreenItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t",
+      ExpressionAttributeValues: { ":t": "SCREEN" },
+    });
   }
 
   /** One bond's screen row. */
   getScreen(isin: string): Promise<CatalystScreenItem | undefined> {
-    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.screen(isin) })).then((r) => r.Item as CatalystScreenItem | undefined);
+    return this.doc
+      .send(new GetCommand({ TableName: this.table(), Key: catalystKeys.screen(isin) }))
+      .then((r) => r.Item as CatalystScreenItem | undefined);
   }
 
   putScreen(rows: ScreenRow[]): Promise<number> {
     const computedAt = new Date().toISOString();
-    return this.batchPut(rows.map((r) => ({ ...catalystKeys.screen(r.isin), GSI1PK: "SCREEN", GSI1SK: r.code, ...r, computedAt })));
+    return this.batchPut(
+      rows.map((r) => ({ ...catalystKeys.screen(r.isin), GSI1PK: "SCREEN", GSI1SK: r.code, ...r, computedAt })),
+    );
   }
 
   async putCurve(item: Omit<CatalystCurveItem, "PK" | "SK">): Promise<void> {
-    await this.doc.send(new PutCommand({ TableName: this.table(), Item: { ...catalystKeys.curve(item.date), ...item } }));
+    await this.doc.send(
+      new PutCommand({ TableName: this.table(), Item: { ...catalystKeys.curve(item.date), ...item } }),
+    );
   }
 
   /** Curves of many sessions at once (the premium history's backfill). */
@@ -297,22 +481,33 @@ export class CatalystRepository {
 
   /** The curves of the sessions from `from` to `to`, oldest first. */
   listCurves(from: IsoDate, to: IsoDate): Promise<CatalystCurveItem[]> {
-    return this.queryAll<CatalystCurveItem>({ KeyConditionExpression: "PK = :pk AND SK BETWEEN :from AND :to", ExpressionAttributeValues: { ":pk": "CURVE#PLGOV", ":from": from, ":to": to } });
+    return this.queryAll<CatalystCurveItem>({
+      KeyConditionExpression: "PK = :pk AND SK BETWEEN :from AND :to",
+      ExpressionAttributeValues: { ":pk": "CURVE#PLGOV", ":from": from, ":to": to },
+    });
   }
 
   /** Bonds' premium histories (replaces them whole). */
   putPremiums(items: BondPremiums[]): Promise<number> {
     const computedAt = new Date().toISOString();
-    return this.batchPut(items.map((p) => ({ ...catalystKeys.premiums(p.isin), GSI1PK: "PREMIUMS", GSI1SK: p.isin, ...p, computedAt })));
+    return this.batchPut(
+      items.map((p) => ({ ...catalystKeys.premiums(p.isin), GSI1PK: "PREMIUMS", GSI1SK: p.isin, ...p, computedAt })),
+    );
   }
 
   getPremiums(isin: string): Promise<CatalystPremiumsItem | undefined> {
-    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.premiums(isin) })).then((r) => r.Item as CatalystPremiumsItem | undefined);
+    return this.doc
+      .send(new GetCommand({ TableName: this.table(), Key: catalystKeys.premiums(isin) }))
+      .then((r) => r.Item as CatalystPremiumsItem | undefined);
   }
 
   /** Every bond's premium history (one query on the index). */
   listPremiums(): Promise<CatalystPremiumsItem[]> {
-    return this.queryAll<CatalystPremiumsItem>({ IndexName: "GSI1", KeyConditionExpression: "GSI1PK = :t", ExpressionAttributeValues: { ":t": "PREMIUMS" } });
+    return this.queryAll<CatalystPremiumsItem>({
+      IndexName: "GSI1",
+      KeyConditionExpression: "GSI1PK = :t",
+      ExpressionAttributeValues: { ":t": "PREMIUMS" },
+    });
   }
 
   /**
@@ -346,12 +541,23 @@ export class CatalystRepository {
 
   /** The market index from `from` to `to`, oldest first. */
   listPremiumIndex(from: IsoDate, to: IsoDate): Promise<CatalystPremiumIndexItem[]> {
-    return this.queryAll<CatalystPremiumIndexItem>({ KeyConditionExpression: "PK = :pk AND SK BETWEEN :from AND :to", ExpressionAttributeValues: { ":pk": "PREMIUM_INDEX", ":from": from, ":to": to } });
+    return this.queryAll<CatalystPremiumIndexItem>({
+      KeyConditionExpression: "PK = :pk AND SK BETWEEN :from AND :to",
+      ExpressionAttributeValues: { ":pk": "PREMIUM_INDEX", ":from": from, ":to": to },
+    });
   }
 
   /** The latest curve, if any. */
   async latestCurve(): Promise<CatalystCurveItem | undefined> {
-    const res = await this.doc.send(new QueryCommand({ TableName: this.table(), KeyConditionExpression: "PK = :pk", ExpressionAttributeValues: { ":pk": "CURVE#PLGOV" }, ScanIndexForward: false, Limit: 1 }));
+    const res = await this.doc.send(
+      new QueryCommand({
+        TableName: this.table(),
+        KeyConditionExpression: "PK = :pk",
+        ExpressionAttributeValues: { ":pk": "CURVE#PLGOV" },
+        ScanIndexForward: false,
+        Limit: 1,
+      }),
+    );
     return res.Items?.[0] as CatalystCurveItem | undefined;
   }
 
@@ -361,7 +567,12 @@ export class CatalystRepository {
   }
 
   async putSetting(name: string, value: unknown): Promise<void> {
-    await this.doc.send(new PutCommand({ TableName: this.table(), Item: { ...catalystKeys.setting(name), value, updatedAt: new Date().toISOString() } }));
+    await this.doc.send(
+      new PutCommand({
+        TableName: this.table(),
+        Item: { ...catalystKeys.setting(name), value, updatedAt: new Date().toISOString() },
+      }),
+    );
   }
 
   /**
@@ -389,7 +600,13 @@ export class CatalystRepository {
    * Sets one field of the entry at `index` of a stored setting's list, only while that entry's `hash` is still `hash`:
    * a token revoked or moved meanwhile isn't written back. Does nothing otherwise.
    */
-  async setSettingListFieldIfHash(name: string, index: number, hash: string, field: string, value: unknown): Promise<void> {
+  async setSettingListFieldIfHash(
+    name: string,
+    index: number,
+    hash: string,
+    field: string,
+    value: unknown,
+  ): Promise<void> {
     if (!Number.isInteger(index) || index < 0) return;
     try {
       await this.doc.send(
@@ -408,11 +625,15 @@ export class CatalystRepository {
   }
 
   getQuoteDay(date: IsoDate): Promise<CatalystQuoteDayItem | undefined> {
-    return this.doc.send(new GetCommand({ TableName: this.table(), Key: catalystKeys.quoteDay(date) })).then((r) => r.Item as CatalystQuoteDayItem | undefined);
+    return this.doc
+      .send(new GetCommand({ TableName: this.table(), Key: catalystKeys.quoteDay(date) }))
+      .then((r) => r.Item as CatalystQuoteDayItem | undefined);
   }
 
   async putQuoteDay(item: Omit<CatalystQuoteDayItem, "PK" | "SK">): Promise<void> {
-    await this.doc.send(new PutCommand({ TableName: this.table(), Item: { ...catalystKeys.quoteDay(item.date), ...item } }));
+    await this.doc.send(
+      new PutCommand({ TableName: this.table(), Item: { ...catalystKeys.quoteDay(item.date), ...item } }),
+    );
   }
 
   /** A bond's end-of-session quotes from `from` to `to` (inclusive), every market, oldest first. */
@@ -425,12 +646,23 @@ export class CatalystRepository {
 
   /** The sessions loaded from `from` to `to` (inclusive), oldest first. */
   listDays(from: IsoDate, to: IsoDate): Promise<CatalystDayItem[]> {
-    return this.queryAll<CatalystDayItem>({ KeyConditionExpression: "PK = :pk AND SK BETWEEN :from AND :to", ExpressionAttributeValues: { ":pk": "DAYS", ":from": from, ":to": to } });
+    return this.queryAll<CatalystDayItem>({
+      KeyConditionExpression: "PK = :pk AND SK BETWEEN :from AND :to",
+      ExpressionAttributeValues: { ":pk": "DAYS", ":from": from, ":to": to },
+    });
   }
 
   /** The latest session loaded, if any. */
   async latestDay(): Promise<CatalystDayItem | undefined> {
-    const res = await this.doc.send(new QueryCommand({ TableName: this.table(), KeyConditionExpression: "PK = :pk", ExpressionAttributeValues: { ":pk": "DAYS" }, ScanIndexForward: false, Limit: 1 }));
+    const res = await this.doc.send(
+      new QueryCommand({
+        TableName: this.table(),
+        KeyConditionExpression: "PK = :pk",
+        ExpressionAttributeValues: { ":pk": "DAYS" },
+        ScanIndexForward: false,
+        Limit: 1,
+      }),
+    );
     return res.Items?.[0] as CatalystDayItem | undefined;
   }
 
@@ -453,11 +685,13 @@ export class CatalystRepository {
   private async batchPut(items: object[]): Promise<number> {
     const tableName = this.table();
     const batches: { PutRequest: { Item: object } }[][] = [];
-    for (let i = 0; i < items.length; i += 25) batches.push(items.slice(i, i + 25).map((Item) => ({ PutRequest: { Item } })));
+    for (let i = 0; i < items.length; i += 25)
+      batches.push(items.slice(i, i + 25).map((Item) => ({ PutRequest: { Item } })));
     const send = async (batch: { PutRequest: { Item: object } }[]) => {
       let requests = batch;
       for (let attempt = 0; requests.length > 0; attempt++) {
-        if (attempt > 8) throw new Error(`BatchWrite: ${requests.length} items still unprocessed after ${attempt} attempts`);
+        if (attempt > 8)
+          throw new Error(`BatchWrite: ${requests.length} items still unprocessed after ${attempt} attempts`);
         if (attempt > 0) await new Promise((r) => setTimeout(r, 100 * 2 ** attempt));
         const res = await this.doc.send(new BatchWriteCommand({ RequestItems: { [tableName]: requests } }));
         requests = (res.UnprocessedItems?.[tableName] ?? []) as typeof requests;

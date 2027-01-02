@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { HoldingSnapshot } from "../src/db/items.ts";
-import { assetClassOf, defaultAssetClass, drawdowns, historyPointOf, valueByClass, withZeroGaps } from "../src/valuation/history.ts";
+import {
+  assetClassOf,
+  defaultAssetClass,
+  drawdowns,
+  historyPointOf,
+  valueByClass,
+  withZeroGaps,
+} from "../src/valuation/history.ts";
 
 describe("assetClassOf", () => {
   it("maps instrument types onto classes; a bond ETF is bonds", () => {
@@ -20,13 +27,23 @@ describe("assetClassOf", () => {
 
 describe("valueByClass", () => {
   it("sums positions per class and adds the cash of the totals", () => {
-    const h = (type: HoldingSnapshot["type"], name: string, value: number | null) => ({ type, name, value }) as HoldingSnapshot;
-    const holdings = [h("ETF", "World", 1000), h("ETF", "Global Bond", 300), h("BOND_LISTED", "DS", 200.005), h("FUND_MANUAL", "X", null)];
-    expect(valueByClass({ holdings, totals: { value: 1500, cost: 0, gain: 0, couponsReceived: 0, cash: 50 } })).toEqual({ SHARES: 1000, BONDS: 500.01, CASH: 50, OTHER: 0 });
+    const h = (type: HoldingSnapshot["type"], name: string, value: number | null) =>
+      ({ type, name, value }) as HoldingSnapshot;
+    const holdings = [
+      h("ETF", "World", 1000),
+      h("ETF", "Global Bond", 300),
+      h("BOND_LISTED", "DS", 200.005),
+      h("FUND_MANUAL", "X", null),
+    ];
+    expect(valueByClass({ holdings, totals: { value: 1500, cost: 0, gain: 0, couponsReceived: 0, cash: 50 } })).toEqual(
+      { SHARES: 1000, BONDS: 500.01, CASH: 50, OTHER: 0 },
+    );
     expect(valueByClass({ holdings: [], totals: { value: 0, cost: 0, gain: 0, couponsReceived: 0 } }).CASH).toBe(0); // older snapshots: no cash
     // a holding's class set by hand
     const gold = { ...h("ETF", "Gold ETC", 400), assetClass: "OTHER" } as HoldingSnapshot;
-    expect(valueByClass({ holdings: [gold], totals: { value: 400, cost: 0, gain: 0, couponsReceived: 0 } })).toMatchObject({ SHARES: 0, OTHER: 400 });
+    expect(
+      valueByClass({ holdings: [gold], totals: { value: 400, cost: 0, gain: 0, couponsReceived: 0 } }),
+    ).toMatchObject({ SHARES: 0, OTHER: 400 });
   });
 });
 
@@ -61,7 +78,12 @@ describe("drawdowns", () => {
 describe("a position's days with gaps", () => {
   const p = (date: string, value: number) => ({ date, value, cost: value, quantity: 1 });
   it("fills the days it wasn't held with zero, and leaves consecutive days alone", () => {
-    expect(withZeroGaps([p("2015-11-13", 5), p("2015-11-14", 6), p("2015-11-18", 7), p("2015-11-19", 8)]).map((x) => [x.date, x.value])).toEqual([
+    expect(
+      withZeroGaps([p("2015-11-13", 5), p("2015-11-14", 6), p("2015-11-18", 7), p("2015-11-19", 8)]).map((x) => [
+        x.date,
+        x.value,
+      ]),
+    ).toEqual([
       ["2015-11-13", 5],
       ["2015-11-14", 6],
       ["2015-11-15", 0],
@@ -72,15 +94,27 @@ describe("a position's days with gaps", () => {
     ]);
     // Years out: a zero for every day, so the gap is as wide on the chart as it lasted.
     expect(withZeroGaps([p("2015-11-14", 6), p("2019-10-15", 7)])).toHaveLength(1430 + 2);
-    expect(withZeroGaps([p("2020-01-01", 1), p("2020-01-03", 1)]).map((x) => x.date)).toEqual(["2020-01-01", "2020-01-02", "2020-01-03"]);
+    expect(withZeroGaps([p("2020-01-01", 1), p("2020-01-03", 1)]).map((x) => x.date)).toEqual([
+      "2020-01-01",
+      "2020-01-02",
+      "2020-01-03",
+    ]);
   });
 });
 
 describe("historyPointOf", () => {
   it("keeps what the charts use of a snapshot: date, totals, by type and by class, not the holdings", () => {
-    const holdings = [{ type: "ETF", name: "World", value: 1000 }, { type: "BOND_RETAIL", name: "EDO", value: 500 }] as HoldingSnapshot[];
+    const holdings = [
+      { type: "ETF", name: "World", value: 1000 },
+      { type: "BOND_RETAIL", name: "EDO", value: 500 },
+    ] as HoldingSnapshot[];
     const totals = { value: 1500, cost: 1400, gain: 100, couponsReceived: 0, cash: 50 };
     const byType = { ETF: { value: 1000, cost: 900 }, BOND_RETAIL: { value: 500, cost: 500 } };
-    expect(historyPointOf({ date: "2026-10-14", holdings, totals, byType })).toEqual({ date: "2026-10-14", totals, byType, byClass: { SHARES: 1000, BONDS: 500, CASH: 50, OTHER: 0 } });
+    expect(historyPointOf({ date: "2026-10-14", holdings, totals, byType })).toEqual({
+      date: "2026-10-14",
+      totals,
+      byType,
+      byClass: { SHARES: 1000, BONDS: 500, CASH: 50, OTHER: 0 },
+    });
   });
 });

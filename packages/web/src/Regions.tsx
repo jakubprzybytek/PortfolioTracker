@@ -1,8 +1,16 @@
+import {
+  type FundExposure,
+  type FundRegions,
+  REGIONS,
+  type Region,
+  type RegionTargets,
+  type RegionWeights,
+  regionExposure,
+} from "@portfolio/core/regions/regions";
 import { useState } from "react";
-import { type FundExposure, type FundRegions, REGIONS, type Region, type RegionTargets, type RegionWeights, regionExposure } from "@portfolio/core/regions/regions";
 import { apiSend } from "./api.ts";
 import { addDays, fmtNum, fmtPln, parseNum, today } from "./format.ts";
-import { MixPanel, type MixConfig, useRememberedOpen } from "./Targets.tsx";
+import { type MixConfig, MixPanel, useRememberedOpen } from "./Targets.tsx";
 import type { Snapshot } from "./types.ts";
 import { useApi } from "./useApi.ts";
 
@@ -11,7 +19,13 @@ export interface RegionsResponse {
   targets: RegionTargets | null;
 }
 
-export const REGION_LABELS: Record<Region, string> = { US: "US", EUROPE: "Europe", JAPAN: "Japan", EM: "Emerging", OTHER: "Other" };
+export const REGION_LABELS: Record<Region, string> = {
+  US: "US",
+  EUROPE: "Europe",
+  JAPAN: "Japan",
+  EM: "Emerging",
+  OTHER: "Other",
+};
 const REGION_TITLES: Record<Region, string> = {
   US: "United States",
   EUROPE: "Europe, incl. the UK and Switzerland",
@@ -37,7 +51,8 @@ const REGION_MIX: MixConfig<Region> = {
 
 /** A global fund's regions drift: due for a look after a quarter (a single-region fund never is). */
 const DUE_DAYS = 92;
-const isDue = (f: FundExposure) => !!f.regions && Object.keys(f.regions).length > 1 && !!f.regionsAsOf && f.regionsAsOf < addDays(today(), -DUE_DAYS);
+const isDue = (f: FundExposure) =>
+  !!f.regions && Object.keys(f.regions).length > 1 && !!f.regionsAsOf && f.regionsAsOf < addDays(today(), -DUE_DAYS);
 
 /**
  * The shares by world region (road map 8, regions): each equity fund (bond ETFs left out) split by the regions typed
@@ -67,7 +82,8 @@ export function RegionsPanel({ snapshot }: { snapshot: Snapshot }) {
       {res.error && <p className="error">{res.error}</p>}
       {res.data && missing.length > 0 && (
         <p className="muted hint region-note" data-testid="region-missing">
-          {exp.total ? "Left out, no regions yet" : "Set each fund's regions under Funds"}: {missing.map((f) => f.code).join(", ")} ({fmtPln(exp.unassigned)}).
+          {exp.total ? "Left out, no regions yet" : "Set each fund's regions under Funds"}:{" "}
+          {missing.map((f) => f.code).join(", ")} ({fmtPln(exp.unassigned)}).
         </p>
       )}
       {res.data && due.length > 0 && (
@@ -99,7 +115,13 @@ const weightsText = (w: RegionWeights) =>
     .join(" · ");
 
 /** The equity funds, largest first: value, regions and when they were typed; a row's regions are edited in place. */
-function RegionFunds({ funds, onSaved }: { funds: FundExposure[]; onSaved: (isin: string, kept: FundRegions | null) => void }) {
+function RegionFunds({
+  funds,
+  onSaved,
+}: {
+  funds: FundExposure[];
+  onSaved: (isin: string, kept: FundRegions | null) => void;
+}) {
   const [editing, setEditing] = useState<string | null>(null);
   if (!funds.length) return <p className="muted hint">No equity funds held.</p>;
   return (
@@ -133,11 +155,21 @@ function RegionFunds({ funds, onSaved }: { funds: FundExposure[]; onSaved: (isin
                   <FundLabel f={f} />
                 </td>
                 <td>
-                  {f.regions ? <span data-testid={`region-fund-${f.code}-regions`}>{weightsText(f.regions)}</span> : <span className="neg">not set</span>}
+                  {f.regions ? (
+                    <span data-testid={`region-fund-${f.code}-regions`}>{weightsText(f.regions)}</span>
+                  ) : (
+                    <span className="neg">not set</span>
+                  )}
                   {f.regionsAsOf && <span className={`sub ${isDue(f) ? "neg" : "muted"}`}>typed {f.regionsAsOf}</span>}
                 </td>
                 <td className="region-edit">
-                  <button type="button" className="link" disabled={editing !== null} onClick={() => setEditing(f.isin)} data-testid={`region-fund-${f.code}-edit`}>
+                  <button
+                    type="button"
+                    className="link"
+                    disabled={editing !== null}
+                    onClick={() => setEditing(f.isin)}
+                    data-testid={`region-fund-${f.code}-edit`}
+                  >
                     {f.regions ? "Edit" : "Set"}
                   </button>
                 </td>
@@ -146,7 +178,10 @@ function RegionFunds({ funds, onSaved }: { funds: FundExposure[]; onSaved: (isin
           )}
         </tbody>
       </table>
-      <p className="muted hint">From the fund's factsheet (country breakdown): a single-region fund is 100% its region; a global one is split. Bond ETFs are left out.</p>
+      <p className="muted hint">
+        From the fund's factsheet (country breakdown): a single-region fund is 100% its region; a global one is split.
+        Bond ETFs are left out.
+      </p>
     </div>
   );
 }
@@ -162,7 +197,15 @@ function FundLabel({ f }: { f: FundExposure }) {
 
 /** One fund's regions: a % per region (adding up to 100), Save, Cancel, and Remove when set. `onDone(undefined)`: cancelled. */
 function RegionsForm({ fund, onDone }: { fund: FundExposure; onDone: (kept: FundRegions | null | undefined) => void }) {
-  const [draft, setDraft] = useState<Record<Region, string>>(() => Object.fromEntries(REGIONS.map((k) => [k, fund.regions?.[k] ? fmtNum(fund.regions[k], fund.regions[k] % 1 ? 2 : 0).replace(/\s/g, "") : ""])) as Record<Region, string>);
+  const [draft, setDraft] = useState<Record<Region, string>>(
+    () =>
+      Object.fromEntries(
+        REGIONS.map((k) => [
+          k,
+          fund.regions?.[k] ? fmtNum(fund.regions[k], fund.regions[k] % 1 ? 2 : 0).replace(/\s/g, "") : "",
+        ]),
+      ) as Record<Region, string>,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const values = REGIONS.map((k) => [k, draft[k].trim() === "" ? 0 : parseNum(draft[k])] as const);
@@ -172,7 +215,11 @@ function RegionsForm({ fund, onDone }: { fund: FundExposure; onDone: (kept: Fund
     setPending(true);
     setError(null);
     try {
-      const r = await apiSend<{ regions: RegionWeights | null; regionsAsOf?: string }>("PUT", `/instruments/${fund.isin}/regions`, { regions });
+      const r = await apiSend<{ regions: RegionWeights | null; regionsAsOf?: string }>(
+        "PUT",
+        `/instruments/${fund.isin}/regions`,
+        { regions },
+      );
       onDone(r.regions ? { regions: r.regions, regionsAsOf: r.regionsAsOf ?? today() } : null);
     } catch (e) {
       setError((e as Error).message);
@@ -180,7 +227,8 @@ function RegionsForm({ fund, onDone }: { fund: FundExposure; onDone: (kept: Fund
     }
   };
   const save = () => {
-    if (values.some(([, v]) => v === undefined || Number.isNaN(v) || v < 0)) return setError("Each region needs a number of 0 or more (empty: 0).");
+    if (values.some(([, v]) => v === undefined || Number.isNaN(v) || v < 0))
+      return setError("Each region needs a number of 0 or more (empty: 0).");
     void send(Object.fromEntries(values.filter(([, v]) => (v ?? 0) > 0)) as RegionWeights);
   };
   return (
@@ -199,7 +247,14 @@ function RegionsForm({ fund, onDone }: { fund: FundExposure; onDone: (kept: Fund
               <i className={`mix-dot region-${k}`} aria-hidden /> {REGION_LABELS[k]}
             </span>
             <span className="with-unit">
-              <input inputMode="decimal" value={draft[k]} placeholder="0" aria-label={`${REGION_LABELS[k]} %`} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} data-testid={`region-input-${k}`} />
+              <input
+                inputMode="decimal"
+                value={draft[k]}
+                placeholder="0"
+                aria-label={`${REGION_LABELS[k]} %`}
+                onChange={(e) => setDraft({ ...draft, [k]: e.target.value })}
+                data-testid={`region-input-${k}`}
+              />
               <span className="muted">%</span>
             </span>
           </label>
@@ -213,11 +268,23 @@ function RegionsForm({ fund, onDone }: { fund: FundExposure; onDone: (kept: Fund
           {pending && <span className="spinner" aria-hidden />}
           Save
         </button>
-        <button type="button" className="link" disabled={pending} onClick={() => onDone(undefined)} data-testid="region-cancel">
+        <button
+          type="button"
+          className="link"
+          disabled={pending}
+          onClick={() => onDone(undefined)}
+          data-testid="region-cancel"
+        >
           Cancel
         </button>
         {fund.regions && (
-          <button type="button" className="link" disabled={pending} onClick={() => void send(null)} data-testid="region-remove">
+          <button
+            type="button"
+            className="link"
+            disabled={pending}
+            onClick={() => void send(null)}
+            data-testid="region-remove"
+          >
             Remove
           </button>
         )}

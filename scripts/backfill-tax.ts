@@ -25,11 +25,15 @@ const changes = items.flatMap((t) => {
   return b ? [{ t, ...b }] : [];
 });
 // Notes that speak of tax but weren't moved: for a look by hand.
-const skipped = items.filter((t) => /podat|tax/i.test(t.note ?? "") && t.type !== "TAX" && t.tax === undefined && !changes.some((c) => c.t === t));
+const skipped = items.filter(
+  (t) => /podat|tax/i.test(t.note ?? "") && t.type !== "TAX" && t.tax === undefined && !changes.some((c) => c.t === t),
+);
 
 const pad = (s: string, n: number) => s.padEnd(n);
 for (const { t, tax, note } of changes.sort((a, b) => a.t.date.localeCompare(b.t.date)))
-  console.log(`${t.date}  ${pad(t.account, 26)} ${pad(t.type, 9)} net ${t.amount.toFixed(2).padStart(9)} + tax ${tax.toFixed(2).padStart(7)} ${t.currency}  note: ${JSON.stringify(t.note)} → ${JSON.stringify(note ?? null)}`);
+  console.log(
+    `${t.date}  ${pad(t.account, 26)} ${pad(t.type, 9)} net ${t.amount.toFixed(2).padStart(9)} + tax ${tax.toFixed(2).padStart(7)} ${t.currency}  note: ${JSON.stringify(t.note)} → ${JSON.stringify(note ?? null)}`,
+  );
 console.log(`\n${changes.length} of ${items.length} transactions get a tax.`);
 for (const t of skipped) console.log(`  not moved: ${t.date} ${t.account} ${t.type} ${JSON.stringify(t.note)}`);
 if (!write) {
@@ -46,13 +50,23 @@ for (const { t, tax, note } of changes) {
       Key: { PK: t.PK, SK: t.SK },
       UpdateExpression: note === undefined ? "SET tax = :tax REMOVE note" : "SET tax = :tax, note = :note",
       ConditionExpression: "attribute_not_exists(tax) AND amount = :amount AND note = :old",
-      ExpressionAttributeValues: { ":tax": tax, ":amount": t.amount, ":old": t.note, ...(note === undefined ? {} : { ":note": note }) },
+      ExpressionAttributeValues: {
+        ":tax": tax,
+        ":amount": t.amount,
+        ":old": t.note,
+        ...(note === undefined ? {} : { ":note": note }),
+      },
     }),
   );
   const { PK: _p, SK: _s, GSI1PK: _g, GSI1SK: _h, ...before } = t;
   const { note: _n, ...rest } = before;
   const after = { ...rest, tax, ...(note === undefined ? {} : { note }) };
-  await doc.send(new PutCommand({ TableName: table, Item: { PK: "TXLOG", SK: `${at}#${t.id}`, at, action: "edited", by: "backfill-tax", before, after } }));
+  await doc.send(
+    new PutCommand({
+      TableName: table,
+      Item: { PK: "TXLOG", SK: `${at}#${t.id}`, at, action: "edited", by: "backfill-tax", before, after },
+    }),
+  );
   done++;
 }
 console.log(`Written: ${done}.`);

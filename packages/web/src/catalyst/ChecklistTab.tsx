@@ -15,7 +15,12 @@ interface Entry {
   by: string;
   at: string;
 }
-const STATUS: Record<Entry["status"], string> = { missing: "to download", downloaded: "downloaded", imported: "imported", "not-available": "not available" };
+const STATUS: Record<Entry["status"], string> = {
+  missing: "to download",
+  downloaded: "downloaded",
+  imported: "imported",
+  "not-available": "not available",
+};
 
 export function ChecklistTab({ names }: { names: Map<string, string> }) {
   const list = useApi<{ checklist: Entry[] }>("/catalyst/checklist");
@@ -33,8 +38,9 @@ export function ChecklistTab({ names }: { names: Map<string, string> }) {
   return (
     <section className="panel" data-testid="checklist">
       <p className="muted cat-facts">
-        Reports the agent added for you: the KRS repository (rdf-przegladarka.ms.gov.pl) has no API, so they're downloaded by hand. Search by the KRS number, download the year's statement, then
-        sort and import it with the CLI (<code>catalyst filings import</code>).
+        Reports the agent added for you: the KRS repository (rdf-przegladarka.ms.gov.pl) has no API, so they're
+        downloaded by hand. Search by the KRS number, download the year's statement, then sort and import it with the
+        CLI (<code>catalyst filings import</code>).
       </p>
       {error && <p className="error">{error}</p>}
       {list.loading && !list.data && <p className="muted">Loading…</p>}
@@ -58,7 +64,12 @@ export function ChecklistTab({ names }: { names: Map<string, string> }) {
                   <td className="left">{names.get(e.entityId) ?? e.entityId}</td>
                   <td className="left">
                     {e.krs ? (
-                      <button type="button" className="link-button" title="Copy" onClick={() => void navigator.clipboard?.writeText(e.krs!)}>
+                      <button
+                        type="button"
+                        className="link-button"
+                        title="Copy"
+                        onClick={() => void navigator.clipboard?.writeText(e.krs!)}
+                      >
                         {e.krs}
                       </button>
                     ) : (
@@ -69,7 +80,12 @@ export function ChecklistTab({ names }: { names: Map<string, string> }) {
                   <td className="left">{e.scope}</td>
                   <td className="left muted">{e.where}</td>
                   <td className="left">
-                    <select value={e.status} onChange={(x) => void setStatus(e, x.target.value as Entry["status"])} aria-label="State" data-testid="checklist-status">
+                    <select
+                      value={e.status}
+                      onChange={(x) => void setStatus(e, x.target.value as Entry["status"])}
+                      aria-label="State"
+                      data-testid="checklist-status"
+                    >
                       {Object.entries(STATUS).map(([k, v]) => (
                         <option key={k} value={k}>
                           {v}

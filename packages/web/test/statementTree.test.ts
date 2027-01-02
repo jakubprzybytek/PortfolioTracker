@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { lineShapes, type TreeLine } from "../src/catalyst/statementTree.ts";
 
-const line = (order: number, value: number, parent?: number, item?: string, statement = "balance"): TreeLine => ({ statement, order, value, ...(parent !== undefined ? { parent } : {}), ...(item ? { item } : {}) });
+const line = (order: number, value: number, parent?: number, item?: string, statement = "balance"): TreeLine => ({
+  statement,
+  order,
+  value,
+  ...(parent !== undefined ? { parent } : {}),
+  ...(item ? { item } : {}),
+});
 
 describe("statement tree", () => {
   it("KRS XML order (the total first): depth from the parent links; lines with children are subtotals", () => {
@@ -28,7 +34,11 @@ describe("statement tree", () => {
   });
 
   it("no parent links (a PDF transcript): flat, the standard totals marked", () => {
-    const s = lineShapes([line(0, 50, undefined, "currentAssets"), line(1, 20, undefined, "cash"), line(2, 70, undefined, "totalAssets")]);
+    const s = lineShapes([
+      line(0, 50, undefined, "currentAssets"),
+      line(1, 20, undefined, "cash"),
+      line(2, 70, undefined, "totalAssets"),
+    ]);
     expect([...s.values()].map((x) => [x.depth, x.subtotal])).toEqual([
       [0, true],
       [0, false],
@@ -37,7 +47,13 @@ describe("statement tree", () => {
   });
 
   it("statements are separate trees; cycles and missing parents don't hang or throw", () => {
-    const s = lineShapes([line(0, 1, 1), line(1, 1, 0), line(2, 1, 99), line(0, 1, undefined, undefined, "income"), line(1, 1, 0, undefined, "income")]);
+    const s = lineShapes([
+      line(0, 1, 1),
+      line(1, 1, 0),
+      line(2, 1, 99),
+      line(0, 1, undefined, undefined, "income"),
+      line(1, 1, 0, undefined, "income"),
+    ]);
     expect(s.get("balance#0")!.depth).toBeLessThanOrEqual(8);
     expect(s.get("balance#2")!.depth).toBe(0);
     expect(s.get("income#1")).toEqual({ depth: 1, subtotal: false, empty: false });

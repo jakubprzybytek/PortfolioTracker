@@ -11,15 +11,52 @@ const SPXS = "IE00B3YCGJ38";
 const SPLIT = [{ date: "2025-12-15", ratio: 100 }];
 
 const tx = (t: Partial<TransactionItem> & Pick<TransactionItem, "date" | "type" | "amount">): TransactionItem =>
-  ({ PK: "ACCT#a", SK: `TX#${t.date}#${t.id ?? "x"}`, GSI1PK: "TX", GSI1SK: `${t.date}#${t.id ?? "x"}`, id: t.id ?? "x", account: "a", currency: "PLN", source: "test", ...t }) as TransactionItem;
+  ({
+    PK: "ACCT#a",
+    SK: `TX#${t.date}#${t.id ?? "x"}`,
+    GSI1PK: "TX",
+    GSI1SK: `${t.date}#${t.id ?? "x"}`,
+    id: t.id ?? "x",
+    account: "a",
+    currency: "PLN",
+    source: "test",
+    ...t,
+  }) as TransactionItem;
 
 const etf: InstrumentItem = {
-  PK: `INST#${SPXS}`, SK: "META", GSI1PK: "INSTRUMENT", GSI1SK: SPXS, isin: SPXS, code: "SPXS", name: "Invesco S&P 500 UCITS ETF", type: "ETF",
-  currency: "EUR", venue: "XAMS", sourceIds: { yahoo: "SPXS.AS" }, active: true, splits: SPLIT, updatedAt: "",
+  PK: `INST#${SPXS}`,
+  SK: "META",
+  GSI1PK: "INSTRUMENT",
+  GSI1SK: SPXS,
+  isin: SPXS,
+  code: "SPXS",
+  name: "Invesco S&P 500 UCITS ETF",
+  type: "ETF",
+  currency: "EUR",
+  venue: "XAMS",
+  sourceIds: { yahoo: "SPXS.AS" },
+  active: true,
+  splits: SPLIT,
+  updatedAt: "",
 };
 const price = (date: string, close: number): PriceItem => ({
-  PK: `INST#${SPXS}`, SK: `PX#XAMS#${date}`, isin: SPXS, venue: "XAMS", date, open: null, high: null, low: null, close,
-  volume: 0, trades: 0, turnover: 0, traded: true, currency: "EUR", source: "yahoo", fetchedAt: "", status: "final",
+  PK: `INST#${SPXS}`,
+  SK: `PX#XAMS#${date}`,
+  isin: SPXS,
+  venue: "XAMS",
+  date,
+  open: null,
+  high: null,
+  low: null,
+  close,
+  volume: 0,
+  trades: 0,
+  turnover: 0,
+  traded: true,
+  currency: "EUR",
+  source: "yahoo",
+  fetchedAt: "",
+  status: "final",
 });
 
 describe("splits", () => {
@@ -53,7 +90,15 @@ describe("splits", () => {
   });
 
   it("puts traded prices on today's share basis for charts", () => {
-    expect(adjustForSplits([{ date: "2025-08-11", close: 1093.04 }, { date: "2026-01-02", close: 12 }], SPLIT).map((p) => p.close)).toEqual([10.9304, 12]);
+    expect(
+      adjustForSplits(
+        [
+          { date: "2025-08-11", close: 1093.04 },
+          { date: "2026-01-02", close: 12 },
+        ],
+        SPLIT,
+      ).map((p) => p.close),
+    ).toEqual([10.9304, 12]);
   });
 });
 
@@ -70,16 +115,40 @@ describe("listingFromTicker", () => {
 describe("ETF positions and valuation", () => {
   const txs = [
     tx({ id: "1", date: "2025-08-01", type: "DEPOSIT", amount: 10000 }),
-    tx({ id: "2", date: "2025-08-11", type: "BUY", isin: SPXS, quantity: 2, price: 1093.04, fxRate: 4.2619, amount: -9316.86, fee: 20 }),
+    tx({
+      id: "2",
+      date: "2025-08-11",
+      type: "BUY",
+      isin: SPXS,
+      quantity: 2,
+      price: 1093.04,
+      fxRate: 4.2619,
+      amount: -9316.86,
+      fee: 20,
+    }),
     tx({ id: "3", date: "2025-12-15", type: "SPLIT", isin: SPXS, ratio: 100, amount: 0 }),
-    tx({ id: "4", date: "2026-01-20", type: "SELL", isin: SPXS, quantity: 50, price: 12, fxRate: 4.2, amount: 2515, fee: 5 }),
+    tx({
+      id: "4",
+      date: "2026-01-20",
+      type: "SELL",
+      isin: SPXS,
+      quantity: 50,
+      price: 12,
+      fxRate: 4.2,
+      amount: 2515,
+      fee: 5,
+    }),
     tx({ id: "5", date: "2026-03-20", type: "DIVIDEND", isin: SPXS, amount: 12.34 }),
   ];
 
   it("a split multiplies the quantity and keeps the cost; dividends count as income", () => {
     expect(positionsAt(txs, "2025-12-14").get(positionKey("a", SPXS))).toMatchObject({ quantity: 2, cost: 9336.86 });
     expect(positionsAt(txs, "2025-12-15").get(positionKey("a", SPXS))).toMatchObject({ quantity: 200, cost: 9336.86 });
-    expect(positionsAt(txs, "2026-12-31").get(positionKey("a", SPXS))).toMatchObject({ quantity: 150, cost: 7002.65, couponsReceived: 12.34 });
+    expect(positionsAt(txs, "2026-12-31").get(positionKey("a", SPXS))).toMatchObject({
+      quantity: 150,
+      cost: 7002.65,
+      couponsReceived: 12.34,
+    });
   });
 
   it("cash: the split moves no money, the dividend adds to it", () => {
@@ -88,19 +157,47 @@ describe("ETF positions and valuation", () => {
 
   it("values an ETF in PLN at the NBP mid rate; cost stays as paid in PLN", () => {
     const snap = valuePortfolio({
-      date: "2026-02-02", instruments: [etf], transactions: txs, prices: new Map([[SPXS, price("2026-01-30", 12.5)]]),
-      referenceIndex: new Map(), couponPeriods: new Map(), fx: new Map([["EUR", { mid: 4.2, date: "2026-01-30" }]]),
+      date: "2026-02-02",
+      instruments: [etf],
+      transactions: txs,
+      prices: new Map([[SPXS, price("2026-01-30", 12.5)]]),
+      referenceIndex: new Map(),
+      couponPeriods: new Map(),
+      fx: new Map([["EUR", { mid: 4.2, date: "2026-01-30" }]]),
     });
-    expect(snap.holdings[0]).toMatchObject({ code: "SPXS", currency: "EUR", quantity: 150, cleanPrice: 12.5, valuePerUnit: 52.5, value: 7875, cost: 7002.65, gain: 872.35, fx: { rate: 4.2, date: "2026-01-30" }, flags: [] });
+    expect(snap.holdings[0]).toMatchObject({
+      code: "SPXS",
+      currency: "EUR",
+      quantity: 150,
+      cleanPrice: 12.5,
+      valuePerUnit: 52.5,
+      value: 7875,
+      cost: 7002.65,
+      gain: 872.35,
+      fx: { rate: 4.2, date: "2026-01-30" },
+      flags: [],
+    });
   });
 
   it("flags a missing exchange rate instead of valuing in the wrong currency", () => {
-    const snap = valuePortfolio({ date: "2026-02-02", instruments: [etf], transactions: txs, prices: new Map([[SPXS, price("2026-01-30", 12.5)]]), referenceIndex: new Map(), couponPeriods: new Map() });
+    const snap = valuePortfolio({
+      date: "2026-02-02",
+      instruments: [etf],
+      transactions: txs,
+      prices: new Map([[SPXS, price("2026-01-30", 12.5)]]),
+      referenceIndex: new Map(),
+      couponPeriods: new Map(),
+    });
     expect(snap.holdings[0]).toMatchObject({ value: null, flags: ["no_fx"] });
   });
 
   it("the 1-year change in the Prices view compares on today's share basis across a split", () => {
-    const [row] = priceRows([etf], new Map([[SPXS, price("2026-08-14", 13.5)]]), new Map([[SPXS, price("2025-08-14", 1100)]]), "2026-08-14");
+    const [row] = priceRows(
+      [etf],
+      new Map([[SPXS, price("2026-08-14", 13.5)]]),
+      new Map([[SPXS, price("2025-08-14", 1100)]]),
+      "2026-08-14",
+    );
     expect(row).toMatchObject({ price: 13.5, yearAgo: { date: "2025-08-14", price: 11 } });
     expect(row!.change1y).toBeCloseTo(13.5 / 11 - 1, 4);
   });

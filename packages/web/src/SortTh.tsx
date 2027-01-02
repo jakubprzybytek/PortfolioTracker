@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { nextSort, type Sort } from "./sort.ts";
 
 /**
@@ -37,8 +37,18 @@ export function SortTh({
   const copy = useContext(HeaderCopy);
   const active = sort?.key === sortKey;
   return (
-    <th className={`sortable${active ? " sorted" : ""}${className ? ` ${className}` : ""}`} aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"}>
-      <button type="button" className="sort-button" tabIndex={copy ? -1 : undefined} onClick={() => onSort(nextSort(sort, sortKey, firstDesc))} title={title ?? `Sort by ${label.toLowerCase()}`} data-testid={copy ? `sort-${sortKey}` : undefined}>
+    <th
+      className={`sortable${active ? " sorted" : ""}${className ? ` ${className}` : ""}`}
+      aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"}
+    >
+      <button
+        type="button"
+        className="sort-button"
+        tabIndex={copy ? -1 : undefined}
+        onClick={() => onSort(nextSort(sort, sortKey, firstDesc))}
+        title={title ?? `Sort by ${label.toLowerCase()}`}
+        data-testid={copy ? `sort-${sortKey}` : undefined}
+      >
         {label}
         <span className="sort-mark" aria-hidden>
           {active ? (sort.desc ? "▼" : "▲") : ""}

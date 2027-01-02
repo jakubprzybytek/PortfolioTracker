@@ -56,32 +56,64 @@ export default $config({
     // the Catalyst module (filings/: report originals, uploads/: in transit, 7 days); exports/… =
     // the monthly backup. Versioned: an overwritten or deleted file can be got back for 90 days.
     const files = new sst.aws.Bucket("Files", { versioning: true });
-    new aws.s3.BucketLifecycleConfiguration("FilesLifecycle", {
-      bucket: files.name,
-      rules: [
-        // Old originals are only read to re-run a parser: Glacier Instant Retrieval after 90 days (still read at once).
-        // Only files of 128 KB or more: smaller ones are billed as 128 KB there, which costs more than keeping them.
-        { id: "raw-to-glacier-ir", status: "Enabled", filter: { and: { prefix: "raw/", objectSizeGreaterThan: 128 * 1024 } }, transitions: [{ days: 90, storageClass: "GLACIER_IR" }] },
-        // Reports uploaded for a Catalyst import are only in transit (an import copies them away and deletes them): an
-        // abandoned one goes after 7 days (approved 2026-11-08).
-        { id: "catalyst-uploads", status: "Enabled", filter: { prefix: "catalyst/uploads/" }, expiration: { days: 7 } },
-        { id: "old-versions", status: "Enabled", filter: {}, noncurrentVersionExpiration: { noncurrentDays: 90 }, expiration: { expiredObjectDeleteMarker: true }, abortIncompleteMultipartUpload: { daysAfterInitiation: 7 } },
-      ],
-    }, { dependsOn: [files] });
+    new aws.s3.BucketLifecycleConfiguration(
+      "FilesLifecycle",
+      {
+        bucket: files.name,
+        rules: [
+          // Old originals are only read to re-run a parser: Glacier Instant Retrieval after 90 days (still read at once).
+          // Only files of 128 KB or more: smaller ones are billed as 128 KB there, which costs more than keeping them.
+          {
+            id: "raw-to-glacier-ir",
+            status: "Enabled",
+            filter: { and: { prefix: "raw/", objectSizeGreaterThan: 128 * 1024 } },
+            transitions: [{ days: 90, storageClass: "GLACIER_IR" }],
+          },
+          // Reports uploaded for a Catalyst import are only in transit (an import copies them away and deletes them): an
+          // abandoned one goes after 7 days (approved 2026-11-08).
+          {
+            id: "catalyst-uploads",
+            status: "Enabled",
+            filter: { prefix: "catalyst/uploads/" },
+            expiration: { days: 7 },
+          },
+          {
+            id: "old-versions",
+            status: "Enabled",
+            filter: {},
+            noncurrentVersionExpiration: { noncurrentDays: 90 },
+            expiration: { expiredObjectDeleteMarker: true },
+            abortIncompleteMultipartUpload: { daysAfterInitiation: 7 },
+          },
+        ],
+      },
+      { dependsOn: [files] },
+    );
     // A second copy of the monthly backup, apart from the live files (an `aws s3 rm` of the files bucket doesn't take
     // it); versioned, old versions kept a year. Same account: a copy elsewhere is still by hand (data/README.md).
     const backups = new sst.aws.Bucket("Backups", { versioning: true });
-    new aws.s3.BucketLifecycleConfiguration("BackupsLifecycle", {
-      bucket: backups.name,
-      rules: [{ id: "old-versions", status: "Enabled", filter: {}, noncurrentVersionExpiration: { noncurrentDays: 365 } }],
-    }, { dependsOn: [backups] });
+    new aws.s3.BucketLifecycleConfiguration(
+      "BackupsLifecycle",
+      {
+        bucket: backups.name,
+        rules: [
+          { id: "old-versions", status: "Enabled", filter: {}, noncurrentVersionExpiration: { noncurrentDays: 365 } },
+        ],
+      },
+      { dependsOn: [backups] },
+    );
 
     // E-mail alerts (prod only): jobs publish when they start failing or work again (jobs/lib/alerts.ts), CloudWatch
     // alarms below when the valuation errors or times out and when the dead-letter queue holds a request. The address
     // is the `AlertEmail` secret (the repo is public); AWS e-mails it once to confirm the subscription.
     const alerts = $app.stage === "prod" ? new sst.aws.SnsTopic("Alerts") : undefined;
     const alertEmail = alerts ? new sst.Secret("AlertEmail") : undefined;
-    if (alerts && alertEmail) new aws.sns.TopicSubscription("AlertsEmail", { topic: alerts.arn, protocol: "email", endpoint: alertEmail.value });
+    if (alerts && alertEmail)
+      new aws.sns.TopicSubscription("AlertsEmail", {
+        topic: alerts.arn,
+        protocol: "email",
+        endpoint: alertEmail.value,
+      });
 
     // Each function links only the tables it needs (docs/data-storage.md, "Access per function"); every one may alert.
     const link = alerts ? [files, alerts] : [files];
@@ -104,7 +136,19 @@ export default $config({
     // The Catalyst module (docs/catalyst.md): its own table, queue and worker; its API routes come with PT's below.
     const { ROUTE_KEYS } = await import("./packages/jobs/src/api/routeKeys.ts");
     const { catalystApi, catalystModule } = await import("./infra/catalyst.ts");
-    const catalystShared = { defaults: { timeout: defaults.timeout, memory: defaults.memory, architecture: defaults.architecture, logging: defaults.logging }, link, alerts, market: { name: market.name, arn: market.arn }, appUrl: `https://${stageDomain($app.stage)}`, reportTo: alertEmail?.value };
+    const catalystShared = {
+      defaults: {
+        timeout: defaults.timeout,
+        memory: defaults.memory,
+        architecture: defaults.architecture,
+        logging: defaults.logging,
+      },
+      link,
+      alerts,
+      market: { name: market.name, arn: market.arn },
+      appUrl: `https://${stageDomain($app.stage)}`,
+      reportTo: alertEmail?.value,
+    };
     const catalyst = catalystModule(catalystShared);
 
     // --- jobs ----------------------------------------------------------------------------------
@@ -114,8 +158,15 @@ export default $config({
     // (50) doesn't allow reserving any.
     // A message that fails 3 times goes to the dead-letter queue (kept 14 days), so it can't hold up the ones behind it
     // for good; the failure shows on the Dashboard (job runs).
-    const valuationDeadLetter = new sst.aws.Queue("ValuationDeadLetter", { fifo: true, transform: { queue: { messageRetentionSeconds: 14 * 24 * 3600 } } });
-    const valuationQueue = new sst.aws.Queue("ValuationQueue", { fifo: true, visibilityTimeout: "16 minutes", dlq: { queue: valuationDeadLetter.arn, retry: 3 } });
+    const valuationDeadLetter = new sst.aws.Queue("ValuationDeadLetter", {
+      fifo: true,
+      transform: { queue: { messageRetentionSeconds: 14 * 24 * 3600 } },
+    });
+    const valuationQueue = new sst.aws.Queue("ValuationQueue", {
+      fifo: true,
+      visibilityTimeout: "16 minutes",
+      dlq: { queue: valuationDeadLetter.arn, retry: 3 },
+    });
 
     const valuation = new sst.aws.Function("Valuation", {
       ...defaults,
@@ -132,7 +183,13 @@ export default $config({
     // Three alarms (with WatchdogSilent below), within CloudWatch's 10 free ones (one per job function would be ~18):
     // what `runJob` can't report. Other jobs' timeouts are found by the watchdog (a run left "running").
     if (alerts) {
-      const notify = { alarmActions: [alerts.arn], okActions: [alerts.arn], treatMissingData: "notBreaching", evaluationPeriods: 1, period: 300 };
+      const notify = {
+        alarmActions: [alerts.arn],
+        okActions: [alerts.arn],
+        treatMissingData: "notBreaching",
+        evaluationPeriods: 1,
+        period: 300,
+      };
       new aws.cloudwatch.MetricAlarm("ValuationErrors", {
         ...notify,
         alarmDescription: "The valuation Lambda failed or timed out (a timeout leaves no job run)",
@@ -186,7 +243,9 @@ export default $config({
       link: [...link, market, valuationQueue],
     });
     files.notify({
-      notifications: [{ name: "Imports", function: importer.arn, events: ["s3:ObjectCreated:*"], filterPrefix: "imports/" }],
+      notifications: [
+        { name: "Imports", function: importer.arn, events: ["s3:ObjectCreated:*"], filterPrefix: "imports/" },
+      ],
     });
 
     // GPW publishes the day's archive file some time after 18:30 (not there at 18:30 on 2026-10-12, there by 23:27):
@@ -234,7 +293,11 @@ export default $config({
     });
     // Coupon periods of corporate bonds (obligacje.pl): new periods and the current rate where none is stored.
     new sst.aws.CronV2("Coupons", {
-      function: { ...defaults, handler: "packages/jobs/src/handlers/coupons.handler", link: [...link, market, valuationQueue] },
+      function: {
+        ...defaults,
+        handler: "packages/jobs/src/handlers/coupons.handler",
+        link: [...link, market, valuationQueue],
+      },
       schedule: JOBS.coupons.schedules.Coupons,
       timezone: WARSAW,
       retries: 2,
@@ -242,7 +305,11 @@ export default $config({
     // Foreign government bonds at IBKR (composite venue FOREIGN-MIX): the day's close in Frankfurt (trading ends 17:30)
     // before the 22:30 valuation; IBKR's marks (EodIbkr, next morning) fill the days without one.
     new sst.aws.CronV2("EodBonds", {
-      function: { ...defaults, handler: "packages/jobs/src/handlers/eodBonds.handler", link: [...link, market, valuationQueue] },
+      function: {
+        ...defaults,
+        handler: "packages/jobs/src/handlers/eodBonds.handler",
+        link: [...link, market, valuationQueue],
+      },
       schedule: JOBS["eod-bonds"].schedules.EodBonds,
       timezone: WARSAW,
       retries: 2,
@@ -251,7 +318,12 @@ export default $config({
     // valuation. Not on int (no token).
     if (ibkrFlex)
       new sst.aws.CronV2("EodIbkr", {
-        function: { ...defaults, handler: "packages/jobs/src/handlers/eodIbkr.handler", link: [...link, market, valuationQueue, ibkrFlex], environment: ibkrEnv },
+        function: {
+          ...defaults,
+          handler: "packages/jobs/src/handlers/eodIbkr.handler",
+          link: [...link, market, valuationQueue, ibkrFlex],
+          environment: ibkrEnv,
+        },
         schedule: JOBS["eod-ibkr"].schedules.EodIbkr,
         timezone: WARSAW,
         retries: 2,
@@ -273,17 +345,36 @@ export default $config({
     // Data quality (gaps, stale prices, jumps, bond prices out of range) of what's held, after the morning rechecks;
     // reads the latest snapshot for what's held, and the Catalyst bonds' sessions (days without a trade aren't gaps).
     new sst.aws.CronV2("Quality", {
-      function: { ...defaults, handler: "packages/jobs/src/handlers/quality.handler", link: [...link, market, holdings], ...catalyst.sessionsReader },
+      function: {
+        ...defaults,
+        handler: "packages/jobs/src/handlers/quality.handler",
+        link: [...link, market, holdings],
+        ...catalyst.sessionsReader,
+      },
       schedule: JOBS.quality.schedules.Quality,
       timezone: WARSAW,
       retries: 2,
     });
     // NBP table A is published around 12:00 on business days; the afternoon run catches a late table.
-    new sst.aws.CronV2("FxNoon", { function: fx.arn, schedule: JOBS.fx.schedules.FxNoon, timezone: WARSAW, retries: 2 });
-    new sst.aws.CronV2("FxAfternoon", { function: fx.arn, schedule: JOBS.fx.schedules.FxAfternoon, timezone: WARSAW, retries: 2 });
+    new sst.aws.CronV2("FxNoon", {
+      function: fx.arn,
+      schedule: JOBS.fx.schedules.FxNoon,
+      timezone: WARSAW,
+      retries: 2,
+    });
+    new sst.aws.CronV2("FxAfternoon", {
+      function: fx.arn,
+      schedule: JOBS.fx.schedules.FxAfternoon,
+      timezone: WARSAW,
+      retries: 2,
+    });
     new sst.aws.CronV2("Monthly", {
       // Revalues when the Ministry publishes new retail-bond rates.
-      function: { ...defaults, handler: "packages/jobs/src/handlers/monthly.handler", link: [...link, market, valuationQueue] },
+      function: {
+        ...defaults,
+        handler: "packages/jobs/src/handlers/monthly.handler",
+        link: [...link, market, valuationQueue],
+      },
       schedule: JOBS.monthly.schedules.Monthly,
       timezone: WARSAW,
       retries: 2,
@@ -291,15 +382,28 @@ export default $config({
     // Backup of accounts, instruments, hand-entered prices, transactions and notes (the data that exists nowhere else) to
     // exports/<date>/ in the bucket, in the import formats.
     new sst.aws.CronV2("Export", {
-      function: { ...defaults, handler: "packages/jobs/src/handlers/export.handler", link: [...link, market, transactions, backups] },
+      function: {
+        ...defaults,
+        handler: "packages/jobs/src/handlers/export.handler",
+        link: [...link, market, transactions, backups],
+      },
       schedule: JOBS.export.schedules.Export,
       timezone: WARSAW,
       retries: 2,
     });
     // Watchdog (jobs/lib/watchdog.ts): runs that timed out, jobs that stopped running, price jobs writing nothing.
     // Every day, after the morning runs; its problems are e-mailed by runJob, and the alarm below notices if it stops.
-    const watchdog = new sst.aws.Function("Watchdog", { ...defaults, handler: "packages/jobs/src/handlers/watchdog.handler", ...catalyst.jobRunsReader });
-    new sst.aws.CronV2("WatchdogDaily", { function: watchdog.arn, schedule: JOBS.watchdog.schedules.WatchdogDaily, timezone: WARSAW, retries: 2 });
+    const watchdog = new sst.aws.Function("Watchdog", {
+      ...defaults,
+      handler: "packages/jobs/src/handlers/watchdog.handler",
+      ...catalyst.jobRunsReader,
+    });
+    new sst.aws.CronV2("WatchdogDaily", {
+      function: watchdog.arn,
+      schedule: JOBS.watchdog.schedules.WatchdogDaily,
+      timezone: WARSAW,
+      retries: 2,
+    });
     if (alerts)
       new aws.cloudwatch.MetricAlarm("WatchdogSilent", {
         // Named for the deploy role, which may only manage alarms named portfolio-tracker-* (or the older Valuation*).
@@ -319,9 +423,17 @@ export default $config({
         treatMissingData: "breaching",
       });
 
-    new sst.aws.CronV2("ValuationEvening", { function: valuation.arn, schedule: JOBS.valuation.schedules.ValuationEvening, timezone: WARSAW });
+    new sst.aws.CronV2("ValuationEvening", {
+      function: valuation.arn,
+      schedule: JOBS.valuation.schedules.ValuationEvening,
+      timezone: WARSAW,
+    });
     // Mornings Tuesday to Sunday: the weekend's days get a point too (no Sunday run left 2026-10-25 without one, a dip to 0 in the position charts).
-    new sst.aws.CronV2("ValuationMorning", { function: valuation.arn, schedule: JOBS.valuation.schedules.ValuationMorning, timezone: WARSAW });
+    new sst.aws.CronV2("ValuationMorning", {
+      function: valuation.arn,
+      schedule: JOBS.valuation.schedules.ValuationMorning,
+      timezone: WARSAW,
+    });
 
     // --- auth ----------------------------------------------------------------------------------
     // One domain per stage: the site at "/", the API at "/api/*" (same origin, one certificate).
@@ -342,7 +454,11 @@ export default $config({
           args.allowedOauthScopes = [];
           args.callbackUrls = [];
           args.supportedIdentityProviders = ["COGNITO"];
-          args.explicitAuthFlows = ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH", ...(testing ? ["ALLOW_USER_PASSWORD_AUTH"] : [])];
+          args.explicitAuthFlows = [
+            "ALLOW_USER_SRP_AUTH",
+            "ALLOW_REFRESH_TOKEN_AUTH",
+            ...(testing ? ["ALLOW_USER_PASSWORD_AUTH"] : []),
+          ];
           args.preventUserExistenceErrors = "ENABLED";
           args.enableTokenRevocation = true;
           args.accessTokenValidity = 1;
@@ -363,7 +479,11 @@ export default $config({
     // The site calls the API on its own origin (/api through the Router); only `sst dev` (localhost) and the E2E tests
     // against the local dev server call API Gateway cross-origin, never on prod.
     const api = new sst.aws.ApiGatewayV2("Api", {
-      cors: { allowOrigins: [`https://${domain}`, ...(testing ? ["http://localhost:5173"] : [])], allowHeaders: ["authorization", "content-type", "x-if-none-match"], exposeHeaders: ["etag"] },
+      cors: {
+        allowOrigins: [`https://${domain}`, ...(testing ? ["http://localhost:5173"] : [])],
+        allowHeaders: ["authorization", "content-type", "x-if-none-match"],
+        exposeHeaders: ["etag"],
+      },
       // A ceiling per route (the account's default is 10,000 requests/s): bounds what a flood can cost, mainly on the
       // feed, the one route without a login. The app's own bursts (a view's few requests, the E2E tests) stay well below.
       transform: {
@@ -401,7 +521,9 @@ export default $config({
     // The spreadsheet feed (IMPORTDATA can't log in): its own token instead of Cognito, checked by the function. Not
     // linked, since a link grants every action on a table: it reads the transactions (GSI1) and FX rates, and may only
     // write `lastUsedAt` into the token's own item (docs/ui.md, "Cash flows"; nfr-analysis.md, "Security").
-    const sameKey = (key: string) => [{ test: "ForAllValues:StringLike", variable: "dynamodb:LeadingKeys", values: [key] }];
+    const sameKey = (key: string) => [
+      { test: "ForAllValues:StringLike", variable: "dynamodb:LeadingKeys", values: [key] },
+    ];
     api.route("GET /feeds/cash-flows.csv", {
       ...defaults,
       handler: "packages/jobs/src/handlers/feed.handler",
@@ -410,7 +532,11 @@ export default $config({
       environment: { MARKET_TABLE: market.name, TRANSACTIONS_TABLE: transactions.name },
       permissions: [
         { actions: ["dynamodb:Query"], resources: [$interpolate`${transactions.arn}/index/GSI1`] },
-        { actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"], resources: [transactions.arn], conditions: sameKey("SETTING#feedToken") },
+        {
+          actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+          resources: [transactions.arn],
+          conditions: sameKey("SETTING#feedToken"),
+        },
         { actions: ["dynamodb:Query"], resources: [market.arn], conditions: sameKey("FX#*") },
       ],
     });
@@ -441,14 +567,27 @@ export default $config({
         frameOptions: { override: true, frameOption: "DENY" },
         referrerPolicy: { override: true, referrerPolicy: "no-referrer" },
       },
-      customHeadersConfig: { items: [{ header: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()", override: true }] },
+      customHeadersConfig: {
+        items: [
+          {
+            header: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), payment=()",
+            override: true,
+          },
+        ],
+      },
     });
     const router = new sst.aws.Router("Router", {
       domain,
       transform: {
         cdn: (args) => {
-          args.defaultCacheBehavior = $resolve([args.defaultCacheBehavior, securityHeaders.id]).apply(([b, id]) => ({ ...b, responseHeadersPolicyId: id }));
-          args.orderedCacheBehaviors = $resolve([args.orderedCacheBehaviors ?? [], securityHeaders.id]).apply(([bs, id]) => bs.map((b) => ({ ...b, responseHeadersPolicyId: id })));
+          args.defaultCacheBehavior = $resolve([args.defaultCacheBehavior, securityHeaders.id]).apply(([b, id]) => ({
+            ...b,
+            responseHeadersPolicyId: id,
+          }));
+          args.orderedCacheBehaviors = $resolve([args.orderedCacheBehaviors ?? [], securityHeaders.id]).apply(
+            ([bs, id]) => bs.map((b) => ({ ...b, responseHeadersPolicyId: id })),
+          );
         },
       },
     });

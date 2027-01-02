@@ -30,9 +30,24 @@ export interface YahooBar {
 interface ChartResponse {
   chart: {
     result?: {
-      meta: { symbol: string; currency: string; exchangeName: string; exchangeTimezoneName: string; gmtoffset: number; regularMarketTime?: number };
+      meta: {
+        symbol: string;
+        currency: string;
+        exchangeName: string;
+        exchangeTimezoneName: string;
+        gmtoffset: number;
+        regularMarketTime?: number;
+      };
       timestamp?: number[];
-      indicators: { quote: { open?: (number | null)[]; high?: (number | null)[]; low?: (number | null)[]; close: (number | null)[]; volume?: (number | null)[] }[] };
+      indicators: {
+        quote: {
+          open?: (number | null)[];
+          high?: (number | null)[];
+          low?: (number | null)[];
+          close: (number | null)[];
+          volume?: (number | null)[];
+        }[];
+      };
     }[];
     error?: { code: string; description: string } | null;
   };
@@ -43,19 +58,34 @@ export function parseYahooChart(json: ChartResponse): YahooDaily {
   const r = json.chart.result?.[0];
   if (!r) throw new Error(`Yahoo: ${json.chart.error?.description ?? "empty result"}`);
   const pence = r.meta.currency === "GBp";
-  const px = (v: number | null | undefined) => (v === null || v === undefined ? null : Number((pence ? v / 100 : v).toFixed(4)));
+  const px = (v: number | null | undefined) =>
+    v === null || v === undefined ? null : Number((pence ? v / 100 : v).toFixed(4));
   const q = r.indicators.quote[0];
   const closes: YahooBar[] = [];
   (r.timestamp ?? []).forEach((t, i) => {
     const close = px(q?.close[i]);
     if (close === null) return;
     const date = new Date((t + r.meta.gmtoffset) * 1000).toISOString().slice(0, 10);
-    const bar = { date, open: px(q?.open?.[i]), high: px(q?.high?.[i]), low: px(q?.low?.[i]), close, volume: q?.volume?.[i] ?? 0 };
+    const bar = {
+      date,
+      open: px(q?.open?.[i]),
+      high: px(q?.high?.[i]),
+      low: px(q?.low?.[i]),
+      close,
+      volume: q?.volume?.[i] ?? 0,
+    };
     if (closes.at(-1)?.date === date) closes[closes.length - 1] = bar;
     else closes.push(bar);
   });
   const lastTime = r.meta.regularMarketTime ? new Date(r.meta.regularMarketTime * 1000).toISOString() : undefined;
-  return { symbol: r.meta.symbol, currency: pence ? "GBP" : r.meta.currency, exchange: r.meta.exchangeName, timezone: r.meta.exchangeTimezoneName, ...(lastTime ? { lastTime } : {}), closes };
+  return {
+    symbol: r.meta.symbol,
+    currency: pence ? "GBP" : r.meta.currency,
+    exchange: r.meta.exchangeName,
+    timezone: r.meta.exchangeTimezoneName,
+    ...(lastTime ? { lastTime } : {}),
+    closes,
+  };
 }
 
 /** Daily closes between two ISO dates (inclusive). */

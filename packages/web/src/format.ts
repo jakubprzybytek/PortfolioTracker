@@ -18,15 +18,29 @@ export const fmtMoney = (v: number | null | undefined, currency: string): string
   return `${f.format(v)} ${currency}`;
 };
 export const fmtNum = (v: number | null | undefined, digits = 2): string =>
-  v === null || v === undefined ? "–" : new Intl.NumberFormat("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits, ...always }).format(v);
-export const fmtPct = (v: number | null | undefined): string => (v === null || v === undefined ? "–" : `${pct.format(v)}%`);
+  v === null || v === undefined
+    ? "–"
+    : new Intl.NumberFormat("pl-PL", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+        ...always,
+      }).format(v);
+export const fmtPct = (v: number | null | undefined): string =>
+  v === null || v === undefined ? "–" : `${pct.format(v)}%`;
 /** Short axis labels for narrow charts: 950, 12,5k, 57k, 1,6M (no space: the chart would wrap the label there). */
 export const fmtCompact = (v: number): string => {
   const a = Math.abs(v);
-  return a >= 1e6 ? `${fmtNum(v / 1e6, 1)}M` : a >= 1e4 ? `${fmtNum(v / 1e3, 0)}k` : a >= 1e3 ? `${fmtNum(v / 1e3, 1)}k` : fmtNum(v, 0);
+  return a >= 1e6
+    ? `${fmtNum(v / 1e6, 1)}M`
+    : a >= 1e4
+      ? `${fmtNum(v / 1e3, 0)}k`
+      : a >= 1e3
+        ? `${fmtNum(v / 1e3, 1)}k`
+        : fmtNum(v, 0);
 };
 export const fmtInt = (v: number | null | undefined): string => (v === null || v === undefined ? "–" : num.format(v));
-export const signClass = (v: number | null | undefined): string => (v === null || v === undefined || v === 0 ? "" : v > 0 ? "pos" : "neg");
+export const signClass = (v: number | null | undefined): string =>
+  v === null || v === undefined || v === 0 ? "" : v > 0 ? "pos" : "neg";
 
 export function addDays(date: string, days: number): string {
   const d = new Date(date + "T00:00:00Z");
@@ -92,7 +106,14 @@ const warsawTime = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw",
 /** Time of day in Warsaw, e.g. "13:38". */
 export const fmtTime = (iso: string): string => warsawTime.format(new Date(iso));
 
-const warsawDateTime = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+const warsawDateTime = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Warsaw",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 /** A moment as Warsaw's date and time: "2026-11-08 11:00". */
 export const fmtDateTime = (iso: string): string => warsawDateTime.format(new Date(iso));
 
@@ -107,11 +128,18 @@ export function priceAge(date: string | null, time: string | undefined, newest: 
   return date.slice(0, 4) === newest.slice(0, 4) ? shortDate.format(d) : shortDateYear.format(d);
 }
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const shortDateYear = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const shortDateYear = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
 /** Tooltip for a price's age. */
 export function priceAgeTitle(date: string | null, time: string | undefined): string {
   if (!date) return "";
-  return time ? `Last price at ${fmtTime(time)} on ${date}, fetched during the day ("Refresh"); the day's close replaces it in the evening` : `Price of ${date}`;
+  return time
+    ? `Last price at ${fmtTime(time)} on ${date}, fetched during the day ("Refresh"); the day's close replaces it in the evening`
+    : `Price of ${date}`;
 }
 
 export const parseNum = (s: string): number | undefined => {

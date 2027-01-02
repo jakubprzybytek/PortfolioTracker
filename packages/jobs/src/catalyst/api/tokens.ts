@@ -5,8 +5,15 @@ import { AGENT_TOKENS_SETTING, type AgentToken, allTokens, LEGACY_AGENT_TOKEN_SE
 import { catalystRepo } from "../context.ts";
 
 /** The agent's tokens in force: the list, and the single token of before while it's in its own setting (agentTokens.ts). */
-export async function agentTokens(): Promise<{ list: AgentToken[] | null; legacy: FeedToken | null; all: AgentToken[] }> {
-  const [list, legacy] = await Promise.all([catalystRepo.getSetting<AgentToken[] | null>(AGENT_TOKENS_SETTING), catalystRepo.getSetting<FeedToken | null>(LEGACY_AGENT_TOKEN_SETTING)]);
+export async function agentTokens(): Promise<{
+  list: AgentToken[] | null;
+  legacy: FeedToken | null;
+  all: AgentToken[];
+}> {
+  const [list, legacy] = await Promise.all([
+    catalystRepo.getSetting<AgentToken[] | null>(AGENT_TOKENS_SETTING),
+    catalystRepo.getSetting<FeedToken | null>(LEGACY_AGENT_TOKEN_SETTING),
+  ]);
   return { list: list ?? null, legacy: legacy ?? null, all: allTokens(list, legacy) };
 }
 

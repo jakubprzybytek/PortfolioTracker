@@ -8,7 +8,9 @@ describe("findCpiCsvLink", () => {
       <a href="/download/gfx/portalinformacyjny/pl/defaultstronaopisowa/4741/1/1/inny_plik.xlsx">XLSX</a>
       <a onClick="ga('send', 'event', 'Pobranie CSV', 'Click', 'Miesięczne wskaźniki cen towarów i usług konsumpcyjnych od 1982 r. Tablica w formacie CSV');" href="/download/gfx/portalinformacyjny/pl/defaultstronaopisowa/4741/1/1/miesiecznewskaznikicentowarowiuslugkonsumpcyjnychod1982roku_8.csv" title="Miesięczne wskaźniki cen towarów i usług konsumpcyjnych od 1982 r. Tablica w formacie CSV">
         Miesięczne wskaźniki cen towarów i usług konsumpcyjnych od 1982 r. Tablica w formacie CSV</a>`;
-    expect(findCpiCsvLink(html)).toBe("/download/gfx/portalinformacyjny/pl/defaultstronaopisowa/4741/1/1/miesiecznewskaznikicentowarowiuslugkonsumpcyjnychod1982roku_8.csv");
+    expect(findCpiCsvLink(html)).toBe(
+      "/download/gfx/portalinformacyjny/pl/defaultstronaopisowa/4741/1/1/miesiecznewskaznikicentowarowiuslugkonsumpcyjnychod1982roku_8.csv",
+    );
     expect(findCpiCsvLink("<a href='/x'>nothing</a>")).toBeUndefined();
   });
 });
@@ -18,7 +20,17 @@ describe("parseCpiCsv", () => {
   const rows = parseCpiCsv(decodeCpiCsv(readFileSync(new URL("../fixtures/gus-cpi-excerpt.csv", import.meta.url))));
 
   it("reads the previous-month = 100 rows as fractions, oldest first", () => {
-    expect(rows.map((r) => r.month)).toEqual(["2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08"]);
+    expect(rows.map((r) => r.month)).toEqual([
+      "2025-12",
+      "2026-01",
+      "2026-02",
+      "2026-03",
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+    ]);
     // Same values as the MF calculator (WR_k), except January: MF keeps GUS's preliminary 0.006.
     expect(rows.find((r) => r.month === "2026-06")!.wr).toBe(-0.005);
     expect(rows.find((r) => r.month === "2026-07")!.wr).toBe(0.008);
@@ -43,7 +55,9 @@ describe("parseCpiYtdCsv", () => {
 
 describe("parseCpiYoyCsv", () => {
   it("reads the same month of the previous year = 100 rows (12-month inflation), oldest first", () => {
-    const rows = parseCpiYoyCsv(decodeCpiCsv(readFileSync(new URL("../fixtures/gus-cpi-excerpt.csv", import.meta.url))));
+    const rows = parseCpiYoyCsv(
+      decodeCpiCsv(readFileSync(new URL("../fixtures/gus-cpi-excerpt.csv", import.meta.url))),
+    );
     expect(rows[0]!.month).toBe("2025-12");
     expect(rows.at(-1)!.month).toBe("2026-08");
     expect(rows.every((r) => r.value > 95 && r.value < 110)).toBe(true);

@@ -3,7 +3,7 @@
 // the statement once IBKR has generated it (seconds), a status with error 1019 until then.
 // https://www.interactivebrokers.com/campus/ibkr-api-page/flex-web-service/
 
-import { isFlexStatement, parseFlexReply, type IsoDate } from "@portfolio/core";
+import { type IsoDate, isFlexStatement, parseFlexReply } from "@portfolio/core";
 import { Resource } from "sst";
 import { fetchSource } from "./http.ts";
 
@@ -34,17 +34,33 @@ async function get(url: string): Promise<string> {
  * Runs the query for [from, to] (both business days, at most 365 days apart; without them, the query's own period)
  * and returns the statement's XML. The token never appears in an error.
  */
-export async function fetchFlexStatement(opts: { token: string; queryId: string; from?: IsoDate; to?: IsoDate }): Promise<string> {
+export async function fetchFlexStatement(opts: {
+  token: string;
+  queryId: string;
+  from?: IsoDate;
+  to?: IsoDate;
+}): Promise<string> {
   const { token, queryId, from, to } = opts;
   const range = from && to ? `&fd=${compact(from)}&td=${compact(to)}` : "";
   const hide = (s: string) => s.replaceAll(token, "***");
 
-  let reply = parseFlexReply(await get(`${SEND}?t=${encodeURIComponent(token)}&q=${encodeURIComponent(queryId)}&v=3${range}`));
-  for (let attempt = 1; reply.status !== "Success" && RETRY_CODES.has(reply.errorCode ?? "") && attempt <= 3; attempt++) {
+  let reply = parseFlexReply(
+    await get(`${SEND}?t=${encodeURIComponent(token)}&q=${encodeURIComponent(queryId)}&v=3${range}`),
+  );
+  for (
+    let attempt = 1;
+    reply.status !== "Success" && RETRY_CODES.has(reply.errorCode ?? "") && attempt <= 3;
+    attempt++
+  ) {
     await sleep(5_000 * attempt);
-    reply = parseFlexReply(await get(`${SEND}?t=${encodeURIComponent(token)}&q=${encodeURIComponent(queryId)}&v=3${range}`));
+    reply = parseFlexReply(
+      await get(`${SEND}?t=${encodeURIComponent(token)}&q=${encodeURIComponent(queryId)}&v=3${range}`),
+    );
   }
-  if (reply.status !== "Success" || !reply.referenceCode) throw new Error(hide(`IBKR Flex SendRequest: ${reply.errorCode ?? reply.status} ${reply.errorMessage ?? ""}`.trim()));
+  if (reply.status !== "Success" || !reply.referenceCode)
+    throw new Error(
+      hide(`IBKR Flex SendRequest: ${reply.errorCode ?? reply.status} ${reply.errorMessage ?? ""}`.trim()),
+    );
 
   const statementUrl = reply.url ?? SEND.replace("SendRequest", "GetStatement");
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -52,7 +68,10 @@ export async function fetchFlexStatement(opts: { token: string; queryId: string;
     const body = await get(`${statementUrl}?t=${encodeURIComponent(token)}&q=${reply.referenceCode}&v=3`);
     if (isFlexStatement(body)) return body;
     const status = parseFlexReply(body);
-    if (!RETRY_CODES.has(status.errorCode ?? "")) throw new Error(hide(`IBKR Flex GetStatement: ${status.errorCode ?? status.status} ${status.errorMessage ?? ""}`.trim()));
+    if (!RETRY_CODES.has(status.errorCode ?? ""))
+      throw new Error(
+        hide(`IBKR Flex GetStatement: ${status.errorCode ?? status.status} ${status.errorMessage ?? ""}`.trim()),
+      );
   }
   throw new Error("IBKR Flex GetStatement: the statement wasn't ready after ~90 s");
 }

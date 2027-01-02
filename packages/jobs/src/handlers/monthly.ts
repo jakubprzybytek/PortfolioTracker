@@ -1,11 +1,11 @@
 // Monthly job: extend the IZ reference index with the latest GUS CPI m/m (and keep GUS CPI since December and year on year), cross-check the current month's
 // index ratio against the Ministry of Finance page, and refresh the retail-bond rates from the Ministry file.
 
-import { buildReferenceIndex, indexRatioAt, shiftMonth, toReferenceIndex, today } from "@portfolio/core";
+import { buildReferenceIndex, indexRatioAt, shiftMonth, today, toReferenceIndex } from "@portfolio/core";
 import { archiveRaw, repo, runJob } from "../lib/context.ts";
-import { refreshRetailRates } from "./import.ts";
 import { decodeCpiCsv, fetchGusCpiFile, parseCpiCsv, parseCpiYoyCsv, parseCpiYtdCsv } from "../lib/gus.ts";
 import { fetchMfIndexRatios } from "../lib/mfPage.ts";
+import { refreshRetailRates } from "./import.ts";
 
 /**
  * GUS's CPI is kept from here on: the years before (the 1989–90 hyperinflation, 640% a year) would dwarf everything
@@ -84,8 +84,12 @@ export async function handler() {
         notes.push(`${bond.code}: not on the MF page`);
         continue;
       }
-      const mismatches = [...theirs].filter(([date, ratio]) => indexRatioAt(index, bond.terms!.baseRef!, date) !== ratio);
-      notes.push(`${bond.code}: ${theirs.size} MF ratios checked, ${mismatches.length} mismatches${mismatches.length ? " " + JSON.stringify(mismatches.slice(0, 3)) : ""}`);
+      const mismatches = [...theirs].filter(
+        ([date, ratio]) => indexRatioAt(index, bond.terms!.baseRef!, date) !== ratio,
+      );
+      notes.push(
+        `${bond.code}: ${theirs.size} MF ratios checked, ${mismatches.length} mismatches${mismatches.length ? " " + JSON.stringify(mismatches.slice(0, 3)) : ""}`,
+      );
       if (mismatches.length > 0) console.error(`${bond.code}: index ratio mismatch vs MF`, mismatches);
     }
     // 3. Retail bonds: newly published rates (a series' new interest year) and new series → refresh and revalue.

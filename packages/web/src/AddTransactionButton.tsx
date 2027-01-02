@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TX_TYPE_LABELS } from "./format.ts";
-import { TYPE_GROUPS, type TxType } from "./txTypes.ts";
+import { type TxType, TYPE_GROUPS } from "./txTypes.ts";
 import { useNarrow } from "./useNarrow.ts";
 
 // "Add transaction" in the menu frame (docs/ui.md). On a computer a split button: the main part opens the form (Buy),
@@ -27,7 +27,15 @@ export function AddTransactionButton({ onAdd }: { onAdd: (type?: TxType) => void
   if (narrow)
     return (
       <>
-        <button ref={trigger} type="button" className="primary add-tx" onClick={() => setOpen(true)} aria-label="Add transaction" aria-haspopup="dialog" data-testid="tx-add">
+        <button
+          ref={trigger}
+          type="button"
+          className="primary add-tx"
+          onClick={() => setOpen(true)}
+          aria-label="Add transaction"
+          aria-haspopup="dialog"
+          data-testid="tx-add"
+        >
           <span aria-hidden>+</span>
         </button>
         {open && <TypeSheet onPick={pick} onClose={() => close()} />}
@@ -56,7 +64,15 @@ export function AddTransactionButton({ onAdd }: { onAdd: (type?: TxType) => void
 }
 
 /** The computer's menu, under ▾ (in <body>, fixed: the sidebar scrolls and would cut it off). */
-function TypeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (t: TxType) => void; onClose: (refocus?: boolean) => void }) {
+function TypeMenu({
+  anchor,
+  onPick,
+  onClose,
+}: {
+  anchor: HTMLElement;
+  onPick: (t: TxType) => void;
+  onClose: (refocus?: boolean) => void;
+}) {
   const menu = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   useLayoutEffect(() => {
@@ -100,7 +116,15 @@ function TypeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (t
   };
   if (!pos) return null;
   return createPortal(
-    <div ref={menu} className="add-tx-menu" role="menu" aria-label="Transaction type" style={{ top: pos.top, left: pos.left }} onKeyDown={onKeyDown} data-testid="tx-type-menu">
+    <div
+      ref={menu}
+      className="add-tx-menu"
+      role="menu"
+      aria-label="Transaction type"
+      style={{ top: pos.top, left: pos.left }}
+      onKeyDown={onKeyDown}
+      data-testid="tx-type-menu"
+    >
       {TYPE_GROUPS.map((g) => (
         // biome-ignore lint/a11y/useSemanticElements: a group of menu items, not a form fieldset
         <div key={g.label} role="group" aria-label={g.label}>
@@ -108,7 +132,14 @@ function TypeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (t
             {g.label}
           </div>
           {g.types.map((t) => (
-            <button key={t} type="button" role="menuitem" tabIndex={-1} onClick={() => onPick(t)} data-testid={`tx-add-type-${t}`}>
+            <button
+              key={t}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              onClick={() => onPick(t)}
+              data-testid={`tx-add-type-${t}`}
+            >
               {TX_TYPE_LABELS[t] ?? t}
             </button>
           ))}
@@ -136,7 +167,15 @@ function TypeSheet({ onPick, onClose }: { onPick: (t: TxType) => void; onClose: 
         }
       }}
     >
-      <div ref={sheet} tabIndex={-1} className="sheet" role="dialog" aria-modal="true" aria-label="Add a transaction" data-testid="tx-type-sheet">
+      <div
+        ref={sheet}
+        tabIndex={-1}
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Add a transaction"
+        data-testid="tx-type-sheet"
+      >
         <header className="sheet-header">
           <h3>Add a transaction</h3>
           <button type="button" className="chart-panel-close" onClick={onClose} aria-label="Close">
@@ -149,7 +188,13 @@ function TypeSheet({ onPick, onClose }: { onPick: (t: TxType) => void; onClose: 
               <h4 className="sheet-group">{g.label}</h4>
               <div className="type-grid">
                 {g.types.map((t) => (
-                  <button key={t} type="button" className="type-tile" onClick={() => onPick(t)} data-testid={`tx-add-type-${t}`}>
+                  <button
+                    key={t}
+                    type="button"
+                    className="type-tile"
+                    onClick={() => onPick(t)}
+                    data-testid={`tx-add-type-${t}`}
+                  >
                     {TX_TYPE_LABELS[t] ?? t}
                   </button>
                 ))}

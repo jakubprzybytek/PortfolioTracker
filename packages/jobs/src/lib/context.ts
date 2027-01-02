@@ -1,14 +1,14 @@
 // Shared wiring for all handlers: linked resources, the repository and the raw-file archive.
 
-import { Resource } from "sst";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
-import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
 import { randomUUID } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { JobRunStore, Repository, type IsoDate } from "@portfolio/core";
+import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
+import { type IsoDate, JobRunStore, Repository } from "@portfolio/core";
+import { Resource } from "sst";
 import { alertFor, sendAlert } from "./alerts.ts";
-import { jobTable, type JobName, type JobTable } from "./jobs.ts";
+import { type JobName, type JobTable, jobTable } from "./jobs.ts";
 
 // Getters: each function links only the tables it needs, and Resource throws for an unlinked one.
 export const repo = new Repository({
@@ -28,16 +28,25 @@ const s3 = new S3Client({});
 const lambda = new LambdaClient({});
 
 /** Stores an original download under raw/<source>/<yyyy>/<mm>/<dd>/<file>.gz. Nothing reads it back except reprocessing. */
-export async function archiveRaw(source: string, date: IsoDate, fileName: string, content: Uint8Array): Promise<string> {
+export async function archiveRaw(
+  source: string,
+  date: IsoDate,
+  fileName: string,
+  content: Uint8Array,
+): Promise<string> {
   const [y, m, d] = date.split("-");
   const key = `raw/${source}/${y}/${m}/${d}/${fileName}.gz`;
-  await s3.send(new PutObjectCommand({ Bucket: bucketName, Key: key, Body: gzipSync(content), ContentEncoding: "gzip" }));
+  await s3.send(
+    new PutObjectCommand({ Bucket: bucketName, Key: key, Body: gzipSync(content), ContentEncoding: "gzip" }),
+  );
   return key;
 }
 
 /** Fire-and-forget invocation of another function (used to queue a valuation re-run). */
 export async function invokeAsync(functionName: string, payload: object): Promise<void> {
-  await lambda.send(new InvokeCommand({ FunctionName: functionName, InvocationType: "Event", Payload: JSON.stringify(payload) }));
+  await lambda.send(
+    new InvokeCommand({ FunctionName: functionName, InvocationType: "Event", Payload: JSON.stringify(payload) }),
+  );
 }
 
 const sqs = new SQSClient({});
@@ -48,7 +57,14 @@ const sqs = new SQSClient({});
  */
 export async function queueValuation(payload: object): Promise<void> {
   const queueUrl = Resource.ValuationQueue.url;
-  await sqs.send(new SendMessageCommand({ QueueUrl: queueUrl, MessageBody: JSON.stringify(payload), MessageGroupId: "valuation", MessageDeduplicationId: randomUUID() }));
+  await sqs.send(
+    new SendMessageCommand({
+      QueueUrl: queueUrl,
+      MessageBody: JSON.stringify(payload),
+      MessageGroupId: "valuation",
+      MessageDeduplicationId: randomUUID(),
+    }),
+  );
 }
 
 // The store of each table that keeps job runs (jobs.ts, JobTable).
@@ -67,7 +83,10 @@ export const jobRuns = (job: JobName): JobRunStore => jobRunStores[jobTable(job)
  * stays visible, for the watchdog), then the outcome. Rethrows so Lambda retries apply. Logs one JSON line at the
  * start and one at the end.
  */
-export async function runJob<T extends { itemsWritten?: number; idle?: boolean; note?: string }>(job: JobName, body: () => Promise<T>): Promise<T> {
+export async function runJob<T extends { itemsWritten?: number; idle?: boolean; note?: string }>(
+  job: JobName,
+  body: () => Promise<T>,
+): Promise<T> {
   const startedAt = new Date().toISOString();
   // The run before this one decides whether to e-mail (alerts.ts: only when a job starts failing or works again).
   const runs = jobRuns(job);
@@ -78,7 +97,15 @@ export async function runJob<T extends { itemsWritten?: number; idle?: boolean; 
     const result = await body();
     const finishedAt = new Date().toISOString();
     await runs.put({ job, startedAt, finishedAt, status: "ok", ...result });
-    console.log(JSON.stringify({ job, event: "end", status: "ok", ms: Date.parse(finishedAt) - Date.parse(startedAt), ...result }));
+    console.log(
+      JSON.stringify({
+        job,
+        event: "end",
+        status: "ok",
+        ms: Date.parse(finishedAt) - Date.parse(startedAt),
+        ...result,
+      }),
+    );
     const alert = alertFor(job, "ok", previous, result.note);
     if (alert) await sendAlert(alert);
     return result;
@@ -86,7 +113,16 @@ export async function runJob<T extends { itemsWritten?: number; idle?: boolean; 
     const note = String((err as Error).message ?? err);
     const finishedAt = new Date().toISOString();
     await runs.put({ job, startedAt, finishedAt, status: "failed", note });
-    console.error(JSON.stringify({ job, event: "end", status: "failed", ms: Date.parse(finishedAt) - Date.parse(startedAt), note, stack: (err as Error).stack }));
+    console.error(
+      JSON.stringify({
+        job,
+        event: "end",
+        status: "failed",
+        ms: Date.parse(finishedAt) - Date.parse(startedAt),
+        note,
+        stack: (err as Error).stack,
+      }),
+    );
     const alert = alertFor(job, "failed", previous, note);
     if (alert) await sendAlert(alert);
     throw err;

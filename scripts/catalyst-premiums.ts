@@ -6,8 +6,8 @@
 
 import { randomUUID } from "node:crypto";
 import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
-import { Resource } from "sst";
 import type { CatalystMessage } from "@portfolio/core/catalyst/index";
+import { Resource } from "sst";
 
 const args = process.argv.slice(2);
 const i = args.indexOf("--after");
@@ -17,6 +17,13 @@ const message: CatalystMessage = { kind: "premiums", ...(after ? { after } : {})
 console.log(after ? `the bonds after ${after}, then the index` : "the curves, every bond, then the index");
 if (args.includes("--dry-run")) console.log(JSON.stringify(message));
 else {
-  await new SQSClient({}).send(new SendMessageCommand({ QueueUrl: Resource.CatalystQueue.url, MessageBody: JSON.stringify(message), MessageGroupId: "catalyst", MessageDeduplicationId: randomUUID() }));
+  await new SQSClient({}).send(
+    new SendMessageCommand({
+      QueueUrl: Resource.CatalystQueue.url,
+      MessageBody: JSON.stringify(message),
+      MessageGroupId: "catalyst",
+      MessageDeduplicationId: randomUUID(),
+    }),
+  );
   console.log(`queued on ${Resource.CatalystQueue.url}`);
 }

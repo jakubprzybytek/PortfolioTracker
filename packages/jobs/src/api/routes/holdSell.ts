@@ -1,6 +1,18 @@
 // Buy, hold or sell, and the payments coming up (the same projection).
 
-import { buyHoldOrSell, DEFAULT_ASSUMPTIONS, type HoldSellAssumptions, HoldSellAssumptionsInput, type HoldSellInput, nbpRateFromOffers, retailOffers, type RetailTerms, today, toReferenceIndex, upcomingPayments } from "@portfolio/core";
+import {
+  buyHoldOrSell,
+  DEFAULT_ASSUMPTIONS,
+  type HoldSellAssumptions,
+  HoldSellAssumptionsInput,
+  type HoldSellInput,
+  nbpRateFromOffers,
+  type RetailTerms,
+  retailOffers,
+  today,
+  toReferenceIndex,
+  upcomingPayments,
+} from "@portfolio/core";
 import { repo } from "../../lib/context.ts";
 import { periodOf } from "../data.ts";
 import { bodyOf, issuesOf, json, type Routes } from "../http.ts";
@@ -19,7 +31,13 @@ const retailOffersOn = (day: string): Promise<RetailTerms[]> =>
 
 /** What Buy, hold or sell and "Coming up" start from: the latest holdings, their terms, the offers and the assumptions. */
 async function holdSellInput() {
-  const [snap, instruments, txs, refIndex, saved] = await Promise.all([repo.getSnapshot("LATEST"), repo.listInstruments(), repo.listTransactions(), repo.listReferenceIndex(), repo.getSetting<HoldSellAssumptions>(HOLD_SELL_SETTING)]);
+  const [snap, instruments, txs, refIndex, saved] = await Promise.all([
+    repo.getSnapshot("LATEST"),
+    repo.listInstruments(),
+    repo.listTransactions(),
+    repo.listReferenceIndex(),
+    repo.getSetting<HoldSellAssumptions>(HOLD_SELL_SETTING),
+  ]);
   if (!snap) return undefined;
   const offers = await retailOffersOn(snap.date);
   // The NBP reference rate by default: the ROR on offer pays it (+ its margin) from its second month.
@@ -54,7 +72,15 @@ export const holdSellRoutes = {
       assumptions: input.assumptions,
       defaults,
       saved,
-      offers: input.offers.map((o) => ({ series: o.series, kind: o.kind, termMonths: o.termMonths, firstRate: o.rates[0] ?? null, margin: o.margin ?? null, saleStart: o.saleStart, saleEnd: o.saleEnd })),
+      offers: input.offers.map((o) => ({
+        series: o.series,
+        kind: o.kind,
+        termMonths: o.termMonths,
+        firstRate: o.rates[0] ?? null,
+        margin: o.margin ?? null,
+        saleStart: o.saleStart,
+        saleEnd: o.saleEnd,
+      })),
       ...result,
     });
   },

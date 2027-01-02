@@ -1,11 +1,21 @@
 // An "i" in a circle that explains what it sits next to (a column's heading). It opens on hover, on focus and on a
 // tap (phones have no hover), above everything: a table's sticky header would clip it. `more`: a Wiki article's slug,
 // linked at the end ("More →"); the pointer can move onto the explanation to reach it.
-import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { type ReactNode, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HeaderCopy, InSortTh } from "./SortTh.tsx";
 
-export function InfoTip({ label, children, testId, more }: { label: string; children: ReactNode; testId?: string; more?: string }) {
+export function InfoTip({
+  label,
+  children,
+  testId,
+  more,
+}: {
+  label: string;
+  children: ReactNode;
+  testId?: string;
+  more?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
@@ -21,7 +31,10 @@ export function InfoTip({ label, children, testId, more }: { label: string; chil
     const r = button.current?.getBoundingClientRect();
     if (!r) return;
     const width = Math.min(320, window.innerWidth - 16);
-    setAt({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - 8)) });
+    setAt({
+      top: r.bottom + 6,
+      left: Math.max(8, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - 8)),
+    });
     setOpen(true);
   };
   const hide = useCallback(() => {
@@ -32,7 +45,8 @@ export function InfoTip({ label, children, testId, more }: { label: string; chil
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
-    const onDown = (e: Event) => !button.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node) && hide();
+    const onDown = (e: Event) =>
+      !button.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node) && hide();
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
     window.addEventListener("scroll", hide, true);
@@ -95,7 +109,13 @@ export function InfoTip({ label, children, testId, more }: { label: string; chil
             {more && (
               <>
                 {" "}
-                <a className="info-tip-more" href={`#/wiki?page=${more}`} onClick={hide} onBlur={(e) => e.relatedTarget !== button.current && hide()} data-testid={testId ? `${testId}-more` : undefined}>
+                <a
+                  className="info-tip-more"
+                  href={`#/wiki?page=${more}`}
+                  onClick={hide}
+                  onBlur={(e) => e.relatedTarget !== button.current && hide()}
+                  data-testid={testId ? `${testId}-more` : undefined}
+                >
                   More →
                 </a>
               </>

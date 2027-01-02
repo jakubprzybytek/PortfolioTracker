@@ -3,9 +3,9 @@
 // stage's access groups (checked here). The one route without a login, the spreadsheet feed, is a function of its own
 // (feed.ts).
 
-import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 } from "aws-lambda";
 import { createHash } from "node:crypto";
 import { addDays, today } from "@portfolio/core";
+import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 } from "aws-lambda";
 import { BadRequest, dateParam, ISIN, json, type Route } from "../api/http.ts";
 import type { RouteKey } from "../api/routeKeys.ts";
 import { cashFlowsRoutes } from "../api/routes/cashFlows.ts";
@@ -51,7 +51,8 @@ const ROUTES: Record<RouteKey, Route> = {
 export async function handler(event: APIGatewayProxyEventV2WithJWTAuthorizer): Promise<APIGatewayProxyResultV2> {
   const res = (await respond(event)) as Exclude<APIGatewayProxyResultV2, string>;
   const headers = { ...res.headers, "cache-control": "private, no-cache" };
-  if (event.requestContext.http.method !== "GET" || res.statusCode !== 200 || typeof res.body !== "string") return { ...res, headers };
+  if (event.requestContext.http.method !== "GET" || res.statusCode !== 200 || typeof res.body !== "string")
+    return { ...res, headers };
   const etag = `"${createHash("sha256").update(res.body).digest("base64url").slice(0, 27)}"`;
   // CloudFront compresses the answer and makes the ETag weak (W/"…"), which the browser sends back as it is.
   const asked = [event.headers["if-none-match"], event.headers["x-if-none-match"]]
@@ -62,7 +63,8 @@ export async function handler(event: APIGatewayProxyEventV2WithJWTAuthorizer): P
 }
 
 async function respond(event: APIGatewayProxyEventV2WithJWTAuthorizer): Promise<APIGatewayProxyResultV2> {
-  if (!hasAnyGroup(event.requestContext.authorizer?.jwt?.claims, ACCESS_GROUPS)) return json(403, { error: "This account has no access" });
+  if (!hasAnyGroup(event.requestContext.authorizer?.jwt?.claims, ACCESS_GROUPS))
+    return json(403, { error: "This account has no access" });
   const route = event.routeKey; // e.g. "GET /holdings"
   const q = event.queryStringParameters ?? {};
   const isin = event.pathParameters?.["isin"];

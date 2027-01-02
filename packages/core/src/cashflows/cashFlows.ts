@@ -2,9 +2,9 @@
 // balance, in PLN at the NBP rate of the day before (as net deposits). Shown in the app's Cash flows view and served
 // as CSV to a spreadsheet (GET /feeds/cash-flows.csv, IMPORTDATA), in the layout of the tab's summary (B1:O11).
 
-import type { TransactionItem } from "../db/items.ts";
 import { round2 } from "../bonds/izIndex.ts";
-import { toPlnD1, type FxHistory } from "../valuation/fx.ts";
+import type { TransactionItem } from "../db/items.ts";
+import { type FxHistory, toPlnD1 } from "../valuation/fx.ts";
 
 /** Twelve months, January first. */
 export type Months = number[];
@@ -79,7 +79,12 @@ export function cashFlows(transactions: TransactionItem[], year: number, fx?: Fx
   }
   const byYear = [...inYear.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([y, e]) => ({ year: y, deposits: round2(e.deposits), withdrawals: round2(e.withdrawals), net: round2(e.deposits - e.withdrawals) }));
+    .map(([y, e]) => ({
+      year: y,
+      deposits: round2(e.deposits),
+      withdrawals: round2(e.withdrawals),
+      net: round2(e.deposits - e.withdrawals),
+    }));
   const accounts = names.map((account): AccountCashFlows => {
     const deposits = zeros();
     const withdrawals = zeros();
@@ -106,7 +111,20 @@ export function cashFlows(transactions: TransactionItem[], year: number, fx?: Fx
   return { year, accounts, total, years, byYear, ...(missing.length ? { missingRates: missing } : {}) };
 }
 
-const MONTHS_PL = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
+const MONTHS_PL = [
+  "styczeń",
+  "luty",
+  "marzec",
+  "kwiecień",
+  "maj",
+  "czerwiec",
+  "lipiec",
+  "sierpień",
+  "wrzesień",
+  "październik",
+  "listopad",
+  "grudzień",
+];
 
 const csvField = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 const csvNumber = (v: number) => String(round2(v));

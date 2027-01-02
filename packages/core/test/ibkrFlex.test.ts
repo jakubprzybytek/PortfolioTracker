@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ibkrPrices, isFlexStatement, parseFlexReply, parseFlexStatement, tradeDayPrices } from "../src/prices/ibkrFlex.ts";
+import {
+  ibkrPrices,
+  isFlexStatement,
+  parseFlexReply,
+  parseFlexStatement,
+  tradeDayPrices,
+} from "../src/prices/ibkrFlex.ts";
 
 // The shape of a real reply (Activity Flex Query: Open Positions + Prior Period Positions, XML); made-up account.
 const STATEMENT = `<FlexQueryResponse queryName="Positions" type="AF">
@@ -33,7 +39,8 @@ describe("parseFlexReply", () => {
   });
 
   it("reads an error (statement not ready yet)", () => {
-    const xml = "<FlexStatementResponse><Status>Warn</Status><ErrorCode>1019</ErrorCode><ErrorMessage>Statement generation in progress. Please try again shortly.</ErrorMessage></FlexStatementResponse>";
+    const xml =
+      "<FlexStatementResponse><Status>Warn</Status><ErrorCode>1019</ErrorCode><ErrorMessage>Statement generation in progress. Please try again shortly.</ErrorMessage></FlexStatementResponse>";
     expect(parseFlexReply(xml)).toMatchObject({ status: "Warn", errorCode: "1019" });
     expect(isFlexStatement(xml)).toBe(false);
   });
@@ -45,7 +52,13 @@ describe("parseFlexStatement", () => {
     expect(s.from).toBe("2026-10-15");
     expect(s.to).toBe("2026-10-16");
     expect(s.open).toHaveLength(2);
-    expect(s.open[1]).toMatchObject({ isin: "US912797WJ22", assetCategory: "BILL", quantity: 22000, markPrice: 95.930752, accruedInterest: null });
+    expect(s.open[1]).toMatchObject({
+      isin: "US912797WJ22",
+      assetCategory: "BILL",
+      quantity: 22000,
+      markPrice: 95.930752,
+      accruedInterest: null,
+    });
     expect(s.open[0]!.accruedInterest).toBe(0);
     expect(s.prices.map((p) => [p.isin, p.date, p.price])).toEqual([
       ["US912797WJ22", "2026-10-15", 95.870651],
@@ -54,7 +67,9 @@ describe("parseFlexStatement", () => {
   });
 
   it("refuses a status reply", () => {
-    expect(() => parseFlexStatement("<FlexStatementResponse><Status>Fail</Status></FlexStatementResponse>")).toThrow(/not a statement/);
+    expect(() => parseFlexStatement("<FlexStatementResponse><Status>Fail</Status></FlexStatementResponse>")).toThrow(
+      /not a statement/,
+    );
   });
 });
 
@@ -73,15 +88,25 @@ describe("ibkrPrices", () => {
   });
 
   it("refuses a price in another currency", () => {
-    expect(() => ibkrPrices({ ...bill, currency: "EUR" }, parseFlexStatement(STATEMENT), "now")).toThrow(/priced in USD/);
+    expect(() => ibkrPrices({ ...bill, currency: "EUR" }, parseFlexStatement(STATEMENT), "now")).toThrow(
+      /priced in USD/,
+    );
   });
 });
 
 describe("tradeDayPrices", () => {
-  const inst = { ...bill, pricePath: [{ date: "2026-10-14", price: 95.8046667 }, { date: "2027-09-30", price: 100 }] };
+  const inst = {
+    ...bill,
+    pricePath: [
+      { date: "2026-10-14", price: 95.8046667 },
+      { date: "2027-09-30", price: 100 },
+    ],
+  };
 
   it("prices the trade day before IBKR's first price at the trade price", () => {
-    expect(tradeDayPrices(inst, "2026-10-15", "now").map((i) => [i.date, i.close, i.source])).toEqual([["2026-10-14", 95.8046667, "trade"]]);
+    expect(tradeDayPrices(inst, "2026-10-15", "now").map((i) => [i.date, i.close, i.source])).toEqual([
+      ["2026-10-14", 95.8046667, "trade"],
+    ]);
   });
 
   it("adds nothing when IBKR has the trade day, or no price at all", () => {

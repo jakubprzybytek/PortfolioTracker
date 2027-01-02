@@ -1,6 +1,14 @@
 // The latest valuation: positions, accounts, and a position over time.
 
-import { accountSummaries, closedPositions, type InstrumentLabels, positionFlows, positionsAt, today, withZeroGaps } from "@portfolio/core";
+import {
+  accountSummaries,
+  closedPositions,
+  type InstrumentLabels,
+  positionFlows,
+  positionsAt,
+  today,
+  withZeroGaps,
+} from "@portfolio/core";
 import { repo } from "../../lib/context.ts";
 import { fxHistoryOf } from "../data.ts";
 import { accountParam, ISIN, json, type Routes } from "../http.ts";
@@ -10,12 +18,18 @@ export const holdingsRoutes = {
     // `flows`: each position's own cash flows to the snapshot's day (PLN, NBP D-1), for the XIRR of any row or group.
     // `?closed=1`: also the positions held no more (`closed`: realised gain, coupons, open and close dates).
     // `labels`: what's set by hand on an instrument and a snapshot doesn't carry (country, issuer), for the treemap.
-    const [snap, txs, instruments] = await Promise.all([repo.getSnapshot("LATEST"), repo.listTransactions(), repo.listInstruments()]);
+    const [snap, txs, instruments] = await Promise.all([
+      repo.getSnapshot("LATEST"),
+      repo.listTransactions(),
+      repo.listInstruments(),
+    ]);
     if (!snap) return json(404, { error: "No valuation yet" });
     const fx = await fxHistoryOf(txs, today());
     const flows = positionFlows(txs, snap.date, fx);
     const labels: Record<string, InstrumentLabels> = {};
-    for (const i of instruments) if (i.country || i.issuer) labels[i.isin] = { ...(i.country ? { country: i.country } : {}), ...(i.issuer ? { issuer: i.issuer } : {}) };
+    for (const i of instruments)
+      if (i.country || i.issuer)
+        labels[i.isin] = { ...(i.country ? { country: i.country } : {}), ...(i.issuer ? { issuer: i.issuer } : {}) };
     if (q["closed"] !== "1") return json(200, { ...snap, flows, labels });
     const positions = positionsAt(txs, today(), fx);
     return json(200, { ...snap, flows, labels, closed: closedPositions(positions.values(), instruments) });
@@ -27,8 +41,15 @@ export const holdingsRoutes = {
     if (!id || !ISIN.test(id)) return json(400, { error: "Invalid ISIN" });
     // Held nowhere now (a closed position): every account that traded it.
     const account = accountParam(q);
-    let accounts = account ? [account] : [...new Set(((await repo.getSnapshot("LATEST"))?.holdings ?? []).filter((h) => h.isin === id).map((h) => h.account))];
-    if (accounts.length === 0) accounts = [...new Set((await repo.listTransactions()).filter((t) => t.isin === id).map((t) => t.account))];
+    let accounts = account
+      ? [account]
+      : [
+          ...new Set(
+            ((await repo.getSnapshot("LATEST"))?.holdings ?? []).filter((h) => h.isin === id).map((h) => h.account),
+          ),
+        ];
+    if (accounts.length === 0)
+      accounts = [...new Set((await repo.listTransactions()).filter((t) => t.isin === id).map((t) => t.account))];
     const byDate = new Map<string, { date: string; value: number; cost: number; quantity: number }>();
     for (const a of accounts)
       for (const d of await repo.queryPositionDays(a, id, from, to)) {
@@ -46,7 +67,11 @@ export const holdingsRoutes = {
     const [snap, txs] = await Promise.all([repo.getSnapshot("LATEST"), repo.listTransactions()]);
     if (!snap) return json(404, { error: "No valuation yet" });
     // Money in other currencies counts at NBP rates (the day before each transaction; base currencies: today too).
-    const fx = await fxHistoryOf(txs, snap.date, Object.values(snap.accounts ?? {}).map((a) => a.baseCurrency ?? "PLN"));
+    const fx = await fxHistoryOf(
+      txs,
+      snap.date,
+      Object.values(snap.accounts ?? {}).map((a) => a.baseCurrency ?? "PLN"),
+    );
     return json(200, { date: snap.date, ...accountSummaries(snap, txs, fx) });
   },
 } satisfies Routes;

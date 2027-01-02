@@ -8,6 +8,15 @@ describe("webHref", () => {
     expect(webHref("kruk.eu")).toBe("https://kruk.eu");
   });
   it("links nothing else", () => {
-    for (const u of ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x", "vbscript:x", "", null, undefined]) expect(webHref(u)).toBeUndefined();
+    for (const u of [
+      "javascript:alert(1)",
+      " JavaScript:alert(1)",
+      "data:text/html,x",
+      "vbscript:x",
+      "",
+      null,
+      undefined,
+    ])
+      expect(webHref(u)).toBeUndefined();
   });
 });

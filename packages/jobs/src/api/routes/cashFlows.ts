@@ -1,9 +1,18 @@
 // Money in and out, the spreadsheet feed's token, and the IKE/IKZE limits.
 
+import {
+  cashFlows,
+  contributionLimits,
+  LIMIT_KINDS,
+  LIMITS_SETTING,
+  moneyFlow,
+  setYearLimits,
+  today,
+  type YearLimit,
+} from "@portfolio/core";
 import type { APIGatewayProxyResultV2 } from "aws-lambda";
-import { cashFlows, contributionLimits, LIMIT_KINDS, LIMITS_SETTING, moneyFlow, setYearLimits, today, type YearLimit } from "@portfolio/core";
-import { FEED_TOKEN_SETTING, newFeedToken, type FeedToken } from "../../lib/feedToken.ts";
 import { repo } from "../../lib/context.ts";
+import { FEED_TOKEN_SETTING, type FeedToken, newFeedToken } from "../../lib/feedToken.ts";
 import { fxHistoryOf } from "../data.ts";
 import { bodyOf, json, type Routes } from "../http.ts";
 
@@ -19,10 +28,18 @@ export const cashFlowsRoutes = {
     // `money`: where the money came from and went, by asset class, over all accounts or the `?account=` alone.
     const year = q["year"] ?? today().slice(0, 4);
     if (!/^\d{4}$/.test(year)) return json(400, { error: "year: four digits" });
-    const [txs, instruments, token] = await Promise.all([repo.listTransactions(), repo.listInstruments(), repo.getSetting<FeedToken>(FEED_TOKEN_SETTING)]);
+    const [txs, instruments, token] = await Promise.all([
+      repo.listTransactions(),
+      repo.listInstruments(),
+      repo.getSetting<FeedToken>(FEED_TOKEN_SETTING),
+    ]);
     const fx = await fxHistoryOf(txs, today());
     const report = cashFlows(txs, Number(year), fx);
-    return json(200, { ...report, money: moneyFlow(txs, instruments, Number(year), fx, q["account"] || null), feed: token ? { createdAt: token.createdAt, lastUsedAt: token.lastUsedAt ?? null } : null });
+    return json(200, {
+      ...report,
+      money: moneyFlow(txs, instruments, Number(year), fx, q["account"] || null),
+      feed: token ? { createdAt: token.createdAt, lastUsedAt: token.lastUsedAt ?? null } : null,
+    });
   },
   "POST /feed-token": async () => {
     // A new token for the feed, replacing any before it (that one stops working at once); returned only here.

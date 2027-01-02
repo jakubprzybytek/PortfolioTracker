@@ -24,7 +24,15 @@ function Attention({ snapshot }: { snapshot: Snapshot | undefined }) {
   const ready = !!snapshot && parts.every((p) => p.data !== undefined || p.error);
   const failed = parts.some((p) => p.error && p.data === undefined);
   const items = ready
-    ? attention({ today: today(), issues: quality.data?.issues, limits: limits.data, verdicts: verdicts.data?.rows, targets: targets.data?.targets, byClass: valueByClass(snapshot), payments: upcoming.data?.payments })
+    ? attention({
+        today: today(),
+        issues: quality.data?.issues,
+        limits: limits.data,
+        verdicts: verdicts.data?.rows,
+        targets: targets.data?.targets,
+        byClass: valueByClass(snapshot),
+        payments: upcoming.data?.payments,
+      })
     : [];
   const next = nextBack(upcoming.data?.payments ?? []);
   return (
@@ -41,7 +49,8 @@ function Attention({ snapshot }: { snapshot: Snapshot | undefined }) {
             <h3>{failed ? "Nothing found so far" : "Nothing needs you now"}</h3>
             {next && (
               <p className="muted" data-testid="attention-next">
-                Next: {dayMonth.format(new Date(`${next.date}T00:00:00Z`))}, when {next.codes.join(" and ")} {next.codes.length > 1 ? "repay" : "repays"} {fmtNum(next.net, 0)} zł to reinvest.
+                Next: {dayMonth.format(new Date(`${next.date}T00:00:00Z`))}, when {next.codes.join(" and ")}{" "}
+                {next.codes.length > 1 ? "repay" : "repays"} {fmtNum(next.net, 0)} zł to reinvest.
               </p>
             )}
           </div>
@@ -56,7 +65,11 @@ function Attention({ snapshot }: { snapshot: Snapshot | undefined }) {
               {i.amount !== undefined && <span className="muted nowrap"> {fmtNum(i.amount, 0)} zł</span>}
             </span>
             {i.to === "targets" ? (
-              <button type="button" className="link" onClick={() => document.getElementById("targets")?.scrollIntoView({ behavior: "smooth" })}>
+              <button
+                type="button"
+                className="link"
+                onClick={() => document.getElementById("targets")?.scrollIntoView({ behavior: "smooth" })}
+              >
                 {i.action}
               </button>
             ) : (

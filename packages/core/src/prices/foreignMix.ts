@@ -18,7 +18,9 @@ export const FOREIGN_MIX_PRIORITY = ["XFRA", "XSTU", "IBKR", "CALC"] as const;
 export const MIX_TOLERANCE = 0.05;
 
 /** A market's final price, then a market's provisional quote, then a calculated price (a last resort, however final). */
-const rank = (p: PriceItem) => (p.venue === "CALC" ? 200 : p.status === "final" ? 0 : 100) + FOREIGN_MIX_PRIORITY.indexOf(p.venue as (typeof FOREIGN_MIX_PRIORITY)[number]);
+const rank = (p: PriceItem) =>
+  (p.venue === "CALC" ? 200 : p.status === "final" ? 0 : 100) +
+  FOREIGN_MIX_PRIORITY.indexOf(p.venue as (typeof FOREIGN_MIX_PRIORITY)[number]);
 
 /**
  * The composite series from the venues' rows (any order, any of FOREIGN_MIX_PRIORITY's venues): per day, a market's
@@ -37,7 +39,13 @@ export function foreignMixPrices(rows: PriceItem[]): { prices: PriceItem[]; disa
     const candidates = byDate.get(date)!.sort((a, b) => rank(a) - rank(b));
     const best = candidates[0]!;
     const { fromVenue: _drop, ...rest } = best;
-    prices.push({ ...rest, PK: `INST#${best.isin}`, SK: `PX#${FOREIGN_MIX_VENUE}#${date}`, venue: FOREIGN_MIX_VENUE, fromVenue: best.venue });
+    prices.push({
+      ...rest,
+      PK: `INST#${best.isin}`,
+      SK: `PX#${FOREIGN_MIX_VENUE}#${date}`,
+      venue: FOREIGN_MIX_VENUE,
+      fromVenue: best.venue,
+    });
     if (best.status !== "final") continue;
     for (const other of candidates.slice(1))
       if (other.status === "final" && other.venue !== "CALC" && Math.abs(other.close - best.close) > MIX_TOLERANCE)
@@ -50,7 +58,12 @@ export function foreignMixPrices(rows: PriceItem[]): { prices: PriceItem[]; disa
 export function foreignMixChanges(stored: PriceItem[], wanted: PriceItem[]): { put: PriceItem[]; remove: IsoDate[] } {
   const have = new Map(stored.map((p) => [p.date, p]));
   const same = (a: PriceItem, b: PriceItem) =>
-    a.close === b.close && a.status === b.status && a.fromVenue === b.fromVenue && a.source === b.source && a.quoteTime === b.quoteTime && a.currency === b.currency;
+    a.close === b.close &&
+    a.status === b.status &&
+    a.fromVenue === b.fromVenue &&
+    a.source === b.source &&
+    a.quoteTime === b.quoteTime &&
+    a.currency === b.currency;
   const put = wanted.filter((w) => {
     const h = have.get(w.date);
     return !h || !same(h, w);

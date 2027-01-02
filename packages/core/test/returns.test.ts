@@ -3,8 +3,9 @@ import {
   cpiAt,
   cpiLevels,
   growthOf100,
-  yearlyReturns, yearToShow,
   type ReturnPoint,
+  yearlyReturns,
+  yearToShow,
 } from "../src/valuation/returns.ts";
 
 const ytd2025 = Array.from({ length: 12 }, (_, i) => ({
@@ -14,14 +15,7 @@ const ytd2025 = Array.from({ length: 12 }, (_, i) => ({
 
 describe("cpiLevels", () => {
   it("chains GUS's since-December figures, so a year's inflation is exactly December's", () => {
-    const levels = cpiLevels(
-      [
-        ...ytd2025,
-        { month: "2026-01", value: 100.7 },
-        { month: "2026-02", value: 101.0 },
-      ],
-      [],
-    );
+    const levels = cpiLevels([...ytd2025, { month: "2026-01", value: 100.7 }, { month: "2026-02", value: 101.0 }], []);
     const at = (m: string) => levels.find((l) => l.month === m)!.level;
     expect(levels[0]).toEqual({ month: "2024-12", level: 100, gus: true });
     expect(at("2025-12") / at("2024-12")).toBeCloseTo(1.06, 12);
@@ -49,11 +43,7 @@ describe("cpiLevels", () => {
         { month: "2026-02", wr: -0.005 },
       ],
     );
-    expect(levels.map((l) => l.month)).toEqual([
-      "2025-12",
-      "2026-01",
-      "2026-02",
-    ]);
+    expect(levels.map((l) => l.month)).toEqual(["2025-12", "2026-01", "2026-02"]);
     expect(levels.at(-1)!.level).toBeCloseTo(100 * 1.01 * 0.995, 10);
   });
 });
@@ -88,10 +78,7 @@ describe("yearlyReturns", () => {
     month: `2024-${String(i + 1).padStart(2, "0")}`,
     wr: 0.002,
   }));
-  const levels = cpiLevels(
-    [...ytd2025, { month: "2026-01", value: 100.5 }],
-    mom2024,
-  );
+  const levels = cpiLevels([...ytd2025, { month: "2026-01", value: 100.5 }], mom2024);
   const { years, total } = yearlyReturns(points, levels);
 
   it("a whole year: time-weighted return, profit, inflation December on December and the real return", () => {
@@ -167,12 +154,7 @@ describe("growthOf100", () => {
     expect(g.map((p) => p.portfolio)).toEqual([100, 110, 110]);
     expect(g[0]!.cpi).toBe(100);
     expect(g[2]!.cpi).toBeCloseTo((100 * 106) / 100.5, 3);
-    expect(
-      growthOf100(
-        [{ date: "2020-01-01", total: 1, netDeposits: 1 }],
-        levels,
-      )[0]!.cpi,
-    ).toBeNull();
+    expect(growthOf100([{ date: "2020-01-01", total: 1, netDeposits: 1 }], levels)[0]!.cpi).toBeNull();
   });
 
   it("a benchmark worth 0 on the first day has no line (not an infinite one)", () => {
@@ -182,7 +164,15 @@ describe("growthOf100", () => {
         { date: "2025-02-28", total: 1100, netDeposits: 1000 },
       ],
       cpiLevels(ytd2025, []),
-      [{ id: "zero", points: [{ date: "2025-01-31", value: 0 }, { date: "2025-02-28", value: 5 }] }],
+      [
+        {
+          id: "zero",
+          points: [
+            { date: "2025-01-31", value: 0 },
+            { date: "2025-02-28", value: 5 },
+          ],
+        },
+      ],
     );
     expect(g.map((p) => p.bench["zero"])).toEqual([null, null]);
   });

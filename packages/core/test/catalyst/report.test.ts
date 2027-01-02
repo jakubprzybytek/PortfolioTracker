@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { CatalystBondItem } from "../../src/catalyst/items.ts";
-import { couponText, renderReport, reportChanges, reportSubject, scorecardText, type DailyReport, type EndedReportBond, type ReportBond } from "../../src/catalyst/report.ts";
+import {
+  couponText,
+  type DailyReport,
+  type EndedReportBond,
+  type ReportBond,
+  renderReport,
+  reportChanges,
+  reportSubject,
+  scorecardText,
+} from "../../src/catalyst/report.ts";
 
 const item = (b: Partial<CatalystBondItem>): CatalystBondItem => ({
   PK: `BOND#${b.isin ?? "PLX"}`,
@@ -40,7 +49,11 @@ describe("reportChanges", () => {
   });
 
   it("a bond seen once is new, not ended, the day it lists", () => {
-    const r = reportChanges([item({ isin: "PLONE", code: "ONE", firstSeen: "2026-12-04", lastSeen: "2026-12-04" })], "2026-12-03", "2026-12-04");
+    const r = reportChanges(
+      [item({ isin: "PLONE", code: "ONE", firstSeen: "2026-12-04", lastSeen: "2026-12-04" })],
+      "2026-12-03",
+      "2026-12-04",
+    );
     expect(r.added).toHaveLength(1);
     expect(r.ended).toHaveLength(0);
   });

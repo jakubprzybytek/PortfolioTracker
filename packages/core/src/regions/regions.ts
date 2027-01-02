@@ -19,10 +19,13 @@ export type RegionWeights = Partial<Record<Region, number>>;
 /** A fund's regions as sent by the app (PUT /instruments/{isin}/regions): 0–100 each, adding up to 100. */
 export const RegionWeightsInput = z
   .partialRecord(z.enum(REGIONS), z.number().min(0).max(100))
-  .refine((w) => Math.abs(REGIONS.reduce((s, k) => s + (w[k] ?? 0), 0) - 100) < 0.005, { message: "The regions must add up to 100%" });
+  .refine((w) => Math.abs(REGIONS.reduce((s, k) => s + (w[k] ?? 0), 0) - 100) < 0.005, {
+    message: "The regions must add up to 100%",
+  });
 
 /** Weights without the zero regions. */
-export const compactWeights = (w: RegionWeights): RegionWeights => Object.fromEntries(REGIONS.filter((k) => (w[k] ?? 0) > 0).map((k) => [k, w[k]])) as RegionWeights;
+export const compactWeights = (w: RegionWeights): RegionWeights =>
+  Object.fromEntries(REGIONS.filter((k) => (w[k] ?? 0) > 0).map((k) => [k, w[k]])) as RegionWeights;
 
 /** Target share and band per region, in % of the shares that have regions. */
 export type RegionTargets = KeyTargets<Region>;
@@ -59,7 +62,10 @@ export interface RegionExposure {
  * The shares' regional exposure from a snapshot's holdings: the holdings in the shares class (bond ETFs and everything
  * else left out; a class set by hand counts), one fund per ISIN over all accounts, each split by its regions.
  */
-export function regionExposure(holdings: readonly HoldingSnapshot[], regionsOf: (isin: string) => FundRegions | undefined): RegionExposure {
+export function regionExposure(
+  holdings: readonly HoldingSnapshot[],
+  regionsOf: (isin: string) => FundRegions | undefined,
+): RegionExposure {
   const funds = new Map<string, FundExposure>();
   for (const h of holdings) {
     if (!h.value || assetClassOf(h) !== "SHARES") continue;
@@ -67,7 +73,13 @@ export function regionExposure(holdings: readonly HoldingSnapshot[], regionsOf: 
     if (f) f.value += h.value;
     else {
       const r = regionsOf(h.isin);
-      funds.set(h.isin, { isin: h.isin, code: h.code, name: h.name, value: h.value, ...(r ? { regions: r.regions, regionsAsOf: r.regionsAsOf } : {}) });
+      funds.set(h.isin, {
+        isin: h.isin,
+        code: h.code,
+        name: h.name,
+        value: h.value,
+        ...(r ? { regions: r.regions, regionsAsOf: r.regionsAsOf } : {}),
+      });
     }
   }
   const byRegion = Object.fromEntries(REGIONS.map((k) => [k, 0])) as Record<Region, number>;

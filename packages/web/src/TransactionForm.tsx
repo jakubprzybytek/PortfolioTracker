@@ -1,11 +1,11 @@
 import { valueBondAtSettlement } from "@portfolio/core/bonds/accrued";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { api, apiSend } from "./api.ts";
+import { addDays, fmtMoney, fmtNum, parseNum, TX_TYPE_LABELS, today, typeLabel } from "./format.ts";
 import { InfoTip } from "./InfoTip.tsx";
 import { InstrumentPicker } from "./InstrumentPicker.tsx";
 import { limitHint, useLimits } from "./Limits.tsx";
-import { TYPE_GROUPS, type TxType } from "./txTypes.ts";
-import { TX_TYPE_LABELS, addDays, fmtMoney, fmtNum, parseNum, today, typeLabel } from "./format.ts";
+import { type TxType, TYPE_GROUPS } from "./txTypes.ts";
 import type { AccountSummary, Instrument, Transaction, TransactionRow } from "./types.ts";
 import { useApi } from "./useApi.ts";
 import { useNarrow } from "./useNarrow.ts";
@@ -28,7 +28,14 @@ const NEW = "__new__";
 const OTHER = "__other__";
 const NEW_ACCOUNT = "__new_account__";
 /** The note field: as tall as its text (about 60 characters a line), 3 to 10 lines. */
-const noteRows = (note: string) => Math.min(10, Math.max(3, note.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 60)), 0)));
+const noteRows = (note: string) =>
+  Math.min(
+    10,
+    Math.max(
+      3,
+      note.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 60)), 0),
+    ),
+  );
 
 type NewKind = "treasury" | "etf" | "corporate" | "manual";
 const NEW_KINDS: { kind: NewKind; label: string }[] = [
@@ -58,17 +65,43 @@ function unitValue(i: Instrument, price: number, paidIn: string, fx: number | un
  * charges it. Undefined when the app can't compute it: no terms (most corporate bonds), an indexed bond (needs the
  * reference index), a period without a rate, or paid in another currency.
  */
-function accruedAtSettlement(i: Instrument, date: string, paidIn: string): { perBond: number; settlementDate: string } | undefined {
-  if ((i.type !== "BOND_LISTED" && i.type !== "BOND_CORPORATE") || !i.terms || i.terms.couponType === "INDEXED" || paidIn !== i.currency) return undefined;
+function accruedAtSettlement(
+  i: Instrument,
+  date: string,
+  paidIn: string,
+): { perBond: number; settlementDate: string } | undefined {
+  if (
+    (i.type !== "BOND_LISTED" && i.type !== "BOND_CORPORATE") ||
+    !i.terms ||
+    i.terms.couponType === "INDEXED" ||
+    paidIn !== i.currency
+  )
+    return undefined;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
   const v = valueBondAtSettlement(i.terms, date);
   return v.problem ? undefined : { perBond: v.accruedInterest, settlementDate: v.settlementDate };
 }
 
 const priceLabel = (i: Instrument | undefined): string =>
-  !i ? "Price" : isBond(i) ? "Clean price, % of nominal" : i.type === "BOND_RETAIL" ? "Price per bond, PLN" : `Price, ${i.currency}`;
+  !i
+    ? "Price"
+    : isBond(i)
+      ? "Clean price, % of nominal"
+      : i.type === "BOND_RETAIL"
+        ? "Price per bond, PLN"
+        : `Price, ${i.currency}`;
 
-function Field({ label, children, hint, wide }: { label: string; children: ReactNode; hint?: ReactNode; wide?: boolean }) {
+function Field({
+  label,
+  children,
+  hint,
+  wide,
+}: {
+  label: string;
+  children: ReactNode;
+  hint?: ReactNode;
+  wide?: boolean;
+}) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is `children`
     <label className={`form-field${wide ? " wide" : ""}`}>
@@ -80,7 +113,17 @@ function Field({ label, children, hint, wide }: { label: string; children: React
 }
 
 /** `type`: the type a new transaction starts as (chosen in the "Add transaction" menu); Buy by default. */
-export function TransactionForm({ editing, type: initialType, onClose, onSaved }: { editing?: Transaction; type?: TxType; onClose: () => void; onSaved: (message: string) => void }) {
+export function TransactionForm({
+  editing,
+  type: initialType,
+  onClose,
+  onSaved,
+}: {
+  editing?: Transaction;
+  type?: TxType;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
   const instruments = useApi<Instrument[]>("/instruments");
   const summaries = useApi<{ accounts: AccountSummary[] }>("/accounts");
   // The same request as the Transactions view's, so usually cached already: which instruments each account has had.
@@ -88,7 +131,10 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
   // On a phone the instrument is chosen in a sheet of its own (the native dropdown can't be styled).
   const narrow = useNarrow();
   // Accounts in use: a closed one (nothing left in it) only when the transaction being edited is in it (added below).
-  const accounts = useMemo(() => (summaries.data?.accounts ?? []).filter((a) => !a.closed).map((a) => a.account), [summaries.data]);
+  const accounts = useMemo(
+    () => (summaries.data?.accounts ?? []).filter((a) => !a.closed).map((a) => a.account),
+    [summaries.data],
+  );
   const [date, setDate] = useState(editing?.date ?? today());
   const [account, setAccount] = useState(editing?.account ?? accounts[0] ?? "");
   const [newAccount, setNewAccount] = useState("");
@@ -99,7 +145,9 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
   const [fxRate, setFxRate] = useState(str(editing?.fxRate));
   const [fee, setFee] = useState(str(editing?.fee));
   // With tax withheld the field shows the gross: the stored (net) amount plus the tax.
-  const [amount, setAmount] = useState(editing ? str(Math.round((Math.abs(editing.amount) + (editing.tax ?? 0)) * 100) / 100) : "");
+  const [amount, setAmount] = useState(
+    editing ? str(Math.round((Math.abs(editing.amount) + (editing.tax ?? 0)) * 100) / 100) : "",
+  );
   const [tax, setTax] = useState(str(editing?.tax));
   // A redemption's last interest, gross (new ones only): saved as a coupon of its own, the tax withheld from it.
   const [interest, setInterest] = useState("");
@@ -115,7 +163,9 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
   const limits = useLimits();
   const [showAll, setShowAll] = useState(false);
   // A retail bond's interest start (valueDate): empty = the buy's date, so it follows the date until set by hand.
-  const [interestFrom, setInterestFrom] = useState(editing?.valueDate && editing.valueDate !== editing.date ? editing.valueDate : "");
+  const [interestFrom, setInterestFrom] = useState(
+    editing?.valueDate && editing.valueDate !== editing.date ? editing.valueDate : "",
+  );
   // A new instrument, added on save.
   const [kind, setKind] = useState<NewKind>("treasury");
   const [fields, setFields] = useState({ code: "", isin: "", ticker: "", name: "", currency: "EUR", nominal: "1000" });
@@ -136,12 +186,16 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
   useEffect(() => setShowAll(false), [account]);
 
   useEffect(() => {
-    const onKey =(e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, busy]);
 
-  const list = useMemo(() => [...(instruments.data ?? [])].sort((a, b) => Number(b.active) - Number(a.active) || a.code.localeCompare(b.code)), [instruments.data]);
+  const list = useMemo(
+    () =>
+      [...(instruments.data ?? [])].sort((a, b) => Number(b.active) - Number(a.active) || a.code.localeCompare(b.code)),
+    [instruments.data],
+  );
   // Instruments the account has had a transaction in: none for a new account or a cash-only one (undefined: not known yet).
   const onAccount = useMemo(() => {
     if (account === NEW_ACCOUNT) return new Set<string>();
@@ -156,7 +210,9 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
   // Loading until both the instruments and the account's own are known, so the list never shows every instrument for
   // a moment before narrowing (if the transactions fail to load, every instrument, as before).
   const listLoading = (instruments.loading && !instruments.data) || (!onAccount && txs.loading);
-  const inst = list.find((i) => i.isin === isin) ?? (isin === NEW && kind === "treasury" && pending?.code === fields.code.trim().toUpperCase() ? pending : undefined);
+  const inst =
+    list.find((i) => i.isin === isin) ??
+    (isin === NEW && kind === "treasury" && pending?.code === fields.code.trim().toUpperCase() ? pending : undefined);
   const retailBuy = inst?.type === "BOND_RETAIL" && type === "BUY";
   const needsInstrument = NEEDS_INSTRUMENT.has(type);
   // Default currency: in an account kept in several currencies (IBKR), a trade in the instrument's currency and the
@@ -172,7 +228,10 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
   useEffect(() => {
     if (!foreign || !inst || fxRate || editing) return;
     let cancelled = false;
-    api<{ date: string; value: number }[]>(`/indicators/fx-${inst.currency.toLowerCase()}`, { from: addDays(date, -10), to: date })
+    api<{ date: string; value: number }[]>(`/indicators/fx-${inst.currency.toLowerCase()}`, {
+      from: addDays(date, -10),
+      to: date,
+    })
       .then((r) => !cancelled && r.length && setFxRate(str(r.at(-1)!.value)))
       .catch(() => undefined);
     return () => {
@@ -205,7 +264,14 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
   const limitAccount = /\bIKZ?E\b/i.test(acctName);
   const showTransfer = limitAccount && (type === "DEPOSIT" || type === "WITHDRAWAL");
   const limitNote = limitAccount
-    ? limitHint(limits.data, { account: acctName, type, date, amountPln: cur === "PLN" && size !== undefined && Number.isFinite(size) ? Math.abs(size) : undefined, transfer: limitTransfer, editing })
+    ? limitHint(limits.data, {
+        account: acctName,
+        type,
+        date,
+        amountPln: cur === "PLN" && size !== undefined && Number.isFinite(size) ? Math.abs(size) : undefined,
+        transfer: limitTransfer,
+        editing,
+      })
     : undefined;
   // With tax paid, the amount typed is the gross and the net is stored.
   const taxed = TAXED.has(type);
@@ -225,27 +291,37 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
       : MONEY_OUT.has(type)
         ? -Math.abs(size)
         : Math.round((Math.abs(size) - (interestGross ? 0 : t)) * 100) / 100;
-  const cashEffect = signed === undefined ? undefined : type === "BUY" ? signed - f : interestGross ? Math.round((signed + interestNet) * 100) / 100 : signed;
+  const cashEffect =
+    signed === undefined
+      ? undefined
+      : type === "BUY"
+        ? signed - f
+        : interestGross
+          ? Math.round((signed + interestNet) * 100) / 100
+          : signed;
   // The accrued interest per bond the amount implies (amount less the clean value), to check against the calculation.
   const impliedAccrued =
     accrued && size !== undefined && q && p !== undefined && inst
       ? Math.round(((Math.abs(size) + (type === "SELL" ? f : 0)) / q - unitValue(inst, p, cur, fx)) * 100) / 100
       : undefined;
-  const bondHint = !inst || !isBond(inst) || (type !== "BUY" && type !== "SELL")
-    ? undefined
-    : !accrued
-      ? type === "BUY"
-        ? "Suggested: price × nominal. Add accrued interest, as on your broker's note."
-        : undefined
-      : impliedAccrued === undefined || Math.abs(impliedAccrued - accrued.perBond) < 0.015
-        ? `Clean price + accrued interest ${fmtNum(accrued.perBond)} a bond to the settlement on ${accrued.settlementDate}${type === "SELL" ? ", less the fee" : ""}: as on your broker's note.`
-        : `Implies ${fmtNum(impliedAccrued)} accrued interest a bond; the app calculates ${fmtNum(accrued.perBond)} to the settlement on ${accrued.settlementDate}. Check it against your broker's note.`;
+  const bondHint =
+    !inst || !isBond(inst) || (type !== "BUY" && type !== "SELL")
+      ? undefined
+      : !accrued
+        ? type === "BUY"
+          ? "Suggested: price × nominal. Add accrued interest, as on your broker's note."
+          : undefined
+        : impliedAccrued === undefined || Math.abs(impliedAccrued - accrued.perBond) < 0.015
+          ? `Clean price + accrued interest ${fmtNum(accrued.perBond)} a bond to the settlement on ${accrued.settlementDate}${type === "SELL" ? ", less the fee" : ""}: as on your broker's note.`
+          : `Implies ${fmtNum(impliedAccrued)} accrued interest a bond; the app calculates ${fmtNum(accrued.perBond)} to the settlement on ${accrued.settlementDate}. Check it against your broker's note.`;
 
   async function lookup() {
     setFound(null);
     setPending(null);
     try {
-      const r = await api<{ tracked: boolean; instrument: Instrument }>("/instruments/lookup", { code: fields.code.trim() });
+      const r = await api<{ tracked: boolean; instrument: Instrument }>("/instruments/lookup", {
+        code: fields.code.trim(),
+      });
       if (r.tracked) {
         setIsin(r.instrument.isin);
         setFound({ text: `${r.instrument.code} is already tracked: selected.`, ok: true });
@@ -269,14 +345,23 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
     const acct = account === NEW_ACCOUNT ? newAccount.trim() : account;
     if (!acct) return setError("Choose an account");
     if (needsInstrument && !isin) return setError("Choose an instrument");
-    for (const [label, v] of [["Quantity", q], ["Price", p], ["FX rate", fx], ["Fee", parseNum(fee)], ["Amount", size], ["Tax paid", taxPaid], ["Ratio", parseNum(ratio)]] as const)
+    for (const [label, v] of [
+      ["Quantity", q],
+      ["Price", p],
+      ["FX rate", fx],
+      ["Fee", parseNum(fee)],
+      ["Amount", size],
+      ["Tax paid", taxPaid],
+      ["Ratio", parseNum(ratio)],
+    ] as const)
       if (v !== undefined && !Number.isFinite(v)) return setError(`${label}: not a number`);
     if (!NO_AMOUNT.has(type) && signed === undefined) return setError("Enter the amount");
     if (t && signed !== undefined && signed < 0) return setError("Tax paid is more than the gross amount");
     if (interestGross && interestNet < 0) return setError("Tax paid is more than the interest");
     if (type === "WRITE_OFF" && !(q !== undefined && q > 0)) return setError("Enter how many units are written off");
     const got = parseNum(toAmount);
-    if (type === "EXCHANGE" && (got === undefined || !Number.isFinite(got) || got <= 0)) return setError("Enter what you got");
+    if (type === "EXCHANGE" && (got === undefined || !Number.isFinite(got) || got <= 0))
+      return setError("Enter what you got");
     if (type === "EXCHANGE" && otherCur === cur) return setError("Choose two different currencies");
     setBusy(true);
     try {
@@ -286,9 +371,21 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
           kind === "treasury"
             ? { kind, code: fields.code }
             : kind === "etf"
-              ? { kind, isin: fields.isin.toUpperCase(), ticker: fields.ticker, name: fields.name, currency: fields.currency.toUpperCase() }
+              ? {
+                  kind,
+                  isin: fields.isin.toUpperCase(),
+                  ticker: fields.ticker,
+                  name: fields.name,
+                  currency: fields.currency.toUpperCase(),
+                }
               : kind === "corporate"
-                ? { kind, isin: fields.isin.toUpperCase(), code: fields.code, name: fields.name, nominal: Number(fields.nominal) }
+                ? {
+                    kind,
+                    isin: fields.isin.toUpperCase(),
+                    code: fields.code,
+                    name: fields.name,
+                    nominal: Number(fields.nominal),
+                  }
                 : { kind, code: fields.code, name: fields.name };
         instrumentIsin = (await apiSend<Instrument>("POST", "/instruments", body)).isin;
       }
@@ -310,7 +407,8 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
         ...(note.trim() ? { note: note.trim() } : {}),
         ...(showTransfer && limitTransfer ? { limitTransfer: true } : {}),
       };
-      if (editing) await apiSend("PUT", `/transactions/${editing.id}`, tx, { account: editing.account, date: editing.date });
+      if (editing)
+        await apiSend("PUT", `/transactions/${editing.id}`, tx, { account: editing.account, date: editing.date });
       else if (interestGross) {
         // Two transactions: the principal back (no tax), and the interest as a coupon with the tax withheld from it.
         const { tax: _t, ...principal } = tx;
@@ -326,7 +424,13 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
           note: `${note.trim() ? `${note.trim()} ` : ""}${earlyRetail ? "Interest paid with the early redemption" : "Interest paid with the redemption"}`,
         });
       } else await apiSend("POST", "/transactions", tx);
-      onSaved(editing ? "Transaction updated." : interestGross ? `${earlyRetail ? "Sale" : "Redemption"} and its interest added.` : "Transaction added.");
+      onSaved(
+        editing
+          ? "Transaction updated."
+          : interestGross
+            ? `${earlyRetail ? "Sale" : "Redemption"} and its interest added.`
+            : "Transaction added.",
+      );
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -337,7 +441,10 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
     if (!editing) return;
     setBusy(true);
     try {
-      await apiSend("DELETE", `/transactions/${editing.id}`, undefined, { account: editing.account, date: editing.date });
+      await apiSend("DELETE", `/transactions/${editing.id}`, undefined, {
+        account: editing.account,
+        date: editing.date,
+      });
       onSaved("Transaction deleted.");
     } catch (e) {
       setError((e as Error).message);
@@ -345,7 +452,8 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
     }
   }
 
-  const set = (k: keyof typeof fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFields((s) => ({ ...s, [k]: e.target.value }));
+  const set = (k: keyof typeof fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setFields((s) => ({ ...s, [k]: e.target.value }));
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click outside the form closes it; Escape does the same from the keyboard
@@ -379,9 +487,11 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
                 <span>
                   Interest at maturity, rollovers{" "}
                   <InfoTip label="Redemptions and interest" testId="info-redemption" more="redemption">
-                    <strong>Interest is always a coupon</strong>, whatever the bond (COI, EDO, listed …): the Redemption, or the Sale of an early redemption, is the principal at
-                    100, and the interest paid with it a coupon with its tax. The field "Interest paid with it" saves both. An early redemption's fee taken from the principal: a fee
-                    on the sale. A rollover (<em>zamiana</em>): the redemption, then a Buy of the new series at the rollover price.
+                    <strong>Interest is always a coupon</strong>, whatever the bond (COI, EDO, listed …): the
+                    Redemption, or the Sale of an early redemption, is the principal at 100, and the interest paid with
+                    it a coupon with its tax. The field "Interest paid with it" saves both. An early redemption's fee
+                    taken from the principal: a fee on the sale. A rollover (<em>zamiana</em>): the redemption, then a
+                    Buy of the new series at the rollover price.
                   </InfoTip>
                 </span>
               ) : undefined
@@ -402,14 +512,24 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
           <Field label="Account" wide={account === NEW_ACCOUNT}>
             <select value={account} onChange={(e) => setAccount(e.target.value)} data-testid="tx-account">
               {/* The one being edited is always an option: before the accounts arrive (else "New account…" would show), and when closed. */}
-              {(account && account !== NEW_ACCOUNT && !accounts.includes(account) ? [account, ...accounts] : accounts).map((a) => (
+              {(account && account !== NEW_ACCOUNT && !accounts.includes(account)
+                ? [account, ...accounts]
+                : accounts
+              ).map((a) => (
                 <option key={a} value={a}>
                   {a}
                 </option>
               ))}
               <option value={NEW_ACCOUNT}>New account…</option>
             </select>
-            {account === NEW_ACCOUNT && <input value={newAccount} onChange={(e) => setNewAccount(e.target.value)} placeholder="Account name" data-testid="tx-new-account" />}
+            {account === NEW_ACCOUNT && (
+              <input
+                value={newAccount}
+                onChange={(e) => setNewAccount(e.target.value)}
+                placeholder="Account name"
+                data-testid="tx-new-account"
+              />
+            )}
           </Field>
 
           {(needsInstrument || type === "INTEREST") && (
@@ -427,30 +547,30 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
                   newValue={NEW}
                 />
               ) : (
-              <select
-                value={isin}
-                onChange={(e) => (e.target.value === OTHER ? setShowAll(true) : setIsin(e.target.value))}
-                disabled={listLoading}
-                data-testid="tx-instrument"
-              >
-                <option value="">{listLoading ? "Loading…" : "Choose…"}</option>
-                {[
-                  { label: "Tracked", items: shown.filter((i) => i.active) },
-                  { label: "No longer held", items: shown.filter((i) => !i.active) },
-                ]
-                  .filter((g) => g.items.length)
-                  .map((g) => (
-                    <optgroup key={g.label} label={g.label}>
-                      {g.items.map((i) => (
-                        <option key={i.isin} value={i.isin}>
-                          {i.code} · {i.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                {filtered && <option value={OTHER}>Other instrument…</option>}
-                {needsInstrument && <option value={NEW}>➕ New instrument…</option>}
-              </select>
+                <select
+                  value={isin}
+                  onChange={(e) => (e.target.value === OTHER ? setShowAll(true) : setIsin(e.target.value))}
+                  disabled={listLoading}
+                  data-testid="tx-instrument"
+                >
+                  <option value="">{listLoading ? "Loading…" : "Choose…"}</option>
+                  {[
+                    { label: "Tracked", items: shown.filter((i) => i.active) },
+                    { label: "No longer held", items: shown.filter((i) => !i.active) },
+                  ]
+                    .filter((g) => g.items.length)
+                    .map((g) => (
+                      <optgroup key={g.label} label={g.label}>
+                        {g.items.map((i) => (
+                          <option key={i.isin} value={i.isin}>
+                            {i.code} · {i.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  {filtered && <option value={OTHER}>Other instrument…</option>}
+                  {needsInstrument && <option value={NEW}>➕ New instrument…</option>}
+                </select>
               )}
               {/* One line, always there: the chosen instrument, else why the list is short (once the account's
                   transactions load; the dropdown on a computer), else blank. So nothing below moves when either arrives. */}
@@ -481,7 +601,9 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
                   <input
                     value={fields.code}
                     onChange={set("code")}
-                    onBlur={() => fields.code.trim() && pending?.code !== fields.code.trim().toUpperCase() && void lookup()}
+                    onBlur={() =>
+                      fields.code.trim() && pending?.code !== fields.code.trim().toUpperCase() && void lookup()
+                    }
                     onKeyDown={(e) => {
                       if (e.key !== "Enter") return;
                       e.preventDefault();
@@ -490,24 +612,42 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
                     placeholder="Code, e.g. EDO1036"
                     data-testid="tx-new-code"
                   />
-                  <button type="button" onClick={() => void lookup()} disabled={!fields.code.trim()} data-testid="tx-lookup">
+                  <button
+                    type="button"
+                    onClick={() => void lookup()}
+                    disabled={!fields.code.trim()}
+                    data-testid="tx-lookup"
+                  >
                     Find
                   </button>
                 </div>
               )}
               {kind === "etf" && (
                 <>
-                  <input value={fields.ticker} onChange={set("ticker")} placeholder="Ticker, e.g. AMS:VWRL or FRA:EUNK" />
+                  <input
+                    value={fields.ticker}
+                    onChange={set("ticker")}
+                    placeholder="Ticker, e.g. AMS:VWRL or FRA:EUNK"
+                  />
                   <input value={fields.isin} onChange={set("isin")} placeholder="ISIN" />
                   <input value={fields.name} onChange={set("name")} placeholder="Name" />
-                  <input value={fields.currency} onChange={set("currency")} placeholder="Currency (EUR)" maxLength={3} />
+                  <input
+                    value={fields.currency}
+                    onChange={set("currency")}
+                    placeholder="Currency (EUR)"
+                    maxLength={3}
+                  />
                 </>
               )}
               {kind === "corporate" && (
                 <>
                   <input value={fields.code} onChange={set("code")} placeholder="Code, e.g. KRU0628" />
                   <input value={fields.isin} onChange={set("isin")} placeholder="ISIN" />
-                  <input value={fields.name} onChange={set("name")} placeholder="Issuer and coupon, e.g. Kruk S.A. (WIBOR 3M + 4%)" />
+                  <input
+                    value={fields.name}
+                    onChange={set("name")}
+                    placeholder="Issuer and coupon, e.g. Kruk S.A. (WIBOR 3M + 4%)"
+                  />
                   <select value={fields.nominal} onChange={set("nominal")}>
                     <option value="1000">Nominal 1000 PLN</option>
                     <option value="100">Nominal 100 PLN</option>
@@ -527,7 +667,12 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
           {HAS_QUANTITY.has(type) && (
             <>
               <Field label="Quantity">
-                <input inputMode="decimal" value={quantity} onChange={tradeInput(setQuantity)} data-testid="tx-quantity" />
+                <input
+                  inputMode="decimal"
+                  value={quantity}
+                  onChange={tradeInput(setQuantity)}
+                  data-testid="tx-quantity"
+                />
               </Field>
               <Field label={priceLabel(inst)}>
                 <input inputMode="decimal" value={price} onChange={tradeInput(setPrice)} data-testid="tx-price" />
@@ -535,8 +680,21 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
             </>
           )}
           {retailBuy && (
-            <Field label="Interest from" hint={interestFrom ? "Set by hand: issued later, or a rollover" : "The date, unless the bonds were issued later"}>
-              <input type="date" value={interestFrom || date} onChange={(e) => setInterestFrom(e.target.value === date ? "" : e.target.value)} required data-testid="tx-interest-from" />
+            <Field
+              label="Interest from"
+              hint={
+                interestFrom
+                  ? "Set by hand: issued later, or a rollover"
+                  : "The date, unless the bonds were issued later"
+              }
+            >
+              <input
+                type="date"
+                value={interestFrom || date}
+                onChange={(e) => setInterestFrom(e.target.value === date ? "" : e.target.value)}
+                required
+                data-testid="tx-interest-from"
+              />
             </Field>
           )}
           {foreign && HAS_QUANTITY.has(type) && (
@@ -545,13 +703,26 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
             </Field>
           )}
           {type === "WRITE_OFF" && (
-            <Field label="Quantity written off" hint="The units lost. Nothing comes back: they close at 0 and their cost becomes a loss.">
-              <input inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} data-testid="tx-quantity" />
+            <Field
+              label="Quantity written off"
+              hint="The units lost. Nothing comes back: they close at 0 and their cost becomes a loss."
+            >
+              <input
+                inputMode="decimal"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                data-testid="tx-quantity"
+              />
             </Field>
           )}
           {type === "SPLIT" ? (
             <Field label="Units per unit before" hint="100:1 split: 100">
-              <input inputMode="decimal" value={ratio} onChange={(e) => setRatio(e.target.value)} data-testid="tx-ratio" />
+              <input
+                inputMode="decimal"
+                value={ratio}
+                onChange={(e) => setRatio(e.target.value)}
+                data-testid="tx-ratio"
+              />
             </Field>
           ) : type === "WRITE_OFF" ? null : (
             <>
@@ -563,13 +734,13 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
                       ? "Principal (without the interest, after the fee)"
                       : type === "SELL"
                         ? `Amount received (after the fee${t ? ", before tax" : ""})`
-                      : type === "EXCHANGE"
-                        ? "You gave"
-                        : interestGross
-                          ? "Principal (without the interest)"
-                          : t
-                            ? "Gross amount (before tax)"
-                            : "Amount"
+                        : type === "EXCHANGE"
+                          ? "You gave"
+                          : interestGross
+                            ? "Principal (without the interest)"
+                            : t
+                              ? "Gross amount (before tax)"
+                              : "Amount"
                 }
                 hint={
                   bondHint ? (
@@ -611,24 +782,54 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
               {withInterest && (
                 <Field
                   label={`Interest paid with it, gross, ${cur} (optional)`}
-                  hint={interestGross ? "Saved as a coupon of its own; the tax below comes off it" : "The interest the statement shows (after an early redemption's fee). Saved as a coupon"}
+                  hint={
+                    interestGross
+                      ? "Saved as a coupon of its own; the tax below comes off it"
+                      : "The interest the statement shows (after an early redemption's fee). Saved as a coupon"
+                  }
                 >
-                  <input inputMode="decimal" value={interest} onChange={(e) => setInterest(e.target.value)} data-testid="tx-interest" />
+                  <input
+                    inputMode="decimal"
+                    value={interest}
+                    onChange={(e) => setInterest(e.target.value)}
+                    data-testid="tx-interest"
+                  />
                 </Field>
               )}
               {taxed && (
                 <Field
                   label={`Tax paid, ${cur} (optional)`}
-                  hint={interestGross ? "Withheld from the interest" : t ? "Saved: the amount less the tax, and the tax itself" : "Withheld at source: give it, and the amount above is the gross"}
+                  hint={
+                    interestGross
+                      ? "Withheld from the interest"
+                      : t
+                        ? "Saved: the amount less the tax, and the tax itself"
+                        : "Withheld at source: give it, and the amount above is the gross"
+                  }
                 >
-                  <input inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} data-testid="tx-tax" />
+                  <input
+                    inputMode="decimal"
+                    value={tax}
+                    onChange={(e) => setTax(e.target.value)}
+                    data-testid="tx-tax"
+                  />
                 </Field>
               )}
               {type === "EXCHANGE" && (
                 <Field label="You got">
                   <div className="with-currency">
-                    <input inputMode="decimal" value={toAmount} onChange={(e) => setToAmount(e.target.value)} data-testid="tx-to-amount" />
-                    <select value={otherCur} onChange={(e) => setToCurrency(e.target.value)} aria-label="Currency received" data-testid="tx-to-currency">
+                    <input
+                      inputMode="decimal"
+                      value={toAmount}
+                      onChange={(e) => setToAmount(e.target.value)}
+                      data-testid="tx-to-amount"
+                    />
+                    <select
+                      value={otherCur}
+                      onChange={(e) => setToCurrency(e.target.value)}
+                      aria-label="Currency received"
+                      data-testid="tx-to-currency"
+                    >
                       {[...new Set([...CURRENCIES, otherCur])].map((c) => (
                         <option key={c}>{c}</option>
                       ))}
@@ -638,7 +839,12 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
               )}
               {(HAS_QUANTITY.has(type) || type === "EXCHANGE") && (
                 <Field label={`Fee, ${cur}`}>
-                  <input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} data-testid="tx-fee" />
+                  <input
+                    inputMode="decimal"
+                    value={fee}
+                    onChange={(e) => setFee(e.target.value)}
+                    data-testid="tx-fee"
+                  />
                 </Field>
               )}
             </>
@@ -650,7 +856,12 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
             </label>
           )}
           <Field label="Note" wide>
-            <textarea rows={noteRows(note)} value={note} onChange={(e) => setNote(e.target.value)} data-testid="tx-note" />
+            <textarea
+              rows={noteRows(note)}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              data-testid="tx-note"
+            />
           </Field>
         </div>
 
@@ -658,18 +869,28 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
           {cashEffect !== undefined && !NO_AMOUNT.has(type) ? (
             <>
               Cash in {account === NEW_ACCOUNT ? newAccount || "the new account" : account}:{" "}
-              <strong className={cashEffect < 0 ? "neg" : "pos"}>{fmtMoney(type === "EXCHANGE" ? cashEffect - f : cashEffect, cur)}</strong>
+              <strong className={cashEffect < 0 ? "neg" : "pos"}>
+                {fmtMoney(type === "EXCHANGE" ? cashEffect - f : cashEffect, cur)}
+              </strong>
               {type === "EXCHANGE" && parseNum(toAmount) !== undefined && (
                 <>
                   , <strong className="pos">+{fmtMoney(parseNum(toAmount)!, otherCur)}</strong>
-                  {size ? <span className="faint"> (rate {fmtNum(size / parseNum(toAmount)!, 4)} {cur} per {otherCur})</span> : null}
+                  {size ? (
+                    <span className="faint">
+                      {" "}
+                      (rate {fmtNum(size / parseNum(toAmount)!, 4)} {cur} per {otherCur})
+                    </span>
+                  ) : null}
                 </>
               )}
-              {(type === "BUY" || type === "EXCHANGE") && f > 0 && <span className="faint"> (incl. fee {fmtNum(f)})</span>}
+              {(type === "BUY" || type === "EXCHANGE") && f > 0 && (
+                <span className="faint"> (incl. fee {fmtNum(f)})</span>
+              )}
               {interestGross > 0 && size !== undefined ? (
                 <span className="faint">
                   {" "}
-                  ({fmtNum(Math.abs(size))} principal + {fmtNum(interestGross)} interest{t ? ` − ${fmtNum(t)} tax` : ""})
+                  ({fmtNum(Math.abs(size))} principal + {fmtNum(interestGross)} interest{t ? ` − ${fmtNum(t)} tax` : ""}
+                  )
                 </span>
               ) : (
                 t > 0 &&
@@ -702,7 +923,13 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
             (confirmDelete ? (
               <span className="confirm">
                 Delete this transaction?{" "}
-                <button type="button" className="danger" onClick={() => void remove()} disabled={busy} data-testid="tx-delete-confirm">
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => void remove()}
+                  disabled={busy}
+                  data-testid="tx-delete-confirm"
+                >
                   Delete
                 </button>{" "}
                 <button type="button" onClick={() => setConfirmDelete(false)} disabled={busy}>
@@ -710,7 +937,13 @@ export function TransactionForm({ editing, type: initialType, onClose, onSaved }
                 </button>
               </span>
             ) : (
-              <button type="button" className="danger-link" onClick={() => setConfirmDelete(true)} disabled={busy} data-testid="tx-delete">
+              <button
+                type="button"
+                className="danger-link"
+                onClick={() => setConfirmDelete(true)}
+                disabled={busy}
+                data-testid="tx-delete"
+              >
                 Delete
               </button>
             ))}

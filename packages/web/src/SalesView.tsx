@@ -1,6 +1,6 @@
-import { Fragment, useMemo } from "react";
 import type { PitYear, Sale } from "@portfolio/core";
 import { SELF_DECLARED } from "@portfolio/core/valuation/sales";
+import { Fragment, useMemo } from "react";
 import { FilterBar, FilterSelect, FilterText, matchesText, uniqueOptions } from "./Filters.tsx";
 import { fmtInt, fmtNum, fmtPct, fmtPln, signClass } from "./format.ts";
 import { InstrumentLabel } from "./InstrumentLabel.tsx";
@@ -19,14 +19,21 @@ const PIT_OPTIONS = [
   { value: "in", label: "In PIT-38" },
   { value: "out", label: "Not in PIT-38" },
 ];
-const RETURN_TITLE = "Gain ÷ cost: the simple return on what those units cost, over the whole time they were held; not annualised (Holdings has the XIRR)";
+const RETURN_TITLE =
+  "Gain ÷ cost: the simple return on what those units cost, over the whole time they were held; not annualised (Holdings has the XIRR)";
 const days = (d: number) => `${fmtInt(d)} ${d === 1 ? "day" : "days"}`;
 
 /**
  * Sales (road map 9): every sale, redemption and write-off, newest first, each folding out into the buys FIFO matched
  * it against; on top, per year, the PIT-38 summary (sales at Polish brokers, PLN at NBP D-1; accounts you declare yourself: TaxView).
  */
-export function SalesView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+export function SalesView({
+  params,
+  setParams,
+}: {
+  params: Record<string, string>;
+  setParams: (p: Record<string, string | undefined>) => void;
+}) {
   const data = useApi<SalesResponse>("/sales");
   const d = data.data;
   const narrow = useNarrow();
@@ -39,11 +46,19 @@ export function SalesView({ params, setParams }: { params: Record<string, string
 
   const all = d?.sales ?? [];
   const shown = useMemo(
-    () => all.filter((s) => (!year || s.date.startsWith(year)) && (!account || s.account === account) && (!pit || s.pit === (pit === "in")) && matchesText(text, s)),
+    () =>
+      all.filter(
+        (s) =>
+          (!year || s.date.startsWith(year)) &&
+          (!account || s.account === account) &&
+          (!pit || s.pit === (pit === "in")) &&
+          matchesText(text, s),
+      ),
     [all, year, account, pit, text],
   );
   const allInYear = (y: number) => all.filter((s) => s.date.startsWith(String(y))).length;
-  const pickYear = (y: number) => (year === String(y) && pit === "in" ? set({ year: undefined, pit: undefined }) : set({ year: String(y), pit: "in" }));
+  const pickYear = (y: number) =>
+    year === String(y) && pit === "in" ? set({ year: undefined, pit: undefined }) : set({ year: String(y), pit: "in" });
   const years = uniqueOptions(all, (s) => ({ value: s.date.slice(0, 4), label: s.date.slice(0, 4) })).reverse();
   const accounts = uniqueOptions(all, (s) => ({ value: s.account, label: s.account }));
   const toggle = (s: Sale) => set({ sale: open === s.id ? undefined : s.id });
@@ -55,8 +70,9 @@ export function SalesView({ params, setParams }: { params: Record<string, string
         <h2 className="view-title">Sales</h2>
       </header>
       <p className="muted hs-intro">
-        Every sale, redemption and write-off in all your accounts, with what those units cost (FIFO, fees included) and what you gained; a row folds out into the buys it was
-        matched against. Not all of them go into your tax return: the <b>PIT-38</b> panel adds up only those that do, and each row in the list is tagged <i>PIT-38</i> or says why
+        Every sale, redemption and write-off in all your accounts, with what those units cost (FIFO, fees included) and
+        what you gained; a row folds out into the buys it was matched against. Not all of them go into your tax return:
+        the <b>PIT-38</b> panel adds up only those that do, and each row in the list is tagged <i>PIT-38</i> or says why
         it's left out. In PLN, another currency at the NBP rate of the day before, as for tax.
       </p>
       {data.error && <p className="error">{data.error}</p>}
@@ -69,7 +85,11 @@ export function SalesView({ params, setParams }: { params: Record<string, string
             <thead>
               <tr>
                 <th className="left">Year</th>
-                {!narrow && <th title="Sales that go into PIT-38, of all the year's sales, redemptions and write-offs">In PIT-38</th>}
+                {!narrow && (
+                  <th title="Sales that go into PIT-38, of all the year's sales, redemptions and write-offs">
+                    In PIT-38
+                  </th>
+                )}
                 <th title="Przychód: what they brought in, net of fees">Proceeds</th>
                 {!narrow && <th title="Koszty: what the units cost, fees included">Costs</th>}
                 <th title="Dochód (or strata): proceeds − costs">Profit</th>
@@ -78,7 +98,14 @@ export function SalesView({ params, setParams }: { params: Record<string, string
             <tbody>
               {!d && data.loading && <SkeletonRows rows={2} cols={narrow ? 3 : 5} />}
               {d?.years.map((y) => (
-                <tr key={y.year} className={`clickable${year === String(y.year) && pit === "in" ? " selected" : ""}`} onClick={() => pickYear(y.year)} title="Show these in the list" data-testid="pit-row" data-year={y.year}>
+                <tr
+                  key={y.year}
+                  className={`clickable${year === String(y.year) && pit === "in" ? " selected" : ""}`}
+                  onClick={() => pickYear(y.year)}
+                  title="Show these in the list"
+                  data-testid="pit-row"
+                  data-year={y.year}
+                >
                   <td className="left">
                     {y.year}
                     {narrow && (
@@ -106,20 +133,45 @@ export function SalesView({ params, setParams }: { params: Record<string, string
           </table>
         )}
         <p className="muted pit-note">
-          Counts sales in accounts at Polish brokers, to check against their PIT-8C. Left out, though listed below: redemptions (flat-taxed: the broker withholds it), anything
-          in IKE/IKZE (tax-free), write-offs, retail treasury bonds (taxed at source), and accounts you declare yourself (a foreign broker: see <a href="#/tax">Tax</a>). A year
-          here shows its PIT-38 sales in the list.
+          Counts sales in accounts at Polish brokers, to check against their PIT-8C. Left out, though listed below:
+          redemptions (flat-taxed: the broker withholds it), anything in IKE/IKZE (tax-free), write-offs, retail
+          treasury bonds (taxed at source), and accounts you declare yourself (a foreign broker: see{" "}
+          <a href="#/tax">Tax</a>). A year here shows its PIT-38 sales in the list.
         </p>
       </section>
 
       <FilterBar
         active={!!(year || account || pit || text)}
         onReset={() => setParams({})}
-        summary={d ? `${shown.length} of ${all.length} sales${shown.length ? ` · ${shown.filter((s) => s.pit).length} in PIT-38 · gain ${fmtPln(sum("gain"))}` : ""}` : ""}
+        summary={
+          d
+            ? `${shown.length} of ${all.length} sales${shown.length ? ` · ${shown.filter((s) => s.pit).length} in PIT-38 · gain ${fmtPln(sum("gain"))}` : ""}`
+            : ""
+        }
       >
-        <FilterSelect label="Year" value={year} options={years} onChange={(v) => set({ year: v || undefined })} testId="filter-year" width="7rem" />
-        <FilterSelect label="Account" value={account} options={accounts} onChange={(v) => set({ account: v || undefined })} testId="filter-account" />
-        <FilterSelect label="PIT-38" value={pit} options={PIT_OPTIONS} onChange={(v) => set({ pit: v || undefined })} testId="filter-pit" width="9rem" />
+        <FilterSelect
+          label="Year"
+          value={year}
+          options={years}
+          onChange={(v) => set({ year: v || undefined })}
+          testId="filter-year"
+          width="7rem"
+        />
+        <FilterSelect
+          label="Account"
+          value={account}
+          options={accounts}
+          onChange={(v) => set({ account: v || undefined })}
+          testId="filter-account"
+        />
+        <FilterSelect
+          label="PIT-38"
+          value={pit}
+          options={PIT_OPTIONS}
+          onChange={(v) => set({ pit: v || undefined })}
+          testId="filter-pit"
+          width="9rem"
+        />
         <FilterText label="Instrument" value={text} onChange={(v) => set({ q: v || undefined })} testId="filter-text" />
       </FilterBar>
 
@@ -172,7 +224,9 @@ export function SalesView({ params, setParams }: { params: Record<string, string
               )}
             </li>
           ))}
-          {d && shown.length === 0 && <li className="muted">{all.length ? "No sales match the filters." : "No sales yet."}</li>}
+          {d && shown.length === 0 && (
+            <li className="muted">{all.length ? "No sales match the filters." : "No sales yet."}</li>
+          )}
         </ul>
       ) : (
         <div className="table-wrap">
@@ -186,7 +240,9 @@ export function SalesView({ params, setParams }: { params: Record<string, string
                 <th title="FIFO, the buys' fees included">Cost</th>
                 <th title="Proceeds − cost">Gain</th>
                 <th title={RETURN_TITLE}>Return</th>
-                <th className="left" title="Days from the buy to the sale (per buy)">Held</th>
+                <th className="left" title="Days from the buy to the sale (per buy)">
+                  Held
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -196,7 +252,13 @@ export function SalesView({ params, setParams }: { params: Record<string, string
                 const single = s.pairs.length === 1 ? s.pairs[0]! : null;
                 return (
                   <Fragment key={s.id}>
-                    <tr className={`clickable${isOpen ? " selected" : ""}`} onClick={() => toggle(s)} aria-expanded={isOpen} data-testid="sale-row" data-id={s.id}>
+                    <tr
+                      className={`clickable${isOpen ? " selected" : ""}`}
+                      onClick={() => toggle(s)}
+                      aria-expanded={isOpen}
+                      data-testid="sale-row"
+                      data-id={s.id}
+                    >
                       <td className="left instrument">
                         <span className="caret" aria-hidden>
                           {isOpen ? "▾" : "▸"}
@@ -229,7 +291,9 @@ export function SalesView({ params, setParams }: { params: Record<string, string
                           <td>{fmtPln(p.proceeds)}</td>
                           <td>{fmtPln(p.cost)}</td>
                           <td className={signClass(p.gain)}>{fmtPln(p.gain)}</td>
-                          <td className={signClass(p.gain)}>{fmtPct(p.cost ? Math.round((p.gain / p.cost) * 10000) / 100 : null)}</td>
+                          <td className={signClass(p.gain)}>
+                            {fmtPct(p.cost ? Math.round((p.gain / p.cost) * 10000) / 100 : null)}
+                          </td>
                           <td className="left">{days(p.days)}</td>
                         </tr>
                       ))}
@@ -266,7 +330,12 @@ export function SalesView({ params, setParams }: { params: Record<string, string
 function PitTag({ sale }: { sale: Sale }) {
   if (sale.notPit === SELF_DECLARED)
     return (
-      <a className="flag" href="#/tax" title="An account whose tax you declare yourself: the Tax page works it out (settlement day, accrued interest, redemptions in section G)" data-testid="sale-self">
+      <a
+        className="flag"
+        href="#/tax"
+        title="An account whose tax you declare yourself: the Tax page works it out (settlement day, accrued interest, redemptions in section G)"
+        data-testid="sale-self"
+      >
         declared yourself: see Tax
       </a>
     );

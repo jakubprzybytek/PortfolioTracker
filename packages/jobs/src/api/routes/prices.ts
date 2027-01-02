@@ -1,7 +1,20 @@
 // Prices: the latest of each instrument, one instrument's history, values entered by hand, and "Update prices".
 
+import {
+  APP_SOURCE,
+  addDays,
+  adjustForSplits,
+  formerInstruments,
+  isCalendarDate,
+  type PriceItem,
+  parseManualPrices,
+  priceRows,
+  retailValueHistory,
+  today,
+  toReferenceIndex,
+  valueBond,
+} from "@portfolio/core";
 import { Resource } from "sst";
-import { addDays, adjustForSplits, APP_SOURCE, formerInstruments, isCalendarDate, parseManualPrices, type PriceItem, priceRows, retailValueHistory, today, toReferenceIndex, valueBond } from "@portfolio/core";
 import { invokeAsync, queueValuation, repo } from "../../lib/context.ts";
 import { bodyOf, ISIN, json, type Routes } from "../http.ts";
 
@@ -13,7 +26,11 @@ export const pricesRoutes = {
     // Held instruments (latest snapshot): latest price, its date, and the price a year earlier. `?closed=1`: also
     // the instruments traded but held no more (`closed`), with the year up to their last price; never stale.
     const withClosed = q["closed"] === "1";
-    const [snap, instruments, txs] = await Promise.all([repo.getSnapshot("LATEST"), repo.listInstruments(), withClosed ? repo.listTransactions() : Promise.resolve([])]);
+    const [snap, instruments, txs] = await Promise.all([
+      repo.getSnapshot("LATEST"),
+      repo.listInstruments(),
+      withClosed ? repo.listTransactions() : Promise.resolve([]),
+    ]);
     const held = new Set((snap?.holdings ?? []).filter((h) => h.quantity > 0).map((h) => h.isin));
     const former = formerInstruments(txs, held);
     // Currencies held (IBKR cash) have no price of their own: their rates are in the Indicators view.
@@ -22,12 +39,18 @@ export const pricesRoutes = {
     const latest = new Map<string, PriceItem>();
     const yearAgo = new Map<string, PriceItem>();
     await Promise.all(
-      shown.filter((i) => i.type !== "BOND_RETAIL").map(async (i) => {
-        const now = await repo.latestPrice(i.isin, i.venue, day);
-        const then = await repo.latestPrice(i.isin, i.venue, addDays(former.has(i.isin) && now ? now.date : day, -365));
-        if (now) latest.set(i.isin, now);
-        if (then) yearAgo.set(i.isin, then);
-      }),
+      shown
+        .filter((i) => i.type !== "BOND_RETAIL")
+        .map(async (i) => {
+          const now = await repo.latestPrice(i.isin, i.venue, day);
+          const then = await repo.latestPrice(
+            i.isin,
+            i.venue,
+            addDays(former.has(i.isin) && now ? now.date : day, -365),
+          );
+          if (now) latest.set(i.isin, now);
+          if (then) yearAgo.set(i.isin, then);
+        }),
     );
     const rates = new Map((snap?.holdings ?? []).filter((h) => h.rate).map((h) => [h.isin, h.rate!] as const));
     return json(
@@ -44,7 +67,11 @@ export const pricesRoutes = {
     // can't both start it).
     const held = await repo.claimRefresh(new Date(), REFRESH_EVERY_MS);
     const retryAt = held ? Date.parse(held) + REFRESH_EVERY_MS : 0;
-    if (held) return json(429, { error: `Prices were refreshed less than ${REFRESH_EVERY_MS / 60_000} minutes ago.`, retryAt: new Date(retryAt).toISOString() });
+    if (held)
+      return json(429, {
+        error: `Prices were refreshed less than ${REFRESH_EVERY_MS / 60_000} minutes ago.`,
+        retryAt: new Date(retryAt).toISOString(),
+      });
     await invokeAsync(Resource.Live.name, {});
     return json(202, { now: new Date().toISOString() });
   },
@@ -56,12 +83,26 @@ export const pricesRoutes = {
     if (inst.type === "BOND_RETAIL" && inst.retail) {
       const txs = (await repo.listTransactions()).filter((t) => t.isin === isin);
       const points = retailValueHistory(inst.retail, txs, from, to);
-      return json(200, points.map((p) => ({ isin, venue: "CALC", date: p.date, close: p.value, traded: true, currency: inst.currency, calculated: true })));
+      return json(
+        200,
+        points.map((p) => ({
+          isin,
+          venue: "CALC",
+          date: p.date,
+          close: p.value,
+          traded: true,
+          currency: inst.currency,
+          calculated: true,
+        })),
+      );
     }
     // On today's share basis: closes before a split are divided by its ratio, so the line has no cliff.
     const prices = adjustForSplits(await repo.queryPrices(isin, inst.venue, from, to), inst.splits);
     // Inflation-linked bonds: the indexed nominal per bond on each day (1000 × index ratio), drawn on its own axis.
-    const indexed = inst.terms?.couponType === "INDEXED" ? { terms: inst.terms, referenceIndex: toReferenceIndex(await repo.listReferenceIndex()) } : null;
+    const indexed =
+      inst.terms?.couponType === "INDEXED"
+        ? { terms: inst.terms, referenceIndex: toReferenceIndex(await repo.listReferenceIndex()) }
+        : null;
     return json(
       200,
       prices.map(({ PK: _p, SK: _s, ...rest }) => {
@@ -76,15 +117,20 @@ export const pricesRoutes = {
     if (!isin || !ISIN.test(isin)) return json(400, { error: "Invalid ISIN" });
     const inst = await repo.getInstrument(isin);
     if (!inst) return json(404, { error: "Unknown instrument" });
-    if (inst.venue !== "MANUAL") return json(400, { error: `${inst.code} has a price source; only hand-valued assets take a value here` });
+    if (inst.venue !== "MANUAL")
+      return json(400, { error: `${inst.code} has a price source; only hand-valued assets take a value here` });
     const body = bodyOf(event) as { date?: unknown; price?: unknown; note?: unknown } | undefined;
     const date = typeof body?.date === "string" ? body.date : "";
     const price = typeof body?.price === "number" ? body.price : NaN;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isCalendarDate(date)) return json(400, { error: "date: needs a date (YYYY-MM-DD)" });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isCalendarDate(date))
+      return json(400, { error: "date: needs a date (YYYY-MM-DD)" });
     if (date > addDays(today(), 1)) return json(400, { error: "date: not in the future" }); // a day ahead: the device may be in another time zone than Warsaw
     if (!(price > 0)) return json(400, { error: "price: needs a positive number" });
     const note = typeof body?.note === "string" && body.note.trim() ? body.note.trim() : undefined;
-    const [item] = parseManualPrices(JSON.stringify([{ isin, date, price, currency: inst.currency, ...(note ? { note } : {}) }]), APP_SOURCE);
+    const [item] = parseManualPrices(
+      JSON.stringify([{ isin, date, price, currency: inst.currency, ...(note ? { note } : {}) }]),
+      APP_SOURCE,
+    );
     await repo.putPrices([item!]);
     await queueValuation({ reason: "value entered", from: date });
     const { PK: _p, SK: _s, ...out } = item!;

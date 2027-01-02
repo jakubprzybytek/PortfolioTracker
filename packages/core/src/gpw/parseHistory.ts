@@ -49,7 +49,11 @@ function toIsoDate(value: Cell): IsoDate {
 
 function toNumber(value: Cell): number {
   if (typeof value === "number") return value;
-  const n = Number(String(value ?? "").replace(/\s/g, "").replace(",", "."));
+  const n = Number(
+    String(value ?? "")
+      .replace(/\s/g, "")
+      .replace(",", "."),
+  );
   if (Number.isNaN(n)) throw new Error(`Not a number: "${value}"`);
   return n;
 }

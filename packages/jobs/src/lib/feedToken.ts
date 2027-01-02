@@ -31,4 +31,5 @@ export function tokenMatches(token: string | undefined, stored: FeedToken | unde
 }
 
 /** Whether to record a use now: never recorded, or longer ago than TOUCH_EVERY_MS. */
-export const shouldTouch = (stored: FeedToken, now = new Date()): boolean => !stored.lastUsedAt || now.getTime() - Date.parse(stored.lastUsedAt) >= TOUCH_EVERY_MS;
+export const shouldTouch = (stored: FeedToken, now = new Date()): boolean =>
+  !stored.lastUsedAt || now.getTime() - Date.parse(stored.lastUsedAt) >= TOUCH_EVERY_MS;

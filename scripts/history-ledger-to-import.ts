@@ -14,8 +14,8 @@
 
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import * as XLSX from "xlsx";
 import { parseAccountsFile, parseInstrumentFile, parseManualPrices, parseTransactionFile } from "@portfolio/core";
+import * as XLSX from "xlsx";
 
 type Cell = string | number | boolean | Date | null | undefined;
 type Rows = Cell[][];
@@ -30,10 +30,12 @@ const OUT = outDir ?? "data/private/history";
 function readTabs(path: string): Map<string, Rows> {
   const tabs = new Map<string, Rows>();
   if (statSync(path).isDirectory()) {
-    for (const f of readdirSync(path).filter((f) => f.endsWith(".json"))) tabs.set(f.slice(0, -5), JSON.parse(readFileSync(join(path, f), "utf8")) as Rows);
+    for (const f of readdirSync(path).filter((f) => f.endsWith(".json")))
+      tabs.set(f.slice(0, -5), JSON.parse(readFileSync(join(path, f), "utf8")) as Rows);
   } else {
     const wb = XLSX.read(readFileSync(path), { cellDates: true });
-    for (const name of wb.SheetNames) tabs.set(name, XLSX.utils.sheet_to_json<Cell[]>(wb.Sheets[name]!, { header: 1, raw: true, defval: "" }));
+    for (const name of wb.SheetNames)
+      tabs.set(name, XLSX.utils.sheet_to_json<Cell[]>(wb.Sheets[name]!, { header: 1, raw: true, defval: "" }));
   }
   return tabs;
 }
@@ -45,9 +47,11 @@ function num(c: Cell): number | undefined {
   const s = c.replace(/[\s  ]/g, "").replace(",", ".");
   return s === "" || Number.isNaN(Number(s)) ? undefined : Number(s);
 }
-const text = (c: Cell): string => (c === null || c === undefined ? "" : c instanceof Date ? c.toISOString().slice(0, 10) : String(c).trim());
+const text = (c: Cell): string =>
+  c === null || c === undefined ? "" : c instanceof Date ? c.toISOString().slice(0, 10) : String(c).trim();
 function day(c: Cell): string {
-  const s = c instanceof Date ? new Date(c.getTime() - c.getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : text(c);
+  const s =
+    c instanceof Date ? new Date(c.getTime() - c.getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : text(c);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error(`Not a date: ${JSON.stringify(c)}`);
   return s;
 }
@@ -63,7 +67,8 @@ function records(rows: Rows): Record<string, Cell>[] {
   }
   return out;
 }
-const opt = <K extends string, V>(key: K, v: V | undefined | "") => (v === undefined || v === "" ? {} : ({ [key]: v } as Record<K, V>));
+const opt = <K extends string, V>(key: K, v: V | undefined | "") =>
+  v === undefined || v === "" ? {} : ({ [key]: v } as Record<K, V>);
 
 const tabs = readTabs(input);
 const need = (name: string) => {
@@ -83,7 +88,13 @@ const instruments = need("Instruments").map((r) => ({
   active: yes(r["Active"]),
   ...opt("nominal", num(r["Nominal"])),
 }));
-const prices = need("Prices").map((r) => ({ isin: text(r["ISIN"]), date: day(r["Date"]), price: num(r["Price"])!, currency: text(r["Currency"]), ...opt("note", text(r["Note"])) }));
+const prices = need("Prices").map((r) => ({
+  isin: text(r["ISIN"]),
+  date: day(r["Date"]),
+  price: num(r["Price"])!,
+  currency: text(r["Currency"]),
+  ...opt("note", text(r["Note"])),
+}));
 const accounts = need("Accounts")
   .filter((r) => yes(r["In test"]))
   .map((r) => ({ account: text(r["Account"]) }));
@@ -121,4 +132,6 @@ write("instruments.json", instruments);
 write("prices.json", prices);
 write("accounts.json", accounts);
 write("transactions.json", transactions);
-console.log(`${OUT}: ${instruments.length} instruments, ${prices.length} prices, ${accounts.length} accounts, ${transactions.length} transactions`);
+console.log(
+  `${OUT}: ${instruments.length} instruments, ${prices.length} prices, ${accounts.length} accounts, ${transactions.length} transactions`,
+);

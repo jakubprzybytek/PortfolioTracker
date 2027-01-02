@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { BondTerms } from "../src/bonds/terms.ts";
 import type { HoldingSnapshot, InstrumentItem, TransactionItem } from "../src/db/items.ts";
 import {
+  buyHoldOrSell,
+  buyMore,
   commissionRate,
   DEFAULT_ASSUMPTIONS,
   earlyRedemptionFee,
   extendReferenceIndex,
-  buyHoldOrSell,
-  buyMore,
+  type HoldSellInput,
   holdOrSell,
   ibkrTerms,
   nearestOffer,
@@ -15,16 +16,50 @@ import {
   retailOffers,
   retailOfferYield,
   wiborMargin,
-  type HoldSellInput,
 } from "../src/holdsell/holdSell.ts";
 import type { RetailTerms } from "../src/mf/retailRates.ts";
 
 const TODAY = "2026-10-18";
 
 const holding = (h: Partial<HoldingSnapshot>): HoldingSnapshot =>
-  ({ account: "Broker", isin: "PL0000000001", code: "DS0000", name: "DS", type: "BOND_LISTED", currency: "PLN", quantity: 10, cleanPrice: 100, priceDate: TODAY, nominal: 1000, accruedInterest: 0, valuePerUnit: 1000, value: 10_000, cost: 10_000, couponsReceived: 0, gain: 0, gainPct: 0, flags: [], ...h }) as HoldingSnapshot;
+  ({
+    account: "Broker",
+    isin: "PL0000000001",
+    code: "DS0000",
+    name: "DS",
+    type: "BOND_LISTED",
+    currency: "PLN",
+    quantity: 10,
+    cleanPrice: 100,
+    priceDate: TODAY,
+    nominal: 1000,
+    accruedInterest: 0,
+    valuePerUnit: 1000,
+    value: 10_000,
+    cost: 10_000,
+    couponsReceived: 0,
+    gain: 0,
+    gainPct: 0,
+    flags: [],
+    ...h,
+  }) as HoldingSnapshot;
 const instrument = (i: Partial<InstrumentItem>): InstrumentItem =>
-  ({ PK: "INST#x", SK: "META", GSI1PK: "INSTRUMENT", GSI1SK: "x", isin: "PL0000000001", code: "DS0000", name: "DS", type: "BOND_LISTED", currency: "PLN", venue: "XWAR", sourceIds: {}, active: true, updatedAt: "", ...i }) as InstrumentItem;
+  ({
+    PK: "INST#x",
+    SK: "META",
+    GSI1PK: "INSTRUMENT",
+    GSI1SK: "x",
+    isin: "PL0000000001",
+    code: "DS0000",
+    name: "DS",
+    type: "BOND_LISTED",
+    currency: "PLN",
+    venue: "XWAR",
+    sourceIds: {},
+    active: true,
+    updatedAt: "",
+    ...i,
+  }) as InstrumentItem;
 
 /** A fixed 5% bond with yearly coupons on 25 October, maturing 2028-10-25. */
 const fixedTerms: BondTerms = {
@@ -75,7 +110,8 @@ describe("helpers", () => {
   });
 
   it("retailOffers: this month's series, else the newest in the file (at most a year back)", async () => {
-    const file = (codes: string[]) => async (code: string) => (codes.includes(code) ? ({ series: code } as RetailTerms) : undefined);
+    const file = (codes: string[]) => async (code: string) =>
+      codes.includes(code) ? ({ series: code } as RetailTerms) : undefined;
     const edo = async (day: string, codes: string[]) => (await retailOffers(day, file(codes))).map((t) => t.series);
     expect(await edo("2026-12-01", ["EDO1236", "EDO1136"])).toEqual(["EDO1236"]);
     expect(await edo("2026-12-01", ["EDO1136", "EDO1036"])).toEqual(["EDO1136"]); // December's not published yet
@@ -98,7 +134,15 @@ describe("helpers", () => {
     expect(wiborMargin("Fixed 7,5%")).toBeUndefined();
     expect(ibkrTerms({ name: "DE Govt 0.0 Nov15'27 (sample holding)" })).toEqual({ coupon: 0, maturity: "2027-11-15" });
     expect(ibkrTerms({ name: "FR Govt 2.5 May24'30" })).toEqual({ coupon: 0.025, maturity: "2030-05-24" });
-    expect(ibkrTerms({ name: "Some bill", pricePath: [{ date: "2026-01-01", price: 97 }, { date: "2027-03-01", price: 100 }] })).toEqual({ coupon: 0, maturity: "2027-03-01" });
+    expect(
+      ibkrTerms({
+        name: "Some bill",
+        pricePath: [
+          { date: "2026-01-01", price: 97 },
+          { date: "2027-03-01", price: 100 },
+        ],
+      }),
+    ).toEqual({ coupon: 0, maturity: "2027-03-01" });
   });
 
   it("carries the reference index on at the assumed CPI", () => {
@@ -108,13 +152,24 @@ describe("helpers", () => {
   });
 
   it("commissionRate: the median of the account's bond trades, else the default", () => {
-    const tx = (fee: number, amount: number, account = "Broker") => ({ account, type: "BUY", isin: "PL0000000001", fee, amount }) as TransactionItem;
-    expect(commissionRate([tx(2, -1000), tx(3, -1000), tx(10, -1000), tx(1, -1000, "Other")], "Broker", new Set(["PL0000000001"]))).toBe(0.003);
+    const tx = (fee: number, amount: number, account = "Broker") =>
+      ({ account, type: "BUY", isin: "PL0000000001", fee, amount }) as TransactionItem;
+    expect(
+      commissionRate(
+        [tx(2, -1000), tx(3, -1000), tx(10, -1000), tx(1, -1000, "Other")],
+        "Broker",
+        new Set(["PL0000000001"]),
+      ),
+    ).toBe(0.003);
     expect(commissionRate([], "Broker", new Set())).toBe(0.0019);
   });
 
   it("nearestOffer: the term nearest the years left", () => {
-    const offers = [tos("TOS1029", "2026-10-01", 0.05), { ...tos("EDO1036", "2026-10-01", 0.056), kind: "EDO" as const, termMonths: 120 }, { ...tos("ROR1027", "2026-10-01", 0.04), kind: "ROR" as const, termMonths: 12 }];
+    const offers = [
+      tos("TOS1029", "2026-10-01", 0.05),
+      { ...tos("EDO1036", "2026-10-01", 0.056), kind: "EDO" as const, termMonths: 120 },
+      { ...tos("ROR1027", "2026-10-01", 0.04), kind: "ROR" as const, termMonths: 12 },
+    ];
     expect(nearestOffer(offers, 2.6)!.series).toBe("TOS1029");
     expect(nearestOffer(offers, 8)!.series).toBe("EDO1036");
     expect(nearestOffer(offers, 0.4)!.series).toBe("ROR1027");
@@ -134,7 +189,15 @@ describe("holdOrSell", () => {
   const listed = (price: number, account = "IKE Broker") =>
     base({
       // value = clean price + accrued interest to the settlement day (T+2: 2026-10-20, 360 days into the period)
-      holdings: [holding({ account, code: "DS1028", cleanPrice: price, value: Math.round(10 * (price * 10 + (50 * 360) / 365) * 100) / 100, cost: price * 10 * 10 })],
+      holdings: [
+        holding({
+          account,
+          code: "DS1028",
+          cleanPrice: price,
+          value: Math.round(10 * (price * 10 + (50 * 360) / 365) * 100) / 100,
+          cost: price * 10 * 10,
+        }),
+      ],
       instruments: new Map([["PL0000000001", instrument({ code: "DS1028", terms: fixedTerms })]]),
       assumptions: { ...DEFAULT_ASSUMPTIONS, alternative: "rate", altRate: 0.05, commission: 0 },
     });
@@ -179,9 +242,25 @@ describe("holdOrSell", () => {
   it("a retail TOS bought at 6% against a TOS on offer at 5%: hold; selling = early redemption with its fee", () => {
     const terms = tos("TOS0127", "2024-01-01", 0.06);
     const input = base({
-      holdings: [holding({ account: "IKE Obligacje", isin: terms.isin, code: "TOS0127", type: "BOND_RETAIL", value: 1180 })],
-      instruments: new Map([[terms.isin, instrument({ isin: terms.isin, code: "TOS0127", type: "BOND_RETAIL", retail: terms })]]),
-      transactions: [{ id: "1", account: "IKE Obligacje", date: "2024-01-15", type: "BUY", isin: terms.isin, quantity: 10, price: 100, amount: -1000, currency: "PLN" } as TransactionItem],
+      holdings: [
+        holding({ account: "IKE Obligacje", isin: terms.isin, code: "TOS0127", type: "BOND_RETAIL", value: 1180 }),
+      ],
+      instruments: new Map([
+        [terms.isin, instrument({ isin: terms.isin, code: "TOS0127", type: "BOND_RETAIL", retail: terms })],
+      ]),
+      transactions: [
+        {
+          id: "1",
+          account: "IKE Obligacje",
+          date: "2024-01-15",
+          type: "BUY",
+          isin: terms.isin,
+          quantity: 10,
+          price: 100,
+          amount: -1000,
+          currency: "PLN",
+        } as TransactionItem,
+      ],
       offers: [tos("TOS1029", "2026-10-01", 0.05)],
     });
     const r = holdOrSell(input).rows[0]!;
@@ -200,7 +279,14 @@ describe("holdOrSell", () => {
       }),
     );
     expect(rows).toEqual([]);
-    expect(skipped).toEqual([{ account: "Broker", isin: "PL0000000001", code: "XYZ0128", reason: "no coupon periods (the instrument's settings)" }]);
+    expect(skipped).toEqual([
+      {
+        account: "Broker",
+        isin: "PL0000000001",
+        code: "XYZ0128",
+        reason: "no coupon periods (the instrument's settings)",
+      },
+    ]);
   });
 });
 
@@ -209,7 +295,16 @@ describe("buyMore", () => {
   const accrued = Math.round(((50 * 360) / 365) * 100) / 100;
   const listed = (price: number, account = "IKE Broker") =>
     base({
-      holdings: [holding({ account, code: "DS1028", cleanPrice: price, accruedInterest: accrued, valuePerUnit: price * 10 + accrued, value: 10 * (price * 10 + accrued) })],
+      holdings: [
+        holding({
+          account,
+          code: "DS1028",
+          cleanPrice: price,
+          accruedInterest: accrued,
+          valuePerUnit: price * 10 + accrued,
+          value: 10 * (price * 10 + accrued),
+        }),
+      ],
       instruments: new Map([["PL0000000001", instrument({ code: "DS1028", terms: fixedTerms })]]),
       offers: [tos("TOS1029", "2026-10-01", 0.05)],
       assumptions: { ...DEFAULT_ASSUMPTIONS, cpi: 0.025, commission: 0 },
@@ -217,7 +312,12 @@ describe("buyMore", () => {
 
   it("at par in IKE: about the coupon before and after tax, real after CPI, duration about two years, over the retail bond on offer", () => {
     const [r] = buyMore({ ...listed(100), portfolioValue: 100_000 });
-    expect(r).toMatchObject({ code: "DS1028", taxFree: true, maturity: "2028-10-25", price: { perBond: 1000 + accrued, commission: 0, currency: "PLN" } });
+    expect(r).toMatchObject({
+      code: "DS1028",
+      taxFree: true,
+      maturity: "2028-10-25",
+      price: { perBond: 1000 + accrued, commission: 0, currency: "PLN" },
+    });
     expect(r!.grossYield!).toBeCloseTo(0.05, 2);
     expect(r!.netYield).toBe(r!.grossYield);
     expect(r!.realYield).toBeCloseTo((1 + r!.netYield) / 1.025 - 1, 6);
@@ -275,7 +375,15 @@ describe("buyMore", () => {
     });
     const rows = buyMore({ ...input, portfolioValue: 10_000 });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ code: "TOS1029", offerSeries: "TOS1029", grossYield: null, alternative: null, spread: null, duration: null, weight: 0.4 });
+    expect(rows[0]).toMatchObject({
+      code: "TOS1029",
+      offerSeries: "TOS1029",
+      grossYield: null,
+      alternative: null,
+      spread: null,
+      duration: null,
+      weight: 0.4,
+    });
     expect(rows[0]!.netYield).toBeCloseTo(0.05 * 0.81, 3);
   });
 });
@@ -286,7 +394,17 @@ describe("buyHoldOrSell", () => {
   const at = (price: number, commission = 0, today = TODAY) =>
     base({
       today,
-      holdings: [holding({ account: "IKE Broker", code: "DS1028", cleanPrice: price, accruedInterest: accrued, valuePerUnit: price * 10 + accrued, value: 10 * (price * 10 + accrued), cost: price * 100 })],
+      holdings: [
+        holding({
+          account: "IKE Broker",
+          code: "DS1028",
+          cleanPrice: price,
+          accruedInterest: accrued,
+          valuePerUnit: price * 10 + accrued,
+          value: 10 * (price * 10 + accrued),
+          cost: price * 100,
+        }),
+      ],
       instruments: new Map([["PL0000000001", instrument({ code: "DS1028", terms: fixedTerms })]]),
       assumptions: { ...DEFAULT_ASSUMPTIONS, alternative: "rate", altRate: 0.05, commission },
     });
@@ -318,8 +436,22 @@ describe("buyHoldOrSell", () => {
     const old = tos("TOS0127", "2024-01-01", 0.03);
     const input = base({
       holdings: [holding({ account: "Retail", isin: old.isin, code: "TOS0127", type: "BOND_RETAIL", value: 1060 })],
-      instruments: new Map([[old.isin, instrument({ isin: old.isin, code: "TOS0127", type: "BOND_RETAIL", retail: old })]]),
-      transactions: [{ id: "1", account: "Retail", date: "2024-01-15", type: "BUY", isin: old.isin, quantity: 10, price: 100, amount: -1000, currency: "PLN" } as TransactionItem],
+      instruments: new Map([
+        [old.isin, instrument({ isin: old.isin, code: "TOS0127", type: "BOND_RETAIL", retail: old })],
+      ]),
+      transactions: [
+        {
+          id: "1",
+          account: "Retail",
+          date: "2024-01-15",
+          type: "BUY",
+          isin: old.isin,
+          quantity: 10,
+          price: 100,
+          amount: -1000,
+          currency: "PLN",
+        } as TransactionItem,
+      ],
       offers: [tos("TOS1029", "2026-10-01", 0.09)],
     });
     const [r] = buyHoldOrSell(input).rows;

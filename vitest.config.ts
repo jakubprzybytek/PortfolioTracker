@@ -13,7 +13,12 @@ export default defineConfig({
       {
         test: {
           name: "unit",
-          include: ["packages/core/test/**/*.test.ts", "packages/jobs/test/unit/**/*.test.ts", "packages/web/test/**/*.test.ts", "packages/cli/test/**/*.test.ts"],
+          include: [
+            "packages/core/test/**/*.test.ts",
+            "packages/jobs/test/unit/**/*.test.ts",
+            "packages/web/test/**/*.test.ts",
+            "packages/cli/test/**/*.test.ts",
+          ],
         },
       },
       {

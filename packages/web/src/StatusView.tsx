@@ -4,13 +4,24 @@ import { SkeletonRows } from "./Placeholders.tsx";
 import type { Status, Transaction } from "./types.ts";
 import { useApi } from "./useApi.ts";
 
-const KIND_LABELS: Record<QualityIssue["kind"], string> = { gap: "Missing prices", stale: "Price stopped", jump: "Jump", range: "Out of range", suspended: "Suspended" };
+const KIND_LABELS: Record<QualityIssue["kind"], string> = {
+  gap: "Missing prices",
+  stale: "Price stopped",
+  jump: "Jump",
+  range: "Out of range",
+  suspended: "Suspended",
+};
 const KIND_ORDER: QualityIssue["kind"][] = ["suspended", "stale", "range", "jump", "gap"];
 
 /** The latest data-quality report (`GET /quality`, the daily `quality` job): its issues, most urgent kinds first. */
 function DataQuality() {
   const q = useApi<Omit<QualityReportItem, "PK" | "SK"> | null>("/quality");
-  const issues = [...(q.data?.issues ?? [])].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.code.localeCompare(b.code) || a.date.localeCompare(b.date));
+  const issues = [...(q.data?.issues ?? [])].sort(
+    (a, b) =>
+      KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
+      a.code.localeCompare(b.code) ||
+      a.date.localeCompare(b.date),
+  );
   return (
     <>
       <h2>
@@ -72,7 +83,9 @@ export function StatusView() {
       {status.error && <p className="error">{status.error}</p>}
       {!!status.data?.deadLetter && (
         <p className="error" role="alert" data-testid="dead-letter">
-          {status.data.deadLetter} revaluation request{status.data.deadLetter > 1 ? "s" : ""} failed 3 times and wait{status.data.deadLetter > 1 ? "" : "s"} in the dead-letter queue: the days they cover may be out of date. Run a full revaluation once the cause is fixed.
+          {status.data.deadLetter} revaluation request{status.data.deadLetter > 1 ? "s" : ""} failed 3 times and wait
+          {status.data.deadLetter > 1 ? "" : "s"} in the dead-letter queue: the days they cover may be out of date. Run
+          a full revaluation once the cause is fixed.
         </p>
       )}
 
@@ -94,8 +107,14 @@ export function StatusView() {
             {Object.entries(status.data?.jobs ?? {}).map(([name, j]) => (
               <tr key={name} data-testid={`job-${name}`}>
                 <td className="left s-a">{name}</td>
-                <td className="left muted when s-b">{(j?.finishedAt ?? j?.startedAt)?.replace("T", " ").slice(0, 16) ?? "never"}</td>
-                <td className={`left s-c ${j?.status === "failed" ? "status-failed" : j?.status === "ok" ? "status-ok" : "muted"}`}>{j?.status ?? "–"}</td>
+                <td className="left muted when s-b">
+                  {(j?.finishedAt ?? j?.startedAt)?.replace("T", " ").slice(0, 16) ?? "never"}
+                </td>
+                <td
+                  className={`left s-c ${j?.status === "failed" ? "status-failed" : j?.status === "ok" ? "status-ok" : "muted"}`}
+                >
+                  {j?.status ?? "–"}
+                </td>
                 <td className="left muted wrap s-long" style={{ maxWidth: 600 }}>
                   {j?.note ?? ""}
                 </td>
@@ -160,9 +179,7 @@ function TransactionLog() {
               <tr key={`${e.at}/${(e.after ?? e.before)?.id}`} data-testid="tx-log-row">
                 <td className="left muted when s-b">{e.at.replace("T", " ").slice(0, 16)}</td>
                 <td className="left s-a">{e.action}</td>
-                <td className="left wrap s-long">
-                  {changes(e)}
-                </td>
+                <td className="left wrap s-long">{changes(e)}</td>
               </tr>
             ))}
           </tbody>

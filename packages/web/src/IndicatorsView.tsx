@@ -1,5 +1,17 @@
 import { Fragment } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { addDays, fmtNum, today } from "./format.ts";
 import { ChartBusy, ChartPlaceholder, SkeletonRows } from "./Placeholders.tsx";
 import { RangePicker } from "./RangePicker.tsx";
@@ -36,7 +48,13 @@ function rangeStart(years: number | null, i: IndicatorSummary | undefined): stri
 }
 
 /** Economic indicators from the stored data: latest value, its date, a year earlier. Clicking a row shows its chart. */
-export function IndicatorsView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+export function IndicatorsView({
+  params,
+  setParams,
+}: {
+  params: Record<string, string>;
+  setParams: (p: Record<string, string | undefined>) => void;
+}) {
   const rows = useApi<IndicatorSummary[]>("/indicators");
   const selected = params["chart"] ?? null;
   const range: RangeKey = RANGES.some((r) => r.key === params["range"]) ? (params["range"] as RangeKey) : "5Y";
@@ -115,7 +133,11 @@ export function IndicatorsView({ params, setParams }: { params: Record<string, s
               busy={series.loading}
               testId="indicator-range"
             />
-            {series.error ? <p className="error">{series.error}</p> : <IndicatorChart indicator={sel} points={series.data ?? []} loading={series.loading} />}
+            {series.error ? (
+              <p className="error">{series.error}</p>
+            ) : (
+              <IndicatorChart indicator={sel} points={series.data ?? []} loading={series.loading} />
+            )}
           </section>
         </>
       )}
@@ -124,7 +146,15 @@ export function IndicatorsView({ params, setParams }: { params: Record<string, s
 }
 
 /** Percent changes as bars around zero (rises in the accent colour, falls grey); levels (index, rates) as a line. */
-function IndicatorChart({ indicator, points, loading }: { indicator: IndicatorSummary; points: IndicatorPoint[]; loading: boolean }) {
+function IndicatorChart({
+  indicator,
+  points,
+  loading,
+}: {
+  indicator: IndicatorSummary;
+  points: IndicatorPoint[];
+  loading: boolean;
+}) {
   const narrow = useNarrow();
   if (points.length === 0)
     return (
@@ -141,7 +171,13 @@ function IndicatorChart({ indicator, points, loading }: { indicator: IndicatorSu
   // A round step giving at most ~8 ticks: 1% for a few percent, 100% for the hyperinflation of 1989–90 (ALL).
   const span = Math.max(0, Math.max(...values)) - Math.min(0, Math.min(...values));
   const step = [1, 2, 5, 10, 20, 50, 100, 200].find((s) => span / s <= 8) ?? 500;
-  const pctDomain = indicator.unit === "%" ? [Math.min(0, Math.floor(Math.min(...values) / step) * step), Math.max(0, Math.ceil(Math.max(...values) / step) * step)] : undefined;
+  const pctDomain =
+    indicator.unit === "%"
+      ? [
+          Math.min(0, Math.floor(Math.min(...values) / step) * step),
+          Math.max(0, Math.ceil(Math.max(...values) / step) * step),
+        ]
+      : undefined;
   const axes = (
     <>
       <CartesianGrid stroke="var(--border)" vertical={false} />
@@ -150,13 +186,21 @@ function IndicatorChart({ indicator, points, loading }: { indicator: IndicatorSu
         {...(narrow ? narrowYAxis : { width: 56, tick: { fontSize: 12 } })}
         stroke="var(--muted)"
         domain={pctDomain ?? ["auto", "auto"]}
-        ticks={pctDomain && Array.from({ length: (pctDomain[1]! - pctDomain[0]!) / step + 1 }, (_, k) => pctDomain[0]! + k * step)}
+        ticks={
+          pctDomain &&
+          Array.from({ length: (pctDomain[1]! - pctDomain[0]!) / step + 1 }, (_, k) => pctDomain[0]! + k * step)
+        }
         tickFormatter={(v: number) => fmtNum(v, indicator.unit === "PLN" ? 2 : 0)}
       />
     </>
   );
   return (
-    <div className="chart-frame" data-testid="indicator-chart" data-points={points.length} style={{ width: "100%", height: 320 }}>
+    <div
+      className="chart-frame"
+      data-testid="indicator-chart"
+      data-points={points.length}
+      style={{ width: "100%", height: 320 }}
+    >
       <ResponsiveContainer>
         {indicator.unit === "%" ? (
           <BarChart data={points} margin={chartMargin(narrow)}>

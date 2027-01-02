@@ -1,7 +1,7 @@
 import { daysBetween, type IsoDate } from "../dates.ts";
 import { settlementDate } from "../settlement.ts";
-import { round2, type ReferenceIndex, indexRatioAt } from "./izIndex.ts";
-import { periodAt, type BondTerms, type CouponPeriod } from "./terms.ts";
+import { indexRatioAt, type ReferenceIndex, round2 } from "./izIndex.ts";
+import { type BondTerms, type CouponPeriod, periodAt } from "./terms.ts";
 
 export interface BondValuationInputs {
   /** INDEXED bonds: the reference index (monthly W values). */
@@ -39,11 +39,19 @@ export function valueBond(terms: BondTerms, date: IsoDate, inputs: BondValuation
  * the days before a coupon. After the last period (a sale would settle after maturity): the last coupon, nominal at
  * maturity.
  */
-export function valueBondAtSettlement(terms: BondTerms, date: IsoDate, inputs: BondValuationInputs = {}): BondValuation & { settlementDate: IsoDate } {
+export function valueBondAtSettlement(
+  terms: BondTerms,
+  date: IsoDate,
+  inputs: BondValuationInputs = {},
+): BondValuation & { settlementDate: IsoDate } {
   const settle = settlementDate(date);
   const ended = terms.periods.filter((p) => p.end <= settle && date < p.paymentDate);
   const settledIn = periodAt(terms, settle);
-  const base = settledIn ? valueIn(terms, settledIn, settle, inputs) : ended.length ? valueIn(terms, ended.at(-1)!, ended.at(-1)!.end, inputs) : valueBond(terms, date, inputs);
+  const base = settledIn
+    ? valueIn(terms, settledIn, settle, inputs)
+    : ended.length
+      ? valueIn(terms, ended.at(-1)!, ended.at(-1)!.end, inputs)
+      : valueBond(terms, date, inputs);
   if (base.problem) return { ...base, settlementDate: settle };
   let accrued = settledIn ? base.accruedInterest : 0;
   for (const p of ended) {
@@ -61,9 +69,9 @@ export function couponOf(terms: BondTerms, period: CouponPeriod, inputs: BondVal
 
 /** Nominal and accrued interest in `period` on `date` (`period.end` gives the whole coupon). */
 function valueIn(terms: BondTerms, period: CouponPeriod, date: IsoDate, inputs: BondValuationInputs): BondValuation {
-
   const rate = period.rate ?? (terms.couponType === "FLOATING" ? inputs.periodRate : terms.couponRate);
-  if (rate === undefined) return { nominal: terms.nominal, accruedInterest: 0, rate: 0, problem: "missing_coupon_rate" };
+  if (rate === undefined)
+    return { nominal: terms.nominal, accruedInterest: 0, rate: 0, problem: "missing_coupon_rate" };
 
   const elapsed = daysBetween(period.start, date);
   const length = daysBetween(period.start, period.end);

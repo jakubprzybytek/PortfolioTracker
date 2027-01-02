@@ -29,7 +29,13 @@ const SILHOUETTE = "M0 82 C 30 80, 45 66, 80 68 S 130 52, 165 56 S 215 40, 250 4
 
 export function ChartSkeleton({ height }: { height: number | string }) {
   return (
-    <div className="chart-skeleton" style={{ height }} role="status" aria-label="Loading the chart" data-testid="chart-skeleton">
+    <div
+      className="chart-skeleton"
+      style={{ height }}
+      role="status"
+      aria-label="Loading the chart"
+      data-testid="chart-skeleton"
+    >
       <svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden>
         <path d={`${SILHOUETTE} L400 100 L0 100 Z`} className="area" />
         <path d={SILHOUETTE} className="line" vectorEffect="non-scaling-stroke" />
@@ -48,7 +54,15 @@ export function ChartBusy({ busy }: { busy: boolean }) {
 }
 
 /** A chart's box while loading (skeleton) or when there's nothing to draw (message), at the chart's height. */
-export function ChartPlaceholder({ loading, height, children }: { loading: boolean; height: number | string; children: ReactNode }) {
+export function ChartPlaceholder({
+  loading,
+  height,
+  children,
+}: {
+  loading: boolean;
+  height: number | string;
+  children: ReactNode;
+}) {
   if (loading) return <ChartSkeleton height={height} />;
   return (
     <div className="chart-message muted" style={{ height }}>

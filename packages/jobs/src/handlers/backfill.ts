@@ -1,14 +1,14 @@
 // Backfills one instrument's history. Invoked with { isin } by the import Lambda for an instrument
 // without a backfill status, or manually (see docs/backfill.md).
 
-import { queueValuation, repo, runJob } from "../lib/context.ts";
-import { FOREIGN_MIX_VENUE, interpolatePricePath, today, type PriceItem } from "@portfolio/core";
+import { FOREIGN_MIX_VENUE, interpolatePricePath, type PriceItem, today } from "@portfolio/core";
 import { BIZNESRADAR_SOURCE_ID, backfillBiznesradarHistory } from "../lib/catalystJobs.ts";
+import { queueValuation, repo, runJob } from "../lib/context.ts";
 import { syncCouponTerms } from "../lib/couponJobs.ts";
-import { YAHOO_SOURCE_ID, backfillYahooHistory } from "../lib/etfJobs.ts";
-import { GPW_SOURCE_ID, backfillGpwHistory } from "../lib/gpwJobs.ts";
-import { IBKR_SOURCE_ID, backfillIbkrHistory } from "../lib/ibkrJobs.ts";
+import { backfillYahooHistory, YAHOO_SOURCE_ID } from "../lib/etfJobs.ts";
 import { rebuildForeignMix } from "../lib/foreignMixJobs.ts";
+import { backfillGpwHistory, GPW_SOURCE_ID } from "../lib/gpwJobs.ts";
+import { backfillIbkrHistory, IBKR_SOURCE_ID } from "../lib/ibkrJobs.ts";
 
 export interface BackfillEvent {
   isin: string;
@@ -19,7 +19,9 @@ export interface BackfillEvent {
 /** The source recorded in the backfill status of a foreign bond of the composite venue. */
 export const FOREIGN_MIX_SOURCE = "foreign-mix";
 
-export async function backfillInstrument(isin: string): Promise<{ status: string; rows?: number; from?: string; to?: string }> {
+export async function backfillInstrument(
+  isin: string,
+): Promise<{ status: string; rows?: number; from?: string; to?: string }> {
   const inst = await repo.getInstrument(isin);
   if (!inst) throw new Error(`Unknown instrument ${isin}`);
 
@@ -30,7 +32,12 @@ export async function backfillInstrument(isin: string): Promise<{ status: string
       await repo.putBackfillStatus({ isin, status: "done", source: GPW_SOURCE_ID, ...result });
       return { status: "done", ...result };
     } catch (err) {
-      await repo.putBackfillStatus({ isin, status: "failed", source: GPW_SOURCE_ID, note: String((err as Error).message) });
+      await repo.putBackfillStatus({
+        isin,
+        status: "failed",
+        source: GPW_SOURCE_ID,
+        note: String((err as Error).message),
+      });
       throw err;
     }
   }
@@ -42,7 +49,12 @@ export async function backfillInstrument(isin: string): Promise<{ status: string
       await repo.putBackfillStatus({ isin, status: "done", source: YAHOO_SOURCE_ID, ...result });
       return { status: "done", ...result };
     } catch (err) {
-      await repo.putBackfillStatus({ isin, status: "failed", source: YAHOO_SOURCE_ID, note: String((err as Error).message) });
+      await repo.putBackfillStatus({
+        isin,
+        status: "failed",
+        source: YAHOO_SOURCE_ID,
+        note: String((err as Error).message),
+      });
       throw err;
     }
   }
@@ -57,7 +69,12 @@ export async function backfillInstrument(isin: string): Promise<{ status: string
         await syncCouponTerms(inst, today()).catch((err) => console.error(`coupon periods of ${inst.code}:`, err));
       return { status: "done", ...result };
     } catch (err) {
-      await repo.putBackfillStatus({ isin, status: "failed", source: BIZNESRADAR_SOURCE_ID, note: String((err as Error).message) });
+      await repo.putBackfillStatus({
+        isin,
+        status: "failed",
+        source: BIZNESRADAR_SOURCE_ID,
+        note: String((err as Error).message),
+      });
       throw err;
     }
   }
@@ -76,7 +93,11 @@ export async function backfillInstrument(isin: string): Promise<{ status: string
     }
     const mix = await rebuildForeignMix(inst, "2000-01-01", today());
     const series = await repo.queryPrices(isin, FOREIGN_MIX_VENUE, "2000-01-01", today());
-    const note = [...notes, `composite: ${series.length} days, ${mix.written} written`, ...mix.disagreements.slice(0, 10)].join("; ");
+    const note = [
+      ...notes,
+      `composite: ${series.length} days, ${mix.written} written`,
+      ...mix.disagreements.slice(0, 10),
+    ].join("; ");
     if (series.length === 0) {
       await repo.putBackfillStatus({ isin, status: "failed", source: FOREIGN_MIX_SOURCE, note });
       throw new Error(`${inst.code}: no price from any venue (${note})`);
@@ -94,7 +115,12 @@ export async function backfillInstrument(isin: string): Promise<{ status: string
       await repo.putBackfillStatus({ isin, status: "done", source: IBKR_SOURCE_ID, ...result });
       return { status: "done", ...result };
     } catch (err) {
-      await repo.putBackfillStatus({ isin, status: "failed", source: IBKR_SOURCE_ID, note: String((err as Error).message) });
+      await repo.putBackfillStatus({
+        isin,
+        status: "failed",
+        source: IBKR_SOURCE_ID,
+        note: String((err as Error).message),
+      });
       throw err;
     }
   }
@@ -124,13 +150,22 @@ export async function backfillInstrument(isin: string): Promise<{ status: string
       }),
     );
     const rows = await repo.putPrices(items);
-    const result = { from: items[0]!.date, to: items.at(-1)!.date, rows, note: "calculated: constant yield between your trades and redemption" };
+    const result = {
+      from: items[0]!.date,
+      to: items.at(-1)!.date,
+      rows,
+      note: "calculated: constant yield between your trades and redemption",
+    };
     await repo.putBackfillStatus({ isin, status: "done", source: "calculated", ...result });
     return { status: "done", ...result };
   }
 
   // No source can provide history for this instrument (e.g. Catalyst corporate bonds): say so.
-  await repo.putBackfillStatus({ isin, status: "no_history", note: "No history source for this instrument; daily collection only" });
+  await repo.putBackfillStatus({
+    isin,
+    status: "no_history",
+    note: "No history source for this instrument; daily collection only",
+  });
   return { status: "no_history" };
 }
 

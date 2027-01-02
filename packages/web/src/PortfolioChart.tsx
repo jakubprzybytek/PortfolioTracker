@@ -9,12 +9,24 @@ import { ValueChart } from "./ValueChart.tsx";
  * for screen readers and for reading the numbers.
  */
 export function PortfolioChart({ history, loading }: { history: HistoryPoint[]; loading: boolean }) {
-  const data = history.map((h) => ({ date: h.date, value: h.total ?? h.totals.value, cost: h.netDeposits ?? h.totals.cost }));
+  const data = history.map((h) => ({
+    date: h.date,
+    value: h.total ?? h.totals.value,
+    cost: h.netDeposits ?? h.totals.cost,
+  }));
   // The last point of each month, newest first, and the latest day.
-  const monthEnds = data.filter((p, i) => i === data.length - 1 || data[i + 1]!.date.slice(0, 7) !== p.date.slice(0, 7)).reverse();
+  const monthEnds = data
+    .filter((p, i) => i === data.length - 1 || data[i + 1]!.date.slice(0, 7) !== p.date.slice(0, 7))
+    .reverse();
   return (
     <>
-      <ValueChart testId="portfolio-chart" height={260} loading={loading} labels={{ value: "Value (positions + cash)", cost: "Net deposits" }} data={data} />
+      <ValueChart
+        testId="portfolio-chart"
+        height={260}
+        loading={loading}
+        labels={{ value: "Value (positions + cash)", cost: "Net deposits" }}
+        data={data}
+      />
       {monthEnds.length > 0 && (
         <details className="chart-table" data-testid="portfolio-table">
           <summary>As a table</summary>

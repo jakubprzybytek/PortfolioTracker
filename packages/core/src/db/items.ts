@@ -1,13 +1,21 @@
 // Item shapes and key builders for the DynamoDB tables market, transactions and holdings (see docs/data-storage.md).
 
-import type { IsoDate } from "../dates.ts";
+import type { Issuer } from "../allocation/tree.ts";
 import type { BondTerms } from "../bonds/terms.ts";
+import type { IsoDate } from "../dates.ts";
 import type { RetailTerms } from "../mf/retailRates.ts";
 import type { RegionWeights } from "../regions/regions.ts";
-import type { Issuer } from "../allocation/tree.ts";
 import type { AssetClass } from "../valuation/history.ts";
 
-export type InstrumentType = "BOND_LISTED" | "BOND_CORPORATE" | "BOND_RETAIL" | "ETF" | "BOND_IBKR" | "FUND_MANUAL" | "CURRENCY" | "CASH";
+export type InstrumentType =
+  | "BOND_LISTED"
+  | "BOND_CORPORATE"
+  | "BOND_RETAIL"
+  | "ETF"
+  | "BOND_IBKR"
+  | "FUND_MANUAL"
+  | "CURRENCY"
+  | "CASH";
 
 export interface InstrumentItem {
   PK: `INST#${string}`;
@@ -384,14 +392,20 @@ export interface JobRunItem {
 
 export const keys = {
   instrument: (isin: string) => ({ PK: `INST#${isin}` as const, SK: "META" as const }),
-  price: (isin: string, venue: string, date: IsoDate) => ({ PK: `INST#${isin}` as const, SK: `PX#${venue}#${date}` as const }),
+  price: (isin: string, venue: string, date: IsoDate) => ({
+    PK: `INST#${isin}` as const,
+    SK: `PX#${venue}#${date}` as const,
+  }),
   pricePrefix: (isin: string, venue: string) => ({ PK: `INST#${isin}` as const, SK: `PX#${venue}#` as const }),
   referenceIndex: (month: string) => ({ PK: "CPI_REF" as const, SK: month }),
   gusCpi: (series: GusCpiSeries, month: string) => ({ PK: series, SK: month }),
   fxRate: (currency: string, date: IsoDate) => ({ PK: `FX#${currency}` as const, SK: date }),
   benchmarkPrice: (id: string, date: IsoDate) => ({ PK: `BENCH#${id}` as const, SK: date }),
   couponPeriod: (isin: string, start: IsoDate) => ({ PK: `INST#${isin}` as const, SK: `COUPON#${start}` as const }),
-  transaction: (account: string, date: IsoDate, id: string) => ({ PK: `ACCT#${account}` as const, SK: `TX#${date}#${id}` as const }),
+  transaction: (account: string, date: IsoDate, id: string) => ({
+    PK: `ACCT#${account}` as const,
+    SK: `TX#${date}#${id}` as const,
+  }),
   snapshot: (date: IsoDate | "LATEST") => ({ PK: "PORTFOLIO" as const, SK: `SNAP#${date}` as const }),
   backfill: (isin: string) => ({ PK: `INST#${isin}` as const, SK: "BACKFILL" as const }),
   positionDay: (account: string, isin: string, date: IsoDate) => ({ PK: `POS#${account}#${isin}` as const, SK: date }),

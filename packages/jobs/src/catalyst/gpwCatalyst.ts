@@ -14,7 +14,11 @@ export async function fetchDailyFile(date: IsoDate): Promise<{ content: Uint8Arr
   // The format of the day first; the other in case GPW changes it again.
   for (const ext of date >= XLSX_FROM ? ["xlsx", "xls"] : ["xls", "xlsx"]) {
     const fileName = `catalyst_${stamp}.${ext}`;
-    const res = await fetchSource(BASE + fileName, { minIntervalMs: POLITE_INTERVAL_MS, timeoutMs: FILE_TIMEOUT_MS, redirect: "manual" });
+    const res = await fetchSource(BASE + fileName, {
+      minIntervalMs: POLITE_INTERVAL_MS,
+      timeoutMs: FILE_TIMEOUT_MS,
+      redirect: "manual",
+    });
     if (res.status === 200) return { content: new Uint8Array(await res.arrayBuffer()), fileName };
     await res.body?.cancel();
     if (res.status !== 302 && res.status !== 404) throw new Error(`gpwcatalyst.pl ${fileName}: HTTP ${res.status}`);
@@ -24,7 +28,10 @@ export async function fetchDailyFile(date: IsoDate): Promise<{ content: Uint8Arr
 
 /** A quotes page (e.g. "obligacje-korporacyjne"): the session under way, or the last one. */
 export async function fetchQuotesPage(page: CatalystQuotesPage): Promise<string> {
-  const res = await fetchSource(`https://gpwcatalyst.pl/notowania-obligacji-${page}`, { minIntervalMs: POLITE_INTERVAL_MS, timeoutMs: FILE_TIMEOUT_MS });
+  const res = await fetchSource(`https://gpwcatalyst.pl/notowania-obligacji-${page}`, {
+    minIntervalMs: POLITE_INTERVAL_MS,
+    timeoutMs: FILE_TIMEOUT_MS,
+  });
   if (!res.ok) throw new Error(`gpwcatalyst.pl ${page}: HTTP ${res.status}`);
   return res.text();
 }
@@ -39,7 +46,9 @@ export async function fetchGpwExits(page: "current" | "archive"): Promise<string
 
 /** Catalyst's special markings of instruments (the issuers marked now). */
 export async function fetchCatalystMarkings(): Promise<string> {
-  const res = await fetchSource("https://gpwcatalyst.pl/szczegolne-oznaczenia-instrumentow-finansowych", { minIntervalMs: POLITE_INTERVAL_MS });
+  const res = await fetchSource("https://gpwcatalyst.pl/szczegolne-oznaczenia-instrumentow-finansowych", {
+    minIntervalMs: POLITE_INTERVAL_MS,
+  });
   if (!res.ok) throw new Error(`gpwcatalyst.pl markings: HTTP ${res.status}`);
   return res.text();
 }

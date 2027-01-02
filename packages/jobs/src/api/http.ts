@@ -1,7 +1,7 @@
 // What every route shares: its type, the answers, and reading the request.
 
-import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 } from "aws-lambda";
 import { ACCOUNT_NAME, type IsoDate } from "@portfolio/core";
+import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 } from "aws-lambda";
 import type { RouteKey } from "./routeKeys.ts";
 
 /** What a route gets: the request, its query, the ISIN in the path and the date range asked for. */
@@ -26,7 +26,8 @@ export const json = (status: number, body: unknown): APIGatewayProxyResultV2 => 
 export const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
 
 /** What's wrong with a body, from its schema's issues: "field: message; …". */
-export const issuesOf = (error: { issues: { path: PropertyKey[]; message: string }[] }): string => error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; ");
+export const issuesOf = (error: { issues: { path: PropertyKey[]; message: string }[] }): string =>
+  error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; ");
 
 /** A request the API refuses with a 400 and this message, wherever it's found. */
 export class BadRequest extends Error {}
@@ -34,7 +35,8 @@ export class BadRequest extends Error {}
 /** A query parameter that must be a date (YYYY-MM-DD); anything else is a 400. */
 export function dateParam(q: Record<string, string | undefined>, name: string): IsoDate {
   const v = q[name];
-  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) throw new BadRequest(`?${name}= must be a date (YYYY-MM-DD)`);
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v)))
+    throw new BadRequest(`?${name}= must be a date (YYYY-MM-DD)`);
   return v as IsoDate;
 }
 

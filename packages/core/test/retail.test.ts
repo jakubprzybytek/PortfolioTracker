@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { retailRatePeriods, valueRetailBond, type RetailBondSeries } from "../src/bonds/retail.ts";
+import { type RetailBondSeries, retailRatePeriods, valueRetailBond } from "../src/bonds/retail.ts";
 
 const edo: RetailBondSeries = {
   series: "EDO1034",
@@ -13,7 +13,16 @@ const edo: RetailBondSeries = {
   redemptionFee: 3,
 };
 
-const coi: RetailBondSeries = { ...edo, series: "COI1028", kind: "COI", maturity: "2028-10-15", firstRate: 0.0605, margin: 0.015, capitalises: false, redemptionFee: 2 };
+const coi: RetailBondSeries = {
+  ...edo,
+  series: "COI1028",
+  kind: "COI",
+  maturity: "2028-10-15",
+  firstRate: 0.0605,
+  margin: 0.015,
+  capitalises: false,
+  redemptionFee: 2,
+};
 
 // CPI y/y published in Sept 2025 (for the period starting Oct 2025) = 2.9%; Sept 2026 unknown.
 const cpi = new Map([["2025-09", 0.029]]);
@@ -23,7 +32,13 @@ describe("retailRatePeriods", () => {
     const periods = retailRatePeriods(edo, cpi);
     expect(periods).toHaveLength(10);
     expect(periods[0]).toEqual({ start: "2024-10-15", end: "2025-10-15", rate: 0.0655, basis: "FIXED" });
-    expect(periods[1]).toEqual({ start: "2025-10-15", end: "2026-10-15", rate: 0.049, basis: "CPI+margin", cpiMonth: "2025-09" });
+    expect(periods[1]).toEqual({
+      start: "2025-10-15",
+      end: "2026-10-15",
+      rate: 0.049,
+      basis: "CPI+margin",
+      cpiMonth: "2025-09",
+    });
     expect(periods[2]).toMatchObject({ start: "2026-10-15", basis: "unknown", rate: 0.049, cpiMonth: "2026-09" });
     expect(periods.at(-1)!.end).toBe("2034-10-15");
   });

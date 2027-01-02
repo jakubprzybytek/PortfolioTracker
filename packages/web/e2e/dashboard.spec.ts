@@ -12,12 +12,29 @@ test.describe("dashboard", () => {
     await page.addInitScript(() => {
       const w = window as unknown as { cspViolations: string[] };
       w.cspViolations = [];
-      document.addEventListener("securitypolicyviolation", (e) => w.cspViolations.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`));
+      document.addEventListener("securitypolicyviolation", (e) =>
+        w.cspViolations.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`),
+      );
     });
-    for (const view of ["/", "/#/performance", "/#/holdings", "/#/prices", "/#/hold-sell", "/#/sales", "/#/cash-flows", "/#/indicators", "/#/transactions", "/#/notes", "/#/status", "/#/catalyst"]) {
+    for (const view of [
+      "/",
+      "/#/performance",
+      "/#/holdings",
+      "/#/prices",
+      "/#/hold-sell",
+      "/#/sales",
+      "/#/cash-flows",
+      "/#/indicators",
+      "/#/transactions",
+      "/#/notes",
+      "/#/status",
+      "/#/catalyst",
+    ]) {
       await page.goto(view);
       await page.waitForLoadState("networkidle");
-      expect(await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations), view).toEqual([]);
+      expect(await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations), view).toEqual(
+        [],
+      );
     }
   });
 
@@ -38,7 +55,13 @@ test.describe("dashboard", () => {
     await expect(page.getByTestId("total-xirr")).toHaveText((await xirrCell.textContent())!);
     // Where the profit comes from: the parts add up to it (each rounded to a złoty)
     await expect(page.getByTestId("profit-income")).toContainText("1 017 zł"); // coupons, the manual asset's income, the closed account's interest
-    const num = (t: string) => Number(t.replace(/[^\d,−-]/g, "").replace("−", "-").replace(",", "."));
+    const num = (t: string) =>
+      Number(
+        t
+          .replace(/[^\d,−-]/g, "")
+          .replace("−", "-")
+          .replace(",", "."),
+      );
     const profit = num((await page.getByTestId("total-profit").locator(".value").textContent())!);
     const parts = await page.getByTestId("profit-breakdown").locator(".breakdown-part .value").allTextContents();
     expect(parts).toHaveLength(5);
@@ -55,7 +78,10 @@ test.describe("dashboard", () => {
     await expect(chart.locator("svg.recharts-surface")).toBeVisible();
     await expect(chart.locator("path.recharts-area-area")).toHaveCount(2);
     await page.getByTestId("portfolio-range").getByRole("button", { name: "ALL" }).click();
-    await expect(page.getByTestId("portfolio-range").getByRole("button", { name: "ALL" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("portfolio-range").getByRole("button", { name: "ALL" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await expect(chart.locator("svg.recharts-surface")).toBeVisible();
 
     // The same numbers as a table, folded under the chart: a row per month's end, newest first, profit = value − deposits.
@@ -71,10 +97,21 @@ test.describe("dashboard", () => {
     expect(dates).toEqual([...dates].sort().reverse());
   });
 
-  test("shows where things stand now: the history charts, returns by year and jobs have their own views", async ({ page }) => {
+  test("shows where things stand now: the history charts, returns by year and jobs have their own views", async ({
+    page,
+  }) => {
     await expect(page.getByTestId("total-all")).toBeVisible();
     await expect(page.getByTestId("portfolio-chart")).toBeVisible();
-    for (const id of ["holdings-table", "price-chart", "drawdown-chart", "allocation-chart", "years-table", "growth-chart", "jobs-table"]) await expect(page.getByTestId(id)).toHaveCount(0);
+    for (const id of [
+      "holdings-table",
+      "price-chart",
+      "drawdown-chart",
+      "allocation-chart",
+      "years-table",
+      "growth-chart",
+      "jobs-table",
+    ])
+      await expect(page.getByTestId(id)).toHaveCount(0);
   });
 
   test("the year's return card: time-weighted, after inflation; it opens Performance", async ({ page }) => {
@@ -96,7 +133,14 @@ test.describe("dashboard", () => {
   test("lists the accounts with net deposits, profit and XIRR, and their total", async ({ page }) => {
     const rows = page.getByTestId("account-row");
     await expect(rows).toHaveCount(6);
-    expect(await rows.evaluateAll((rs) => rs.map((r) => r.getAttribute("data-account")))).toEqual(["bonds", "broker", "eur", "foreign", "ibkr", "ike"]);
+    expect(await rows.evaluateAll((rs) => rs.map((r) => r.getAttribute("data-account")))).toEqual([
+      "bonds",
+      "broker",
+      "eur",
+      "foreign",
+      "ibkr",
+      "ike",
+    ]);
     // An account kept in EUR: a second line in EUR (deposits as made, 5 000 PLN at 4.2543 + 100 EUR)
     const base = page.locator('tr[data-testid="account-base-row"][data-account="eur"]');
     await expect(base.locator("td").nth(0)).toHaveText("└ in EUR");
@@ -106,7 +150,12 @@ test.describe("dashboard", () => {
     await expect(broker.getByTestId("class-mix")).toHaveAttribute("title", /(Shares|Bonds|Cash) (\d+|<1)%/); // what it's made of
     await expect(page.getByTestId("accounts-total").getByTestId("class-mix")).toHaveCount(0);
     // As long as the account's value: the largest account's is the full length
-    const lengths = await page.getByTestId("accounts-table").getByTestId("class-mix").evaluateAll((bars) => bars.map((b) => b.firstElementChild!.getBoundingClientRect().width / b.getBoundingClientRect().width));
+    const lengths = await page
+      .getByTestId("accounts-table")
+      .getByTestId("class-mix")
+      .evaluateAll((bars) =>
+        bars.map((b) => b.firstElementChild!.getBoundingClientRect().width / b.getBoundingClientRect().width),
+      );
     expect(Math.max(...lengths)).toBeCloseTo(1, 2);
     expect(Math.min(...lengths)).toBeGreaterThan(0);
     await expect(broker.locator("td").nth(4)).toHaveText(/zł$/); // unrealised
@@ -149,7 +198,9 @@ test.describe("dashboard", () => {
     expect((await page.getByTestId("portfolio-chart").boundingBox())!.height).toBe(260);
   });
 
-  test("regions: set a fund's regions under Funds, the bar and legend follow; targets per region and the calculator; then remove them", async ({ page }) => {
+  test("regions: set a fund's regions under Funds, the bar and legend follow; targets per region and the calculator; then remove them", async ({
+    page,
+  }) => {
     const panel = page.getByTestId("region-mix");
     await expect(panel).toBeVisible();
     const fundsToggle = page.getByTestId("region-funds-toggle");
@@ -185,7 +236,14 @@ test.describe("dashboard", () => {
 
     // Targets per region: the legend compares, the calculator sends new money to the regions below target
     await edit.click();
-    for (const [k, v] of [["US", "60"], ["EUROPE", "20"], ["JAPAN", "5"], ["EM", "10"], ["OTHER", "5"]] as const) await page.getByTestId(`region-targets-${k}-target`).fill(v);
+    for (const [k, v] of [
+      ["US", "60"],
+      ["EUROPE", "20"],
+      ["JAPAN", "5"],
+      ["EM", "10"],
+      ["OTHER", "5"],
+    ] as const)
+      await page.getByTestId(`region-targets-${k}-target`).fill(v);
     await expect(page.getByTestId("region-targets-sum")).toHaveText("100% ✓");
     await page.getByTestId("region-targets-save").click();
     await expect(page.getByTestId("region-mix-US-target")).toHaveText("of 60%");
@@ -213,18 +271,31 @@ test.describe("dashboard", () => {
     await expect(page.getByTestId("region-fund-SPXS-edit")).toHaveText("Set");
   });
 
-  test("shows the allocation as a treemap down to every asset: zoom, colours, details, figures; and by currency", async ({ page }) => {
+  test("shows the allocation as a treemap down to every asset: zoom, colours, details, figures; and by currency", async ({
+    page,
+  }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await expect(page.getByTestId("alloc-map")).toBeVisible();
     // Bonds: a corporate one and a retail one, each under its issuer; the asset itself is a tile
     await expect(page.getByTestId("alloc-BONDS")).toContainText(/Bonds.*\d+,\d%/);
-    await expect(page.locator('[data-testid^="alloc-BONDS/Poland/Corporate/"], [data-testid^="alloc-BONDS/Poland/Government/"]').first()).toBeVisible();
+    await expect(
+      page
+        .locator('[data-testid^="alloc-BONDS/Poland/Corporate/"], [data-testid^="alloc-BONDS/Poland/Government/"]')
+        .first(),
+    ).toBeVisible();
     await expect(page.locator('[data-testid^="alloc-"][data-testid$="IE00B3YCGJ38"]')).toBeVisible(); // SPXS, the ETF
     // The classes add up to everything (in the table)
     await page.getByTestId("alloc-figures-toggle").click();
-    const classes = await page.getByTestId("alloc-figures").locator("tbody tr").filter({ has: page.locator('td.left[style*="padding-left: 8px"]') }).locator("td:nth-child(2)").allTextContents();
-    expect(Math.abs(classes.reduce((s, t) => s + Number(t.replace(/[^\d,]/g, "").replace(",", ".")), 0) - 100)).toBeLessThan(0.5);
+    const classes = await page
+      .getByTestId("alloc-figures")
+      .locator("tbody tr")
+      .filter({ has: page.locator('td.left[style*="padding-left: 8px"]') })
+      .locator("td:nth-child(2)")
+      .allTextContents();
+    expect(
+      Math.abs(classes.reduce((s, t) => s + Number(t.replace(/[^\d,]/g, "").replace(",", ".")), 0) - 100),
+    ).toBeLessThan(0.5);
     await page.getByTestId("alloc-figures-toggle").click();
     // Zoom into the bonds and back
     await page.getByTestId("alloc-BONDS").locator("> span").click();
@@ -252,15 +323,24 @@ test.describe("dashboard", () => {
   test("sums up the asset mix: shares, bonds, cash and other", async ({ page }) => {
     const mix = page.getByTestId("asset-mix");
     await expect(mix).toBeVisible();
-    for (const k of ["SHARES", "BONDS", "CASH", "OTHER"]) await expect(page.getByTestId(`asset-mix-${k}`)).toBeVisible();
+    for (const k of ["SHARES", "BONDS", "CASH", "OTHER"])
+      await expect(page.getByTestId(`asset-mix-${k}`)).toBeVisible();
     await expect(page.getByTestId("asset-mix-SHARES")).toContainText("Shares"); // the ETF
     const shares = await mix.locator("li strong").allTextContents();
     const sum = shares.reduce((s, t) => s + Number(t.replace(/[^\d,]/g, "").replace(",", ".")), 0);
     expect(Math.abs(sum - 100)).toBeLessThan(0.5);
   });
 
-  test("targets in the asset mix: set them, the legend compares, Rebalance folds out new money and sell and buy; then remove them", async ({ page }) => {
-    const num = (t: string) => Number(t.replace(/[^\d,−-]/g, "").replace("−", "-").replace(",", ".") || 0);
+  test("targets in the asset mix: set them, the legend compares, Rebalance folds out new money and sell and buy; then remove them", async ({
+    page,
+  }) => {
+    const num = (t: string) =>
+      Number(
+        t
+          .replace(/[^\d,−-]/g, "")
+          .replace("−", "-")
+          .replace(",", ".") || 0,
+      );
     const signed = (t: string) => (t.startsWith("sell") ? -num(t) : num(t));
     const classes = ["SHARES", "BONDS", "CASH", "OTHER"];
     const edit = page.getByTestId("targets-edit");
@@ -298,14 +378,24 @@ test.describe("dashboard", () => {
     await expect(page.getByTestId("targets")).toHaveCount(0);
     await toggle.click();
     await expect(page.getByTestId("targets-table")).toBeVisible();
-    await expect(page.getByTestId("targets-mode").getByRole("button", { name: "New money" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("targets-mode").getByRole("button", { name: "New money" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     for (const k of classes) await expect(page.getByTestId(`targets-${k}-trade`)).toHaveText("–");
     await page.reload();
     await expect(page.getByTestId("targets-table")).toBeVisible();
 
     // New money: only buys, adding up to the amount
     await page.getByTestId("targets-amount").fill("10 000");
-    await expect.poll(async () => (await Promise.all(classes.map((k) => page.getByTestId(`targets-${k}-trade`).textContent()))).reduce((s, t) => s + signed(t!), 0)).toBeCloseTo(10_000, 1);
+    await expect
+      .poll(async () =>
+        (await Promise.all(classes.map((k) => page.getByTestId(`targets-${k}-trade`).textContent()))).reduce(
+          (s, t) => s + signed(t!),
+          0,
+        ),
+      )
+      .toBeCloseTo(10_000, 1);
     for (const k of classes) expect(await page.getByTestId(`targets-${k}-trade`).textContent()).not.toMatch(/^sell/);
 
     // Sell and buy: the sales pay for the buys, every class ends on target
@@ -328,7 +418,8 @@ test.describe("dashboard", () => {
     [bondsRow, sharesRow, cashRow] = [await boxOf("BONDS"), await boxOf("SHARES"), await boxOf("CASH")];
     expect(sharesRow.y).toBeGreaterThan(bondsRow.y + bondsRow.height - 1);
     expect(cashRow.y).toBeGreaterThan(sharesRow.y + sharesRow.height - 1);
-    for (const li of await page.getByTestId("asset-mix").locator("li").all()) expect(await li.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    for (const li of await page.getByTestId("asset-mix").locator("li").all())
+      expect(await li.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
 
     // On a phone the panel fits the screen, also in a wide font (Linux's DejaVu Sans is much wider than Segoe UI); one
     // class per legend line; the switch and the amount share one row
@@ -337,11 +428,16 @@ test.describe("dashboard", () => {
     const box = (await page.getByTestId("asset-mix").boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     expect(await page.getByTestId("asset-mix").evaluate((p) => p.scrollWidth <= p.clientWidth + 1)).toBe(true);
-    expect(await page.getByTestId("targets-table").evaluate((t) => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
+    expect(
+      await page.getByTestId("targets-table").evaluate((t) => t.scrollWidth <= t.parentElement!.clientWidth + 1),
+    ).toBe(true);
     const [a, b] = [await boxOf("BONDS"), await boxOf("SHARES")];
     expect(b.y).toBeGreaterThan(a.y + a.height - 1);
     await page.getByTestId("targets-mode").getByRole("button", { name: "New money" }).click();
-    const [mode, amount] = [(await page.getByTestId("targets-mode").boundingBox())!, (await page.getByTestId("targets-amount").boundingBox())!];
+    const [mode, amount] = [
+      (await page.getByTestId("targets-mode").boundingBox())!,
+      (await page.getByTestId("targets-amount").boundingBox())!,
+    ];
     expect(Math.abs(mode.y + mode.height / 2 - (amount.y + amount.height / 2))).toBeLessThan(4);
 
     // Remove them again
@@ -382,7 +478,9 @@ test.describe("dashboard", () => {
   test("'Update prices' starts the live prices and shows the progress, or why not now", async ({ page }) => {
     // Mocked: a real refresh revalues today, and the API allows one every 5 minutes.
     let answer = { status: 202, body: { now: new Date().toISOString() } as object };
-    await page.route("**/prices/refresh", (route) => route.fulfill({ status: answer.status, contentType: "application/json", body: JSON.stringify(answer.body) }));
+    await page.route("**/prices/refresh", (route) =>
+      route.fulfill({ status: answer.status, contentType: "application/json", body: JSON.stringify(answer.body) }),
+    );
     await page.goto("/");
     const button = page.getByTestId("refresh-prices");
     await button.click();
@@ -394,12 +492,18 @@ test.describe("dashboard", () => {
     await expect(page.getByTestId("tx-toast")).toHaveText("Prices were refreshed less than 5 minutes ago.");
   });
 
-  test("'Update prices' is disabled from the click, before the API answers; enabled again when it says no", async ({ page }) => {
+  test("'Update prices' is disabled from the click, before the API answers; enabled again when it says no", async ({
+    page,
+  }) => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     await page.route("**/prices/refresh", async (route) => {
       await gate; // a slow answer (a cold Lambda)
-      await route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "Prices were refreshed less than 5 minutes ago." }) });
+      await route.fulfill({
+        status: 429,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Prices were refreshed less than 5 minutes ago." }),
+      });
     });
     await page.goto("/");
     const button = page.getByTestId("refresh-prices");
@@ -411,7 +515,9 @@ test.describe("dashboard", () => {
     await expect(button).toBeEnabled();
   });
 
-  test("the Status page lists the data-quality issues, the urgent kinds first; none, or not checked yet", async ({ page }) => {
+  test("the Status page lists the data-quality issues, the urgent kinds first; none, or not checked yet", async ({
+    page,
+  }) => {
     const report = {
       checkedAt: "2026-10-23T06:30:12Z",
       instruments: 19,
@@ -419,12 +525,26 @@ test.describe("dashboard", () => {
       lastDay: "2026-10-22",
       issues: [
         { kind: "gap", isin: "IE00B4L5Y983", code: "EUNK", date: "2026-03-06", detail: "no price on 2026-03-06" },
-        { kind: "stale", isin: "PLKRUK000057", code: "KRU0827", date: "2026-10-01", detail: "no price since 2026-10-01 (16 trading days)" },
-        { kind: "suspended", isin: "PLO266100034", code: "PLY1227", date: "2026-10-05", detail: "trading suspended by GPW since 2026-10-05 (na wniosek emitenta)" },
+        {
+          kind: "stale",
+          isin: "PLKRUK000057",
+          code: "KRU0827",
+          date: "2026-10-01",
+          detail: "no price since 2026-10-01 (16 trading days)",
+        },
+        {
+          kind: "suspended",
+          isin: "PLO266100034",
+          code: "PLY1227",
+          date: "2026-10-05",
+          detail: "trading suspended by GPW since 2026-10-05 (na wniosek emitenta)",
+        },
       ],
     };
     let body: unknown = report;
-    await page.route("**/quality", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) }));
+    await page.route("**/quality", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(body) }),
+    );
     await page.goto("/#/status");
     const rows = page.getByTestId("quality-row");
     await expect(rows).toHaveCount(3);
@@ -474,13 +594,18 @@ test.describe("on a phone", () => {
     await expect(page.getByTestId("nav-menu")).toBeHidden();
   });
 
-  test("the open menu fits the screen and scrolls: its footer (Log out, Status) stays reachable on a short phone", async ({ page }) => {
+  test("the open menu fits the screen and scrolls: its footer (Log out, Status) stays reachable on a short phone", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 600 });
     await page.goto("/");
     await page.getByTestId("menu-toggle").click();
     const menu = page.getByTestId("nav-menu");
     await expect(menu).toBeVisible();
-    const fits = await menu.evaluate((m) => ({ bottom: m.getBoundingClientRect().bottom, scrolls: m.scrollHeight > m.clientHeight }));
+    const fits = await menu.evaluate((m) => ({
+      bottom: m.getBoundingClientRect().bottom,
+      scrolls: m.scrollHeight > m.clientHeight,
+    }));
     expect(fits.bottom).toBeLessThanOrEqual(600);
     expect(fits.scrolls).toBe(true);
     await page.getByTestId("nav-status").scrollIntoViewIfNeeded();
@@ -496,7 +621,11 @@ test.describe("on a phone", () => {
     await expect(add).toBeVisible();
     await expect(add).toHaveText("+", { useInnerText: true }); // the label is hidden on a phone
     // One row: logo, + and ☰ (nothing else in the bar pushes ☰ onto a second row).
-    const [brand, plus, menu] = await Promise.all([page.locator("h1.brand").boundingBox(), add.boundingBox(), page.getByTestId("menu-toggle").boundingBox()]);
+    const [brand, plus, menu] = await Promise.all([
+      page.locator("h1.brand").boundingBox(),
+      add.boundingBox(),
+      page.getByTestId("menu-toggle").boundingBox(),
+    ]);
     expect(Math.abs(plus!.y - menu!.y)).toBeLessThan(2);
     expect(menu!.y).toBeLessThan(brand!.y + brand!.height);
     await add.click();
@@ -513,7 +642,11 @@ test.describe("on a phone", () => {
       await page.evaluate((s) => {
         document.documentElement.style.fontSize = s;
       }, size);
-      const [brand, plus, menu] = await Promise.all([page.locator("h1.brand"), page.getByTestId("tx-add"), page.getByTestId("menu-toggle")].map((l) => l.boundingBox()));
+      const [brand, plus, menu] = await Promise.all(
+        [page.locator("h1.brand"), page.getByTestId("tx-add"), page.getByTestId("menu-toggle")].map((l) =>
+          l.boundingBox(),
+        ),
+      );
       expect(Math.abs(plus!.y - menu!.y)).toBeLessThan(2);
       expect(menu!.y).toBeLessThan(brand!.y + brand!.height);
       expect(menu!.x + menu!.width).toBeLessThanOrEqual(360);
@@ -523,14 +656,28 @@ test.describe("on a phone", () => {
 
   test("no view scrolls sideways on a narrow phone with a larger font (360 px, font 20% larger)", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
-    for (const view of ["/", "/#/performance", "/#/holdings", "/#/prices", "/#/hold-sell", "/#/sales", "/#/cash-flows", "/#/indicators", "/#/transactions", "/#/notes", "/#/status"]) {
+    for (const view of [
+      "/",
+      "/#/performance",
+      "/#/holdings",
+      "/#/prices",
+      "/#/hold-sell",
+      "/#/sales",
+      "/#/cash-flows",
+      "/#/indicators",
+      "/#/transactions",
+      "/#/notes",
+      "/#/status",
+    ]) {
       await page.goto(view);
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => {
         document.documentElement.style.fontSize = "18px";
       });
       // A wide font too (Linux's DejaVu Sans in CI is much wider than Segoe UI; spaced letters where it's missing).
-      await page.addStyleTag({ content: "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; letter-spacing: 0.05em !important; }" });
+      await page.addStyleTag({
+        content: "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; letter-spacing: 0.05em !important; }",
+      });
       expect(await page.evaluate(() => document.documentElement.scrollWidth), view).toBeLessThanOrEqual(360);
     }
   });
@@ -539,7 +686,10 @@ test.describe("on a phone", () => {
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto("/#/holdings");
     await page.getByTestId("holding-row").first().click();
-    const [title, close] = await Promise.all([page.getByTestId("chart-panel-title").boundingBox(), page.locator(".chart-panel-close").boundingBox()]);
+    const [title, close] = await Promise.all([
+      page.getByTestId("chart-panel-title").boundingBox(),
+      page.locator(".chart-panel-close").boundingBox(),
+    ]);
     expect(close!.y).toBeLessThan(title!.y + title!.height);
     expect(close!.x + close!.width).toBeLessThanOrEqual(360);
   });
@@ -555,7 +705,9 @@ test.describe("on a phone", () => {
   test("summary figures fit their cards; the chart spans the width", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("total-all")).not.toContainText("–");
-    const overflowing = await page.locator(".card .value").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+    const overflowing = await page
+      .locator(".card .value")
+      .evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
     expect(overflowing).toBe(0);
     const chart = page.getByTestId("portfolio-chart");
     await expect(chart.locator("svg.recharts-surface")).toBeVisible();

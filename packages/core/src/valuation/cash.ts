@@ -4,9 +4,9 @@
 // other type's `amount` is already the cash effect (SELL: received net of the fee; FEE/TAX: negative; DEPOSIT, COUPON,
 // INTEREST: positive).
 
+import { round2 } from "../bonds/izIndex.ts";
 import type { IsoDate } from "../dates.ts";
 import type { TransactionItem } from "../db/items.ts";
-import { round2 } from "../bonds/izIndex.ts";
 
 type CashTx = Pick<TransactionItem, "type" | "amount" | "fee" | "currency" | "toAmount" | "toCurrency">;
 
@@ -14,7 +14,11 @@ type CashTx = Pick<TransactionItem, "type" | "amount" | "fee" | "currency" | "to
 export function cashEffects(t: CashTx): [string, number][] {
   const currency = t.currency || "PLN";
   if (t.type === "BUY") return [[currency, t.amount - (t.fee ?? 0)]];
-  if (t.type === "EXCHANGE") return [[currency, t.amount - (t.fee ?? 0)], [t.toCurrency ?? currency, t.toAmount ?? 0]];
+  if (t.type === "EXCHANGE")
+    return [
+      [currency, t.amount - (t.fee ?? 0)],
+      [t.toCurrency ?? currency, t.toAmount ?? 0],
+    ];
   return [[currency, t.amount]];
 }
 

@@ -30,9 +30,20 @@ const dimensionLabel = (name: string) => DIMENSIONS.find((d) => d.name === name)
 
 /** The six dots (a fixed order), each dimension's arrow after its dot. Faded at low confidence. */
 export function SignalDots({ signals, extra = [] }: { signals: IssuerSignals; extra?: string[] }) {
-  const title = [...signals.dimensions.map((d) => `${dimensionLabel(d.name)}: ${SIGNAL_LABEL[d.signal]}${d.arrow ? `, ${ARROW_LABEL[d.arrow]}` : ""}`), ...extra].join("\n");
+  const title = [
+    ...signals.dimensions.map(
+      (d) => `${dimensionLabel(d.name)}: ${SIGNAL_LABEL[d.signal]}${d.arrow ? `, ${ARROW_LABEL[d.arrow]}` : ""}`,
+    ),
+    ...extra,
+  ].join("\n");
   return (
-    <span className={`cat-dots${signals.confidence === "low" ? " faded" : ""}`} role="img" aria-label={title.replace(/\n/g, "; ")} title={title} data-testid="issuer-dots">
+    <span
+      className={`cat-dots${signals.confidence === "low" ? " faded" : ""}`}
+      role="img"
+      aria-label={title.replace(/\n/g, "; ")}
+      title={title}
+      data-testid="issuer-dots"
+    >
       {signals.dimensions.map((d) => (
         <span key={d.name} className="cat-dim">
           <span className={`cat-dot ${d.signal}`} />
@@ -47,14 +58,36 @@ export function SignalDots({ signals, extra = [] }: { signals: IssuerSignals; ex
  * What the issuer column shows for a bond's company. `compact` (the tables): the dots only, with the rule set, the
  * confidence and the latest year in their tooltip.
  */
-export function IssuerSignalsCell({ ai, signals, offSince, compact = false }: { ai: boolean | undefined; signals: IssuerSignals | undefined; offSince?: string | undefined; compact?: boolean }) {
+export function IssuerSignalsCell({
+  ai,
+  signals,
+  offSince,
+  compact = false,
+}: {
+  ai: boolean | undefined;
+  signals: IssuerSignals | undefined;
+  offSince?: string | undefined;
+  compact?: boolean;
+}) {
   // Off: the default. Switched off again after a scorecard: the scorecard stays, marked as not kept current.
-  if (!ai && signals?.state !== "scored") return <span className="muted cat-ai-off" data-testid="issuer-ai-off">AI analysis off</span>;
+  if (!ai && signals?.state !== "scored")
+    return (
+      <span className="muted cat-ai-off" data-testid="issuer-ai-off">
+        AI analysis off
+      </span>
+    );
   if (!signals || signals.state === "no-report") return <span className="muted">no report yet</span>;
   if (signals.state === "out-of-scope") return <span className="muted">not scored</span>;
   const offNote = !ai ? `AI analysis off${offSince ? ` since ${offSince}` : ""}: not kept current` : undefined;
   if (compact) {
-    const extra = [`${RULE_SETS[signals.ruleSet] ?? signals.ruleSet} rules`, signals.confidence ? `${signals.confidence} confidence` : "", signals.latestPeriodEnd ? `FY${signals.latestPeriodEnd.slice(0, 4)}${signals.interim ? ` + ${signals.interim.label}${signals.interim.ttm ? " (TTM)" : ""}` : ""}` : "", offNote ?? ""].filter(Boolean);
+    const extra = [
+      `${RULE_SETS[signals.ruleSet] ?? signals.ruleSet} rules`,
+      signals.confidence ? `${signals.confidence} confidence` : "",
+      signals.latestPeriodEnd
+        ? `FY${signals.latestPeriodEnd.slice(0, 4)}${signals.interim ? ` + ${signals.interim.label}${signals.interim.ttm ? " (TTM)" : ""}` : ""}`
+        : "",
+      offNote ?? "",
+    ].filter(Boolean);
     return (
       <span className="cat-signals">
         <SignalDots signals={signals} extra={extra} />
@@ -76,7 +109,13 @@ export function IssuerSignalsCell({ ai, signals, offSince, compact = false }: { 
 
 /** A short label for a state without colours. */
 export const stateLabel = (s: IssuerSignals | undefined, ai: boolean | undefined) =>
-  !ai && s?.state !== "scored" ? "AI analysis off" : !s || s.state === "no-report" ? "no report yet" : s.state === "out-of-scope" ? "not scored" : "scored";
+  !ai && s?.state !== "scored"
+    ? "AI analysis off"
+    : !s || s.state === "no-report"
+      ? "no report yet"
+      : s.state === "out-of-scope"
+        ? "not scored"
+        : "scored";
 
 /** Scorecard filters (in the URL): no red; no red in debt service and refinancing; a chosen dimension green. */
 export const SCORECARD_FILTERS = [
@@ -87,7 +126,8 @@ export const SCORECARD_FILTERS = [
 
 export function scorecardMatches(s: IssuerSignals | undefined, filter: string): boolean {
   if (s?.state !== "scored") return false;
-  const of = (short: string) => s.dimensions.find((d) => d.name === DIMENSIONS.find((x) => x.short === short)?.name)?.signal;
+  const of = (short: string) =>
+    s.dimensions.find((d) => d.name === DIMENSIONS.find((x) => x.short === short)?.name)?.signal;
   if (filter === "nored") return s.dimensions.every((d) => d.signal !== "red");
   if (filter === "nored-sr") return of("S") !== "red" && of("R") !== "red";
   if (filter.startsWith("green-")) return of(filter.slice(6)) === "green";
@@ -99,7 +139,8 @@ export const CONFIDENCE_FILTERS = [
   { value: "high", label: "High" },
 ];
 const CONFIDENCE_ORDER = ["low", "medium", "high"];
-export const confidenceAtLeast = (s: IssuerSignals | undefined, min: string) => !!s?.confidence && CONFIDENCE_ORDER.indexOf(s.confidence) >= CONFIDENCE_ORDER.indexOf(min);
+export const confidenceAtLeast = (s: IssuerSignals | undefined, min: string) =>
+  !!s?.confidence && CONFIDENCE_ORDER.indexOf(s.confidence) >= CONFIDENCE_ORDER.indexOf(min);
 
 export const STATE_FILTERS = [
   { value: "scored", label: "Scored" },
@@ -109,11 +150,25 @@ export const STATE_FILTERS = [
 ];
 export function stateMatches(s: IssuerSignals | undefined, ai: boolean | undefined, filter: string): boolean {
   const state = stateLabel(s, ai);
-  return filter === "scored" ? state === "scored" : filter === "no-report" ? state === "no report yet" : filter === "not-scored" ? state === "not scored" : filter === "off" ? !ai : true;
+  return filter === "scored"
+    ? state === "scored"
+    : filter === "no-report"
+      ? state === "no report yet"
+      : filter === "not-scored"
+        ? state === "not scored"
+        : filter === "off"
+          ? !ai
+          : true;
 }
 
 /** The colour of one dimension, for the chart's dots. */
-export const SIGNAL_COLOR: Record<Signal | "none", string> = { green: "var(--sig-green)", yellow: "var(--sig-yellow)", red: "var(--sig-red)", na: "var(--faint)", none: "var(--border)" };
+export const SIGNAL_COLOR: Record<Signal | "none", string> = {
+  green: "var(--sig-green)",
+  yellow: "var(--sig-yellow)",
+  red: "var(--sig-red)",
+  na: "var(--faint)",
+  none: "var(--border)",
+};
 export const dimensionSignal = (s: IssuerSignals | undefined, short: string): Signal | "none" => {
   const name = DIMENSIONS.find((d) => d.short === short)?.name;
   return s?.state === "scored" ? (s.dimensions.find((d) => d.name === name)?.signal ?? "na") : "none";
@@ -121,4 +176,8 @@ export const dimensionSignal = (s: IssuerSignals | undefined, short: string): Si
 
 /** A scorecard's order for sorting: fewer reds, then fewer yellows, first when sorted descending; unscored last. */
 export const signalsScore = (s: IssuerSignals | undefined): number | null =>
-  s?.state === "scored" ? 100 - 10 * s.dimensions.filter((d) => d.signal === "red").length - s.dimensions.filter((d) => d.signal === "yellow").length : null;
+  s?.state === "scored"
+    ? 100 -
+      10 * s.dimensions.filter((d) => d.signal === "red").length -
+      s.dimensions.filter((d) => d.signal === "yellow").length
+    : null;

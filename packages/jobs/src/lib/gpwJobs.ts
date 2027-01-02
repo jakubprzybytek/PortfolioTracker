@@ -1,15 +1,15 @@
 // GPW-specific pieces shared by the backfill and the daily job.
 
 import {
-  GpwInstrumentType,
   downloadGpwDay,
   downloadGpwHistory,
+  GpwInstrumentType,
   gpwRowsToPriceItems,
-  parseGpwHistoryXls,
-  today,
   type InstrumentItem,
   type IsoDate,
   type PriceStatus,
+  parseGpwHistoryXls,
+  today,
 } from "@portfolio/core";
 import { archiveRaw, repo } from "./context.ts";
 
@@ -34,7 +34,11 @@ export async function backfillGpwHistory(inst: InstrumentItem, status: PriceStat
  * Downloads one session's all-bonds file and upserts the rows of the tracked instruments.
  * Returns the number of rows written, or null when there was no session that day.
  */
-export async function ingestGpwDay(date: IsoDate, tracked: InstrumentItem[], status: PriceStatus): Promise<number | null> {
+export async function ingestGpwDay(
+  date: IsoDate,
+  tracked: InstrumentItem[],
+  status: PriceStatus,
+): Promise<number | null> {
   const file = await downloadGpwDay(date, GpwInstrumentType.treasuryBonds, { log: console.log });
   if (!file) return null;
   await archiveRaw("gpw-day", date, file.fileName, file.content);

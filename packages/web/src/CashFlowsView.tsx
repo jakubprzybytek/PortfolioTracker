@@ -1,11 +1,11 @@
 import type { CashFlowReport, CashFlowRow, MoneyFlow } from "@portfolio/core";
+import { CLASS_LABELS } from "./Allocation.tsx";
 import { BalancePanel } from "./cashflows/BalancePanel.tsx";
 import { MONEY_COLORS, type MoneyKey } from "./cashflows/balance.ts";
-import { FeedPanel, type Feed } from "./cashflows/FeedPanel.tsx";
-import { FlowTable, type FlowRow } from "./cashflows/FlowTable.tsx";
+import { type Feed, FeedPanel } from "./cashflows/FeedPanel.tsx";
+import { type FlowRow, FlowTable } from "./cashflows/FlowTable.tsx";
 import { UpcomingPanel } from "./cashflows/Upcoming.tsx";
-import { YearStrips, type Strip } from "./cashflows/YearStrips.tsx";
-import { CLASS_LABELS } from "./Allocation.tsx";
+import { type Strip, YearStrips } from "./cashflows/YearStrips.tsx";
 import { today } from "./format.ts";
 import { LimitsPanel } from "./Limits.tsx";
 import { ChartPlaceholder } from "./Placeholders.tsx";
@@ -31,7 +31,12 @@ const accountRow = (id: string, name: string, r: CashFlowRow, more?: FlowRow["mo
   total: r.totals.net,
   parts: [
     { id: "deposits", label: "Deposits", net: r.deposits, total: r.totals.deposits },
-    { id: "withdrawals", label: "Withdrawals", net: negate(r.withdrawals), total: r.totals.withdrawals ? -r.totals.withdrawals : 0 },
+    {
+      id: "withdrawals",
+      label: "Withdrawals",
+      net: negate(r.withdrawals),
+      total: r.totals.withdrawals ? -r.totals.withdrawals : 0,
+    },
   ],
   more,
 });
@@ -51,19 +56,49 @@ function classRows(m: MoneyFlow): { rows: FlowRow[]; total: FlowRow } {
         ? []
         : [
             { id: "bought", label: "Bought", title: "Fees included", net: c.bought, total: c.totals.bought },
-            { id: "sold", label: "Sold or redeemed", title: "After fees", net: negate(c.sold), total: c.totals.sold ? -c.totals.sold : 0 },
-            ...c.instruments.map((i) => ({ id: `instrument-${i.isin}`, label: i.code, title: i.name, net: i.net, total: i.total, href: toHash("instrument", { isin: i.isin }) })),
+            {
+              id: "sold",
+              label: "Sold or redeemed",
+              title: "After fees",
+              net: negate(c.sold),
+              total: c.totals.sold ? -c.totals.sold : 0,
+            },
+            ...c.instruments.map((i) => ({
+              id: `instrument-${i.isin}`,
+              label: i.code,
+              title: i.name,
+              net: i.net,
+              total: i.total,
+              href: toHash("instrument", { isin: i.isin }),
+            })),
           ],
   }));
   const moved = m.byYear.length > 0;
-  if (moved) rows.push({ id: "CASH", name: CASH_LABEL, color: MONEY_COLORS.CASH, dot: true, net: m.cash.net, total: m.cash.total, parts: [] });
+  if (moved)
+    rows.push({
+      id: "CASH",
+      name: CASH_LABEL,
+      color: MONEY_COLORS.CASH,
+      dot: true,
+      net: m.cash.net,
+      total: m.cash.total,
+      parts: [],
+    });
   const came = [
     { id: "from-deposits", label: "Deposits less withdrawals", ...m.deposits },
     { id: "from-income", label: "Coupons, dividends, interest", ...m.income },
-    { id: "from-costs", label: "Fees, tax, exchange difference", title: "Fees and taxes charged on their own, and currency exchanges against the NBP rate", ...m.costs },
+    {
+      id: "from-costs",
+      label: "Fees, tax, exchange difference",
+      title: "Fees and taxes charged on their own, and currency exchanges against the NBP rate",
+      ...m.costs,
+    },
   ];
   const net = m.cash.net.map((_, i) => came.reduce((s, c) => s + c.net[i]!, 0));
-  return { rows, total: { id: TOTAL, name: "Total", color: "", net, total: came.reduce((s, c) => s + c.total, 0), parts: came } };
+  return {
+    rows,
+    total: { id: TOTAL, name: "Total", color: "", net, total: came.reduce((s, c) => s + c.total, 0), parts: came },
+  };
 }
 
 /**
@@ -71,18 +106,37 @@ function classRows(m: MoneyFlow): { rows: FlowRow[]; total: FlowRow } {
  * and the year's months, by account (deposits and withdrawals) or by asset class (bought less sold), the latter for all
  * accounts or one. By account also the IKE/IKZE limits and the link that serves the table to a spreadsheet.
  */
-export function CashFlowsView(props: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+export function CashFlowsView(props: {
+  params: Record<string, string>;
+  setParams: (p: Record<string, string | undefined>) => void;
+}) {
   return props.params["by"] === "upcoming" ? <UpcomingView {...props} /> : <PastFlows {...props} />;
 }
 
 /** The three ways to look: the past by account or by asset class, and what's coming up. */
-function ViewSwitch({ by, onPick }: { by: "account" | "class" | "upcoming"; onPick: (by: "class" | "upcoming" | undefined) => void }) {
-  const options = [["account", "By account"], ["class", "By asset class"], ["upcoming", "Coming up"]] as const;
+function ViewSwitch({
+  by,
+  onPick,
+}: {
+  by: "account" | "class" | "upcoming";
+  onPick: (by: "class" | "upcoming" | undefined) => void;
+}) {
+  const options = [
+    ["account", "By account"],
+    ["class", "By asset class"],
+    ["upcoming", "Coming up"],
+  ] as const;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a segmented control; a <fieldset> would bring its own box and legend
     <span className="segmented view-switch" role="group" aria-label="Show" data-testid="cf-by">
       {options.map(([key, label]) => (
-        <button key={key} type="button" className={by === key ? "active" : ""} aria-pressed={by === key} onClick={() => by !== key && onPick(key === "account" ? undefined : key)}>
+        <button
+          key={key}
+          type="button"
+          className={by === key ? "active" : ""}
+          aria-pressed={by === key}
+          onClick={() => by !== key && onPick(key === "account" ? undefined : key)}
+        >
           {label}
         </button>
       ))}
@@ -91,7 +145,13 @@ function ViewSwitch({ by, onPick }: { by: "account" | "class" | "upcoming"; onPi
 }
 
 /** Coming up: what the bonds held still pay this month and in the next eleven. */
-function UpcomingView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+function UpcomingView({
+  params,
+  setParams,
+}: {
+  params: Record<string, string>;
+  setParams: (p: Record<string, string | undefined>) => void;
+}) {
   return (
     <>
       <header className="view-header with-switch cf-header">
@@ -103,7 +163,13 @@ function UpcomingView({ params, setParams }: { params: Record<string, string>; s
   );
 }
 
-function PastFlows({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+function PastFlows({
+  params,
+  setParams,
+}: {
+  params: Record<string, string>;
+  setParams: (p: Record<string, string | undefined>) => void;
+}) {
   const thisYear = Number(today().slice(0, 4));
   const year = Number(params["year"] ?? thisYear);
   const byClass = params["by"] === "class";
@@ -116,18 +182,28 @@ function PastFlows({ params, setParams }: { params: Record<string, string>; setP
   const stale = d !== undefined && (d.year !== year || d.money.account !== (account ?? null));
 
   const setYear = (y: number) => setParams({ ...params, year: y === thisYear ? undefined : String(y) });
-  const setLens = (by: "class" | undefined, row?: string) => setParams({ year: params["year"], by, [by ? "class" : "account"]: row });
-  const toggle = (id: string) => setParams({ ...params, [byClass ? "class" : "account"]: open === id ? undefined : id });
+  const setLens = (by: "class" | undefined, row?: string) =>
+    setParams({ year: params["year"], by, [by ? "class" : "account"]: row });
+  const toggle = (id: string) =>
+    setParams({ ...params, [byClass ? "class" : "account"]: open === id ? undefined : id });
   const pick = (key: MoneyKey) => {
     if (key === "deposits" && !account) setLens(undefined, TOTAL);
-    else setParams({ year: params["year"], by: "class", account, class: key === "SHARES" || key === "BONDS" || key === "OTHER" ? key : TOTAL });
+    else
+      setParams({
+        year: params["year"],
+        by: "class",
+        account,
+        class: key === "SHARES" || key === "BONDS" || key === "OTHER" ? key : TOTAL,
+      });
   };
 
   // Every year from the first with any money to this one, so the time axis has no holes.
   const known = d ? (byClass ? d.money.byYear : d.byYear).map((y) => y.year) : [];
   const first = Math.min(year, thisYear, ...known);
   const years = Array.from({ length: Math.max(thisYear, year, ...known) - first + 1 }, (_, i) => first + i);
-  const pickable = [...new Set([thisYear, year, ...(d?.years ?? []), ...(d?.money.byYear.map((y) => y.year) ?? [])])].sort((a, b) => b - a);
+  const pickable = [
+    ...new Set([thisYear, year, ...(d?.years ?? []), ...(d?.money.byYear.map((y) => y.year) ?? [])]),
+  ].sort((a, b) => b - a);
 
   const table = d && (byClass ? classRows(d.money) : undefined);
   const rows =
@@ -137,23 +213,45 @@ function PastFlows({ params, setParams }: { params: Record<string, string>; setP
         a.account,
         a.account,
         a,
-        <button type="button" className="link" onClick={() => setParams({ year: params["year"], by: "class", account: a.account })} data-testid="cf-account-classes">
+        <button
+          type="button"
+          className="link"
+          onClick={() => setParams({ year: params["year"], by: "class", account: a.account })}
+          data-testid="cf-account-classes"
+        >
           What this account's money went into →
         </button>,
       ),
     );
   const total = table?.total ?? (d && accountRow(TOTAL, "Total", d.total));
 
-  const perYear = <T extends { year: number }>(list: T[], value: (y: T) => number) => years.map((y) => list.filter((x) => x.year === y).map(value)[0] ?? 0);
+  const perYear = <T extends { year: number }>(list: T[], value: (y: T) => number) =>
+    years.map((y) => list.filter((x) => x.year === y).map(value)[0] ?? 0);
   const strips: Strip[] = !d
     ? []
     : byClass
-      ? classRows(d.money).rows.map((r) => ({ id: r.id, name: r.name, color: r.color, values: perYear(d.money.byYear, (y) => y[r.id as "SHARES"]) }))
-      : [{ id: "deposits", name: "Net deposits", color: MONEY_COLORS.deposits, values: perYear(d.byYear, (y) => y.net) }];
+      ? classRows(d.money).rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          color: r.color,
+          values: perYear(d.money.byYear, (y) => y[r.id as "SHARES"]),
+        }))
+      : [
+          {
+            id: "deposits",
+            name: "Net deposits",
+            color: MONEY_COLORS.deposits,
+            values: perYear(d.byYear, (y) => y.net),
+          },
+        ];
   const detail = (y: number): [string, number][] => {
     if (byClass) return strips.map((s) => [s.name, s.values[years.indexOf(y)] ?? 0]);
     const r = d?.byYear.find((x) => x.year === y);
-    return [["Deposits", r?.deposits ?? 0], ["Withdrawals", r?.withdrawals ? -r.withdrawals : 0], ["Net", r?.net ?? 0]];
+    return [
+      ["Deposits", r?.deposits ?? 0],
+      ["Withdrawals", r?.withdrawals ? -r.withdrawals : 0],
+      ["Net", r?.net ?? 0],
+    ];
   };
   const hasYears = strips.some((s) => s.values.some((v) => v !== 0));
   const missing = d && [...new Set([...(d.missingRates ?? []), ...(d.money.missingRates ?? [])])];
@@ -162,11 +260,18 @@ function PastFlows({ params, setParams }: { params: Record<string, string>; setP
     <>
       <header className="view-header with-switch cf-header">
         <h2 className="view-title">Cash flows</h2>
-        <ViewSwitch by={byClass ? "class" : "account"} onPick={(by) => (by === "upcoming" ? setParams({ year: params["year"], by }) : setLens(by))} />
+        <ViewSwitch
+          by={byClass ? "class" : "account"}
+          onPick={(by) => (by === "upcoming" ? setParams({ year: params["year"], by }) : setLens(by))}
+        />
         {byClass && (
           <label className="cf-pick cf-pick-account">
             <span className="muted">Account</span>
-            <select value={account ?? ""} onChange={(e) => setParams({ ...params, account: e.target.value || undefined })} data-testid="cf-account">
+            <select
+              value={account ?? ""}
+              onChange={(e) => setParams({ ...params, account: e.target.value || undefined })}
+              data-testid="cf-account"
+            >
               <option value="">All accounts</option>
               {[...new Set([...(d?.money.accounts ?? []), ...(account ? [account] : [])])].map((a) => (
                 <option key={a} value={a}>
@@ -188,11 +293,17 @@ function PastFlows({ params, setParams }: { params: Record<string, string>; setP
         </label>
       </header>
       {data.error && <p className="error callout">{data.error}</p>}
-      {missing && missing.length > 0 && <p className="error callout">No NBP rate for: {missing.join("; ")}. Those months are incomplete.</p>}
+      {missing && missing.length > 0 && (
+        <p className="error callout">No NBP rate for: {missing.join("; ")}. Those months are incomplete.</p>
+      )}
 
       <div className={stale ? "cf-stale" : ""} aria-busy={stale || data.loading}>
         {d ? (
-          <BalancePanel money={d.money} period={d.year === thisYear ? `${d.year} so far` : String(d.year)} onPick={pick} />
+          <BalancePanel
+            money={d.money}
+            period={d.year === thisYear ? `${d.year} so far` : String(d.year)}
+            onPick={pick}
+          />
         ) : (
           <section className="panel cf-balance-loading">
             <ChartPlaceholder loading={data.loading} height={150}>
@@ -204,7 +315,14 @@ function PastFlows({ params, setParams }: { params: Record<string, string>; setP
         <section className="panel cf-years">
           <h3>{byClass ? "Where money went per year" : "Net deposits per year"}</h3>
           {hasYears ? (
-            <YearStrips strips={strips} years={years} selected={year} thisYear={thisYear} detail={detail} onSelect={setYear} />
+            <YearStrips
+              strips={strips}
+              years={years}
+              selected={year}
+              thisYear={thisYear}
+              detail={detail}
+              onSelect={setYear}
+            />
           ) : (
             <ChartPlaceholder loading={data.loading} height={200}>
               {byClass ? "Nothing bought or sold yet." : "No deposits or withdrawals yet."}

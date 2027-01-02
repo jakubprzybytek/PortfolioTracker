@@ -10,21 +10,21 @@
 // assets (no market).
 // A source failing for one instrument is reported in the note; the run fails only when nothing could be fetched.
 
-import { today, type InstrumentItem, type IsoDate, type PriceItem } from "@portfolio/core";
-import { queueValuation, repo, runJob } from "../lib/context.ts";
-import { fetchQuotePage, parseQuotePage, type BrBar } from "../lib/biznesradar.ts";
-import { BIZNESRADAR_SOURCE_ID, catalystInstruments } from "../lib/catalystJobs.ts";
-import { YAHOO_SOURCE_ID, yahooInstruments } from "../lib/etfJobs.ts";
-import { GPW_SOURCE_ID, gpwInstruments } from "../lib/gpwJobs.ts";
+import { type InstrumentItem, type IsoDate, type PriceItem, today } from "@portfolio/core";
+import { type BrBar, fetchQuotePage, parseQuotePage } from "../lib/biznesradar.ts";
 import { BOERSE_FRANKFURT_SOURCE_ID, fetchFrankfurtPrice } from "../lib/boerseFrankfurt.ts";
+import { BIZNESRADAR_SOURCE_ID, catalystInstruments } from "../lib/catalystJobs.ts";
+import { queueValuation, repo, runJob } from "../lib/context.ts";
+import { YAHOO_SOURCE_ID, yahooInstruments } from "../lib/etfJobs.ts";
 import { FRANKFURT_VENUE, frankfurtInstruments, rebuildForeignMix } from "../lib/foreignMixJobs.ts";
+import { GPW_SOURCE_ID, gpwInstruments } from "../lib/gpwJobs.ts";
 import { fetchYahooDaily } from "../lib/yahoo.ts";
-
 
 type Bar = BrBar;
 
 /** The BiznesRadar page of a Catalyst bond, or of a treasury bond (its GPW code). */
-const biznesradarCode = (inst: InstrumentItem) => inst.sourceIds[BIZNESRADAR_SOURCE_ID] ?? inst.sourceIds[GPW_SOURCE_ID];
+const biznesradarCode = (inst: InstrumentItem) =>
+  inst.sourceIds[BIZNESRADAR_SOURCE_ID] ?? inst.sourceIds[GPW_SOURCE_ID];
 
 /**
  * Today's quote so far, or undefined when the market hasn't traded or quoted today. `venue`: where it is stored, when
@@ -35,7 +35,11 @@ async function quote(inst: InstrumentItem, day: IsoDate): Promise<{ bar?: Bar; s
     const p = await fetchFrankfurtPrice(inst.isin, inst.sourceIds[BOERSE_FRANKFURT_SOURCE_ID]!);
     if (!p) throw new Error("no price on Börse Frankfurt");
     if (p.currency !== inst.currency) throw new Error(`Börse Frankfurt quotes it in ${p.currency}`);
-    return { bar: p.date === day ? { ...p, open: null } : undefined, source: BOERSE_FRANKFURT_SOURCE_ID, venue: FRANKFURT_VENUE };
+    return {
+      bar: p.date === day ? { ...p, open: null } : undefined,
+      source: BOERSE_FRANKFURT_SOURCE_ID,
+      venue: FRANKFURT_VENUE,
+    };
   }
   if (inst.sourceIds[YAHOO_SOURCE_ID]) {
     const data = await fetchYahooDaily(inst.sourceIds[YAHOO_SOURCE_ID]!, day, day);
@@ -104,7 +108,8 @@ export async function handler(event: { date?: IsoDate } = {}) {
     if (failed.length === tracked.length) throw new Error(`no quotes: ${failed.join("; ")}`);
     const itemsWritten = await repo.putPrices(items);
     // The foreign bonds' composite series picks today's Frankfurt price up (unless a better one is there).
-    for (const inst of bonds.filter((b) => items.some((i) => i.isin === b.isin))) await rebuildForeignMix(inst, day, day);
+    for (const inst of bonds.filter((b) => items.some((i) => i.isin === b.isin)))
+      await rebuildForeignMix(inst, day, day);
     if (itemsWritten > 0) await queueValuation({ reason: "live prices", from: day });
     const notes = [
       `${itemsWritten} of ${tracked.length} prices updated`,

@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { round2 } from "../bonds/izIndex.ts";
 import type { TransactionItem } from "../db/items.ts";
-import { toPlnD1, type FxHistory } from "../valuation/fx.ts";
+import { type FxHistory, toPlnD1 } from "../valuation/fx.ts";
 
 /** Where the limits are kept (settings, the transactions table). */
 export const LIMITS_SETTING = "limits";
@@ -16,7 +16,8 @@ export const LIMIT_KINDS = ["IKE", "IKZE"] as const;
 export type LimitKind = (typeof LIMIT_KINDS)[number];
 
 /** IKZE or IKE in the account's name (IKZE first: "IKE" isn't a word inside "IKZE", but the order keeps it plain). */
-export const limitKindOf = (account: string): LimitKind | undefined => (/\bIKZE\b/i.test(account) ? "IKZE" : /\bIKE\b/i.test(account) ? "IKE" : undefined);
+export const limitKindOf = (account: string): LimitKind | undefined =>
+  /\bIKZE\b/i.test(account) ? "IKZE" : /\bIKE\b/i.test(account) ? "IKE" : undefined;
 
 /** One year's limits in PLN: either may be missing (not set yet). */
 export const YearLimitInput = z.object({
@@ -27,14 +28,20 @@ export const YearLimitInput = z.object({
 export type YearLimit = z.output<typeof YearLimitInput>;
 
 /** The setting `limits` and the backup's `limits.json`: one entry per year. */
-export const LimitsFile = z.array(YearLimitInput).refine((ys) => new Set(ys.map((y) => y.year)).size === ys.length, "one entry per year");
+export const LimitsFile = z
+  .array(YearLimitInput)
+  .refine((ys) => new Set(ys.map((y) => y.year)).size === ys.length, "one entry per year");
 
 export const parseLimitsFile = (json: string): YearLimit[] => sortLimits(LimitsFile.parse(JSON.parse(json)));
 
 export const sortLimits = (ys: YearLimit[]): YearLimit[] => [...ys].sort((a, b) => a.year - b.year);
 
 /** A year's limits replaced: `null` (or nothing) removes a kind's limit; a year with neither left is dropped. */
-export function setYearLimits(stored: YearLimit[], year: number, set: Partial<Record<LimitKind, number | null>>): YearLimit[] {
+export function setYearLimits(
+  stored: YearLimit[],
+  year: number,
+  set: Partial<Record<LimitKind, number | null>>,
+): YearLimit[] {
   const next: YearLimit = { year };
   for (const k of LIMIT_KINDS) {
     const v = set[k];
@@ -70,7 +77,12 @@ export interface LimitsReport {
   missingRates?: string[];
 }
 
-export function contributionLimits(transactions: TransactionItem[], limits: YearLimit[], currentYear: number, fx?: FxHistory): LimitsReport {
+export function contributionLimits(
+  transactions: TransactionItem[],
+  limits: YearLimit[],
+  currentYear: number,
+  fx?: FxHistory,
+): LimitsReport {
   const sums = new Map<string, { paidIn: number; transfers: number }>();
   const accounts: Record<LimitKind, Set<string>> = { IKE: new Set(), IKZE: new Set() };
   const years = new Set<number>([currentYear, ...limits.map((l) => l.year)]);
@@ -99,10 +111,16 @@ export function contributionLimits(transactions: TransactionItem[], limits: Year
     const s = sums.get(`${year}|${kind}`) ?? { paidIn: 0, transfers: 0 };
     const limit = byYear.get(year)?.[kind];
     const paidIn = round2(s.paidIn);
-    return { ...(limit !== undefined ? { limit, left: round2(limit - paidIn) } : {}), paidIn, transfers: round2(s.transfers) };
+    return {
+      ...(limit !== undefined ? { limit, left: round2(limit - paidIn) } : {}),
+      paidIn,
+      transfers: round2(s.transfers),
+    };
   };
   return {
-    years: [...years].sort((a, b) => b - a).map((year) => ({ year, IKE: kindYear(year, "IKE"), IKZE: kindYear(year, "IKZE") })),
+    years: [...years]
+      .sort((a, b) => b - a)
+      .map((year) => ({ year, IKE: kindYear(year, "IKE"), IKZE: kindYear(year, "IKZE") })),
     accounts: { IKE: [...accounts.IKE].sort(), IKZE: [...accounts.IKZE].sort() },
     ...(missing.length ? { missingRates: missing } : {}),
   };

@@ -6,14 +6,29 @@
 import { z } from "zod";
 import type { InterestPeriod } from "../bonds/couponPeriods.ts";
 import { INTEREST_TAX } from "../bonds/couponPeriods.ts";
-import { buyersFlows, irr, netOfTax, periodFlows, yearlyCouponFlows, yearsBetween, type BondFlow } from "../bonds/yield.ts";
+import {
+  type BondFlow,
+  buyersFlows,
+  irr,
+  netOfTax,
+  periodFlows,
+  yearlyCouponFlows,
+  yearsBetween,
+} from "../bonds/yield.ts";
 import { addDays, type IsoDate } from "../dates.ts";
-import { DEFAULT_ASSUMPTIONS, DEFAULT_COMMISSION, nbpRateFromOffers, nearestOffer, retailOfferYield, type HoldSellAssumptions } from "../holdsell/holdSell.ts";
+import {
+  DEFAULT_ASSUMPTIONS,
+  DEFAULT_COMMISSION,
+  type HoldSellAssumptions,
+  nbpRateFromOffers,
+  nearestOffer,
+  retailOfferYield,
+} from "../holdsell/holdSell.ts";
 import type { RetailTerms } from "../mf/retailRates.ts";
 import { settlementDate } from "../settlement.ts";
-import { curveAt, priceAdjustedMargin, type CurvePoint } from "./curve.ts";
+import { type CurvePoint, curveAt, priceAdjustedMargin } from "./curve.ts";
 import type { CatalystBondItem, CatalystQuoteItem, CatalystSessionItem, CatalystTermsItem } from "./items.ts";
-import { liquidity, type Liquidity } from "./liquidity.ts";
+import { type Liquidity, liquidity } from "./liquidity.ts";
 
 /** What the future rates are taken to be (annual fractions) and what a purchase costs: the screen's assumptions. */
 export interface CatalystAssumptions extends HoldSellAssumptions {
@@ -44,9 +59,15 @@ export const CatalystViewsInput = z
 export type CatalystViews = z.output<typeof CatalystViewsInput>;
 
 /** The defaults on `offers`' day (the NBP rate and WIRON from the ROR on offer), with what was saved over them. */
-export function catalystAssumptions(saved: Partial<CatalystAssumptions> | undefined, offers: RetailTerms[]): { defaults: CatalystAssumptions; assumptions: CatalystAssumptions } {
+export function catalystAssumptions(
+  saved: Partial<CatalystAssumptions> | undefined,
+  offers: RetailTerms[],
+): { defaults: CatalystAssumptions; assumptions: CatalystAssumptions } {
   const nbpRate = nbpRateFromOffers(offers);
-  const defaults: CatalystAssumptions = { ...DEFAULT_CATALYST_ASSUMPTIONS, ...(nbpRate !== undefined ? { nbpRate, wiron: nbpRate } : {}) };
+  const defaults: CatalystAssumptions = {
+    ...DEFAULT_CATALYST_ASSUMPTIONS,
+    ...(nbpRate !== undefined ? { nbpRate, wiron: nbpRate } : {}),
+  };
   return { defaults, assumptions: { ...defaults, ...saved } };
 }
 
@@ -55,7 +76,18 @@ export const MATURES_SOON_DAYS = 90;
 /** No trade in this many sessions: the price is stale (shown grey; no premium). */
 export const STALE_SESSIONS = 30;
 
-export type ScreenFlag = "stale" | "new-listing" | "no-terms" | "no-periods" | "periods-extended" | "amortising" | "matures-soon" | "indexed" | "callable" | "suspended" | "marked";
+export type ScreenFlag =
+  | "stale"
+  | "new-listing"
+  | "no-terms"
+  | "no-periods"
+  | "periods-extended"
+  | "amortising"
+  | "matures-soon"
+  | "indexed"
+  | "callable"
+  | "suspended"
+  | "marked";
 
 /** Fewer sessions than this since listing: the liquidity rests on too few days (CAV1030: 2 of 2 traded, 2026-11-06). */
 export const NEW_LISTING_SESSIONS = 10;
@@ -151,13 +183,16 @@ function addMonths(date: IsoDate, months: number): IsoDate {
  * the missing ones repeat the last period's length (in months), the last ending at maturity, without a rate (the
  * coupon rule gives it). Returns whether any were added.
  */
-export function periodsToMaturity(periods: InterestPeriod[], maturity: IsoDate): { periods: InterestPeriod[]; extended: boolean } {
+export function periodsToMaturity(
+  periods: InterestPeriod[],
+  maturity: IsoDate,
+): { periods: InterestPeriod[]; extended: boolean } {
   const sorted = [...periods].sort((x, y) => x.start.localeCompare(y.start));
   const last = sorted.at(-1);
   if (!last || last.end >= addDays(maturity, -7)) return { periods: sorted, extended: false };
   const [ys, ms] = last.start.split("-").map(Number) as [number, number];
   const [ye, me] = last.end.split("-").map(Number) as [number, number];
-  const months = Math.max(1, Math.round((ye * 12 + me - (ys * 12 + ms))));
+  const months = Math.max(1, Math.round(ye * 12 + me - (ys * 12 + ms)));
   const out = [...sorted];
   for (let start = last.end; start < addDays(maturity, -7); ) {
     const next = addMonths(start, months);
@@ -169,15 +204,27 @@ export function periodsToMaturity(periods: InterestPeriod[], maturity: IsoDate):
 }
 
 /** The bond's flows from settlement: from its interest periods (terms), or for treasury fixed and zero series yearly. */
-function flowsOf(input: Pick<ScreenInput, "bond" | "terms" | "coupons" | "assumptions">, nominal: number, settle: IsoDate, fileRate: number | null): { flows: BondFlow[]; floating: boolean; extended?: boolean } | ScreenFlag {
+function flowsOf(
+  input: Pick<ScreenInput, "bond" | "terms" | "coupons" | "assumptions">,
+  nominal: number,
+  settle: IsoDate,
+  fileRate: number | null,
+): { flows: BondFlow[]; floating: boolean; extended?: boolean } | ScreenFlag {
   const { bond, terms, assumptions: a } = input;
   if (/^IZ\d{4}$/.test(bond.code)) return "indexed";
-  if (bond.segment === "treasury" && /^(DS|PS|WS|OK)\d{4}$/.test(bond.code) && bond.maturity) return { flows: yearlyCouponFlows(nominal, fileRate ?? 0, bond.maturity, settle), floating: false };
+  if (bond.segment === "treasury" && /^(DS|PS|WS|OK)\d{4}$/.test(bond.code) && bond.maturity)
+    return { flows: yearlyCouponFlows(nominal, fileRate ?? 0, bond.maturity, settle), floating: false };
   if (!terms || terms.notFound) return "no-terms";
   if (input.coupons.length === 0) return "no-periods";
-  const { periods: coupons, extended } = bond.maturity ? periodsToMaturity(input.coupons, bond.maturity) : { periods: input.coupons, extended: false };
+  const { periods: coupons, extended } = bond.maturity
+    ? periodsToMaturity(input.coupons, bond.maturity)
+    : { periods: input.coupons, extended: false };
   const c = terms.coupon;
-  if (c.kind === "ZERO") return { flows: [{ date: bond.maturity ?? coupons.at(-1)!.paymentDate, kind: "redemption", perBond: nominal, taxBase: 0 }], floating: false };
+  if (c.kind === "ZERO")
+    return {
+      flows: [{ date: bond.maturity ?? coupons.at(-1)!.paymentDate, kind: "redemption", perBond: nominal, taxBase: 0 }],
+      floating: false,
+    };
   if (c.kind === "FIXED") {
     const r = periodFlows(nominal, coupons, settle, () => c.rate ?? fileRate ?? undefined);
     return typeof r === "string" ? "no-periods" : { flows: r.flows, floating: false, extended };
@@ -200,8 +247,18 @@ export interface CurrentPeriod {
 
 /** The period whose coupon is still to be paid when a purchase settles on `settle` (see `ScreenRow.period`). */
 export function currentPeriod(periods: InterestPeriod[], settle: IsoDate): CurrentPeriod | null {
-  const p = [...periods].sort((x, y) => x.start.localeCompare(y.start)).find((x) => x.paymentDate > settle && x.start <= settle);
-  return p ? { start: p.start, end: p.end, ...(p.recordDate ? { recordDate: p.recordDate } : {}), paymentDate: p.paymentDate, settle } : null;
+  const p = [...periods]
+    .sort((x, y) => x.start.localeCompare(y.start))
+    .find((x) => x.paymentDate > settle && x.start <= settle);
+  return p
+    ? {
+        start: p.start,
+        end: p.end,
+        ...(p.recordDate ? { recordDate: p.recordDate } : {}),
+        paymentDate: p.paymentDate,
+        settle,
+      }
+    : null;
 }
 
 export function screenRow(input: ScreenInput): ScreenRow {
@@ -210,7 +267,10 @@ export function screenRow(input: ScreenInput): ScreenRow {
   const sessions = input.sessions.filter((s) => s.market === market);
   const last = sessions.at(-1);
   const lastTraded = [...sessions].reverse().find((s) => s.trades > 0)?.date ?? null;
-  const liq = liquidity(sessions, input.quotes.filter((q) => q.market === market));
+  const liq = liquidity(
+    sessions,
+    input.quotes.filter((q) => q.market === market),
+  );
   const flags: ScreenFlag[] = [];
   const stale = sessions.slice(-STALE_SESSIONS).every((s) => s.trades === 0);
   if (stale) flags.push("stale");
@@ -254,7 +314,14 @@ export function screenRow(input: ScreenInput): ScreenRow {
   const got = flowsOf(input, nominal, settle, last.rate);
   // The premium: the same as the history's (sessionPremium), not on a stale price.
   if (!stale) {
-    const p = sessionPremium({ bond, terms, coupons: input.coupons, session: { date: last.date, close: last.close, accruedInterest: last.accruedInterest, nominal, rate: last.rate }, fixedCurve: input.fixedCurve, wzCurve: input.wzCurve });
+    const p = sessionPremium({
+      bond,
+      terms,
+      coupons: input.coupons,
+      session: { date: last.date, close: last.close, accruedInterest: last.accruedInterest, nominal, rate: last.rate },
+      fixedCurve: input.fixedCurve,
+      wzCurve: input.wzCurve,
+    });
     if (p) {
       base.premium = p.premium;
       base.premiumBasis = p.basis;
@@ -275,16 +342,32 @@ export function screenRow(input: ScreenInput): ScreenRow {
   const price = (nominal * last.close) / 100 + accrued;
   const commission = a.commission ?? DEFAULT_COMMISSION;
   const cost = price * (1 + commission);
-  const flows = buyersFlows(got.flows, settle, last.accruedInterest, base.period).filter((f) => f.date > settle).map((f) => ({ t: yearsBetween(settle, f.date), gross: f.perBond, net: netOfTax(f, cost, INTEREST_TAX) }));
-  base.yieldGross = irr(cost, flows.map((f) => ({ t: f.t, amount: f.gross })));
-  base.yieldNet = irr(cost, flows.map((f) => ({ t: f.t, amount: f.net })));
+  const flows = buyersFlows(got.flows, settle, last.accruedInterest, base.period)
+    .filter((f) => f.date > settle)
+    .map((f) => ({ t: yearsBetween(settle, f.date), gross: f.perBond, net: netOfTax(f, cost, INTEREST_TAX) }));
+  base.yieldGross = irr(
+    cost,
+    flows.map((f) => ({ t: f.t, amount: f.gross })),
+  );
+  base.yieldNet = irr(
+    cost,
+    flows.map((f) => ({ t: f.t, amount: f.net })),
+  );
   base.projected = got.floating || !!got.extended;
 
   if (bond.currency === "PLN") {
-    if (a.alternative === "rate" && a.altRate !== undefined) base.alternative = { label: `${(a.altRate * 100).toFixed(2)}% (your rate)`, yieldNet: round(a.altRate * (1 - INTEREST_TAX)) };
+    if (a.alternative === "rate" && a.altRate !== undefined)
+      base.alternative = {
+        label: `${(a.altRate * 100).toFixed(2)}% (your rate)`,
+        yieldNet: round(a.altRate * (1 - INTEREST_TAX)),
+      };
     else {
       const offer = nearestOffer(input.offers, years);
-      if (offer) base.alternative = { label: `${offer.series} (retail, ${offer.termMonths >= 12 ? `${offer.termMonths / 12} y` : `${offer.termMonths} m`})`, yieldNet: retailOfferYield(offer, settle, bond.maturity, false, a) };
+      if (offer)
+        base.alternative = {
+          label: `${offer.series} (retail, ${offer.termMonths >= 12 ? `${offer.termMonths / 12} y` : `${offer.termMonths} m`})`,
+          yieldNet: retailOfferYield(offer, settle, bond.maturity, false, a),
+        };
     }
     if (base.alternative) base.vsAlternative = round(base.yieldNet - base.alternative.yieldNet);
   }
@@ -308,7 +391,14 @@ export interface PremiumSession {
  * one, its yield before tax and commission less the fixed curve's. PLN only; none within 90 days of maturity, for an
  * indexed bond, or without terms or periods.
  */
-export function sessionPremium(input: { bond: CatalystBondItem; terms?: CatalystTermsItem; coupons: InterestPeriod[]; session: PremiumSession; fixedCurve: CurvePoint[]; wzCurve: CurvePoint[] }): { premium: number; basis: "wz" | "fixed-curve" } | null {
+export function sessionPremium(input: {
+  bond: CatalystBondItem;
+  terms?: CatalystTermsItem;
+  coupons: InterestPeriod[];
+  session: PremiumSession;
+  fixedCurve: CurvePoint[];
+  wzCurve: CurvePoint[];
+}): { premium: number; basis: "wz" | "fixed-curve" } | null {
   const { bond, terms, session: s } = input;
   const nominal = s.nominal ?? bond.nominal;
   if (bond.currency !== "PLN" || s.close === null || !bond.maturity || !nominal) return null;
@@ -321,11 +411,19 @@ export function sessionPremium(input: { bond: CatalystBondItem; terms?: Catalyst
     const wz = curveAt(input.wzCurve, years);
     return { premium: round(priceAdjustedMargin(coupon.margin, s.close, years) - (wz ?? 0)), basis: "wz" };
   }
-  const got = flowsOf({ bond, terms, coupons: input.coupons, assumptions: DEFAULT_CATALYST_ASSUMPTIONS }, nominal, settle, s.rate);
-  if (typeof got === "string" || got.floating || !got.flows.some((f) => f.date > settle && f.kind === "redemption")) return null;
+  const got = flowsOf(
+    { bond, terms, coupons: input.coupons, assumptions: DEFAULT_CATALYST_ASSUMPTIONS },
+    nominal,
+    settle,
+    s.rate,
+  );
+  if (typeof got === "string" || got.floating || !got.flows.some((f) => f.date > settle && f.kind === "redemption"))
+    return null;
   const curve = curveAt(input.fixedCurve, years);
   if (curve === null) return null;
   const price = (nominal * s.close) / 100 + (s.accruedInterest ?? 0);
-  const flows = buyersFlows(got.flows, settle, s.accruedInterest, currentPeriod(input.coupons, settle)).filter((f) => f.date > settle).map((f) => ({ t: yearsBetween(settle, f.date), amount: f.perBond }));
+  const flows = buyersFlows(got.flows, settle, s.accruedInterest, currentPeriod(input.coupons, settle))
+    .filter((f) => f.date > settle)
+    .map((f) => ({ t: yearsBetween(settle, f.date), amount: f.perBond }));
   return { premium: round(irr(price, flows) - curve), basis: "fixed-curve" };
 }

@@ -19,7 +19,12 @@ export function parseIsoDate(date: IsoDate): Date {
   return new Date(date + "T00:00:00Z");
 }
 
-const WARSAW_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" });
+const WARSAW_DAY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Warsaw",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 
 /**
  * Today's date in Warsaw (the market's and the schedules' time zone), not UTC: between midnight and 01:00 (02:00 in

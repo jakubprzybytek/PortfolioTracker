@@ -48,7 +48,8 @@ const round = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
 export function liquidity(sessions: LiquiditySession[], quotes: LiquidityQuote[]): Liquidity {
   const last30 = sessions.slice(-30);
   const last90 = sessions.slice(-90);
-  const share = (xs: LiquiditySession[]) => (xs.length ? round(xs.filter((s) => s.trades > 0).length / xs.length, 4) : 0);
+  const share = (xs: LiquiditySession[]) =>
+    xs.length ? round(xs.filter((s) => s.trades > 0).length / xs.length, 4) : 0;
   const traded30 = share(last30);
   const traded90 = share(last90);
   const medianTurnover30 = median(last30.filter((s) => s.trades > 0).map((s) => s.turnover));
@@ -56,7 +57,13 @@ export function liquidity(sessions: LiquiditySession[], quotes: LiquidityQuote[]
   const spreads = quotes.slice(-30).flatMap((q) => (q.bid && q.ask ? [q.ask.price - q.bid.price] : []));
   const latestBid = [...quotes].reverse().find((q) => q.bid)?.bid;
   const level: LiquidityLevel =
-    traded30 === 0 ? "none" : traded30 >= HIGH_TRADED_SHARE && (medianTurnover30 ?? 0) >= HIGH_MEDIAN_TURNOVER ? "high" : traded30 >= MEDIUM_TRADED_SHARE ? "medium" : "low";
+    traded30 === 0
+      ? "none"
+      : traded30 >= HIGH_TRADED_SHARE && (medianTurnover30 ?? 0) >= HIGH_MEDIAN_TURNOVER
+        ? "high"
+        : traded30 >= MEDIUM_TRADED_SHARE
+          ? "medium"
+          : "low";
   return {
     level,
     traded30,

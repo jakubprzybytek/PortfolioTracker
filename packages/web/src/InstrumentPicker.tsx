@@ -46,7 +46,10 @@ export function InstrumentPicker({
     const hits = list.filter((i) => matchesAny(q, i.code, i.name, i.isin));
     return [
       { label: filtered ? `In ${accountLabel}` : "Tracked", items: hits.filter((i) => i.active) },
-      { label: filtered ? `In ${accountLabel}, no longer held` : "No longer held", items: hits.filter((i) => !i.active) },
+      {
+        label: filtered ? `In ${accountLabel}, no longer held` : "No longer held",
+        items: hits.filter((i) => !i.active),
+      },
     ].filter((g) => g.items.length);
   }, [list, q, filtered, accountLabel]);
 
@@ -67,13 +70,23 @@ export function InstrumentPicker({
 
   return (
     <>
-      <button ref={trigger} type="button" className="picker-trigger" onClick={() => setOpen(true)} disabled={loading} aria-haspopup="dialog" data-testid="tx-instrument-picker">
+      <button
+        ref={trigger}
+        type="button"
+        className="picker-trigger"
+        onClick={() => setOpen(true)}
+        disabled={loading}
+        aria-haspopup="dialog"
+        data-testid="tx-instrument-picker"
+      >
         {chosen ? (
           <span className="picker-value">
             <strong>{chosen.code}</strong> <span className="muted">{chosen.name}</span>
           </span>
         ) : (
-          <span className="picker-value muted">{loading ? "Loading…" : value === newValue ? "➕ New instrument" : "Choose…"}</span>
+          <span className="picker-value muted">
+            {loading ? "Loading…" : value === newValue ? "➕ New instrument" : "Choose…"}
+          </span>
         )}
         <span className="picker-chevron" aria-hidden>
           ▾
@@ -95,7 +108,15 @@ export function InstrumentPicker({
               }
             }}
           >
-            <div ref={sheet} tabIndex={-1} className="sheet" role="dialog" aria-modal="true" aria-label="Choose an instrument" data-testid="instrument-sheet">
+            <div
+              ref={sheet}
+              tabIndex={-1}
+              className="sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Choose an instrument"
+              data-testid="instrument-sheet"
+            >
               <header className="sheet-header">
                 <h3>Instrument</h3>
                 <button type="button" className="chart-panel-close" onClick={close} aria-label="Close">
@@ -113,7 +134,13 @@ export function InstrumentPicker({
               />
               <div className="sheet-list" role="listbox" aria-label="Instruments">
                 {allowNone && !q && (
-                  <button type="button" role="option" aria-selected={!value} className={`sheet-option${!value ? " selected" : ""}`} onClick={() => pick("")}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={!value}
+                    className={`sheet-option${!value ? " selected" : ""}`}
+                    onClick={() => pick("")}
+                  >
                     <span className="opt-line">
                       <span className="muted">No instrument</span>
                     </span>
@@ -146,17 +173,33 @@ export function InstrumentPicker({
                 ))}
                 {!groups.length && (
                   <p className="sheet-empty muted" data-testid="instrument-empty">
-                    {q ? `No instrument matches “${q}”${filtered ? ` in ${accountLabel}` : ""}.` : `None in ${accountLabel} yet.`}
+                    {q
+                      ? `No instrument matches “${q}”${filtered ? ` in ${accountLabel}` : ""}.`
+                      : `None in ${accountLabel} yet.`}
                   </p>
                 )}
                 {onShowAll && (
                   // The sheet stays open, now listing every instrument (the search kept).
-                  <button type="button" role="option" aria-selected={false} className="sheet-option sheet-more" onClick={onShowAll} data-testid="instrument-other">
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    className="sheet-option sheet-more"
+                    onClick={onShowAll}
+                    data-testid="instrument-other"
+                  >
                     <span className="opt-line">Other instrument…</span>
                   </button>
                 )}
                 {allowNew && (
-                  <button type="button" role="option" aria-selected={value === newValue} className="sheet-option sheet-new" onClick={() => pick(newValue)} data-testid="instrument-new">
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={value === newValue}
+                    className="sheet-option sheet-new"
+                    onClick={() => pick(newValue)}
+                    data-testid="instrument-new"
+                  >
                     <span className="opt-line">➕ New instrument…</span>
                   </button>
                 )}

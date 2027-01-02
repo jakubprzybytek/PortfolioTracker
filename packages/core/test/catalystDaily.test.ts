@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { planDailyFile, recentSessions } from "../src/catalyst/daily.ts";
-import { catalystKeys, type CatalystBondItem } from "../src/catalyst/items.ts";
+import { type CatalystBondItem, catalystKeys } from "../src/catalyst/items.ts";
 import { parseCatalystDailyFile } from "../src/gpw/catalystDailyFile.ts";
 
 const file = parseCatalystDailyFile(readFileSync(new URL("fixtures/catalyst/catalyst_20261104.xlsx", import.meta.url)));
@@ -31,23 +31,69 @@ describe("planDailyFile", () => {
     expect(plan.bonds).toHaveLength(isins.size);
     expect(plan.added).toHaveLength(isins.size);
     expect(plan.ended).toEqual([]);
-    expect(plan.sessions.find((s) => s.isin === "PLARCHE00062")).toMatchObject({ date: "2026-11-04", market: "GPW ASO", close: 100.9, trades: 2, turnover: 18300, rate: 0.0824, source: "gpwcatalyst-daily", fetchedAt: AT });
+    expect(plan.sessions.find((s) => s.isin === "PLARCHE00062")).toMatchObject({
+      date: "2026-11-04",
+      market: "GPW ASO",
+      close: 100.9,
+      trades: 2,
+      turnover: 18300,
+      rate: 0.0824,
+      source: "gpwcatalyst-daily",
+      fetchedAt: AT,
+    });
     // A treasury bond on GPW and BondSpot: one bond, both markets, its GPW row's fields.
     const ds = plan.bonds.find((b) => b.code === "DS0432")!;
-    expect(ds).toMatchObject({ segment: "treasury", markets: ["BS RR", "GPW RR"], maturity: "2032-04-25", nominal: 1000, status: "listed", firstSeen: "2026-11-04", lastSeen: "2026-11-04" });
-    expect(plan.sessions.filter((s) => s.isin === ds.isin).map((s) => s.market).sort()).toEqual(["BS RR", "GPW RR"]);
+    expect(ds).toMatchObject({
+      segment: "treasury",
+      markets: ["BS RR", "GPW RR"],
+      maturity: "2032-04-25",
+      nominal: 1000,
+      status: "listed",
+      firstSeen: "2026-11-04",
+      lastSeen: "2026-11-04",
+    });
+    expect(
+      plan.sessions
+        .filter((s) => s.isin === ds.isin)
+        .map((s) => s.market)
+        .sort(),
+    ).toEqual(["BS RR", "GPW RR"]);
   });
 
   it("updates what the newer file changes (the nominal after an instalment), leaves unchanged bonds alone", () => {
     const ach = file.rows.find((r) => r.code === "ACH0427")!;
     const abe = file.rows.find((r) => r.code === "ABE0227")!;
     const stored = new Map([
-      [ach.isin, bond({ isin: ach.isin, code: "ACH0427", nominal: 1000, maturity: "2027-04-02", markets: ["GPW ASO"], lastSeen: "2026-11-03" })],
-      [abe.isin, bond({ isin: abe.isin, code: "ABE0227", nominal: 9000, maturity: "2027-02-18", markets: ["GPW ASO"], lastSeen: "2026-11-03" })],
+      [
+        ach.isin,
+        bond({
+          isin: ach.isin,
+          code: "ACH0427",
+          nominal: 1000,
+          maturity: "2027-04-02",
+          markets: ["GPW ASO"],
+          lastSeen: "2026-11-03",
+        }),
+      ],
+      [
+        abe.isin,
+        bond({
+          isin: abe.isin,
+          code: "ABE0227",
+          nominal: 9000,
+          maturity: "2027-02-18",
+          markets: ["GPW ASO"],
+          lastSeen: "2026-11-03",
+        }),
+      ],
     ]);
     const plan = planDailyFile(file, stored, AT, true);
     expect(plan.added).not.toContain(ach.isin);
-    expect(plan.bonds.find((b) => b.isin === abe.isin)).toMatchObject({ nominal: 10000, lastSeen: "2026-11-04", firstSeen: "2026-01-02" });
+    expect(plan.bonds.find((b) => b.isin === abe.isin)).toMatchObject({
+      nominal: 10000,
+      lastSeen: "2026-11-04",
+      firstSeen: "2026-01-02",
+    });
     expect(plan.bonds.find((b) => b.isin === ach.isin)).toMatchObject({ lastSeen: "2026-11-04" });
 
     // The same file again: nothing changes.
@@ -72,15 +118,36 @@ describe("planDailyFile", () => {
 
   it("a backfilled day newer than a stored ended bond's last session keeps it ended (only the newest session lists)", () => {
     const ach = file.rows.find((r) => r.code === "ACH0427")!;
-    const stored = new Map([[ach.isin, bond({ isin: ach.isin, code: "ACH0427", status: "ended", firstSeen: "2026-10-01", lastSeen: "2026-10-30" })]]);
-    expect(planDailyFile(file, stored, AT, false).bonds.find((b) => b.isin === ach.isin)).toMatchObject({ status: "ended", lastSeen: "2026-11-04" });
-    expect(planDailyFile(file, stored, AT, true).bonds.find((b) => b.isin === ach.isin)).toMatchObject({ status: "listed", lastSeen: "2026-11-04" });
+    const stored = new Map([
+      [
+        ach.isin,
+        bond({ isin: ach.isin, code: "ACH0427", status: "ended", firstSeen: "2026-10-01", lastSeen: "2026-10-30" }),
+      ],
+    ]);
+    expect(planDailyFile(file, stored, AT, false).bonds.find((b) => b.isin === ach.isin)).toMatchObject({
+      status: "ended",
+      lastSeen: "2026-11-04",
+    });
+    expect(planDailyFile(file, stored, AT, true).bonds.find((b) => b.isin === ach.isin)).toMatchObject({
+      status: "listed",
+      lastSeen: "2026-11-04",
+    });
   });
 
   it("an older file only widens the first session, never overwrites newer fields", () => {
     const ach = file.rows.find((r) => r.code === "ACH0427")!;
-    const stored = new Map([[ach.isin, bond({ isin: ach.isin, code: "ACH0427", nominal: 500, firstSeen: "2026-11-05", lastSeen: "2026-11-06" })]]);
-    expect(planDailyFile(file, stored, AT, false).bonds.find((b) => b.isin === ach.isin)).toMatchObject({ nominal: 500, firstSeen: "2026-11-04", lastSeen: "2026-11-06", status: "listed" });
+    const stored = new Map([
+      [
+        ach.isin,
+        bond({ isin: ach.isin, code: "ACH0427", nominal: 500, firstSeen: "2026-11-05", lastSeen: "2026-11-06" }),
+      ],
+    ]);
+    expect(planDailyFile(file, stored, AT, false).bonds.find((b) => b.isin === ach.isin)).toMatchObject({
+      nominal: 500,
+      firstSeen: "2026-11-04",
+      lastSeen: "2026-11-06",
+      status: "listed",
+    });
   });
 });
 

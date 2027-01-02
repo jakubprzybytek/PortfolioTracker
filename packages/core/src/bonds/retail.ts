@@ -54,7 +54,10 @@ export function retailRatePeriods(series: RetailBondSeries, cpiYoY: ReadonlyMap<
   let start = series.purchaseDate;
   let lastRate = series.firstRate;
   for (let i = 0; start < series.maturity; i++) {
-    const end = addMonths(series.purchaseDate, months * (i + 1)) <= series.maturity ? addMonths(series.purchaseDate, months * (i + 1)) : series.maturity;
+    const end =
+      addMonths(series.purchaseDate, months * (i + 1)) <= series.maturity
+        ? addMonths(series.purchaseDate, months * (i + 1))
+        : series.maturity;
     if (i === 0 || series.margin === undefined) {
       periods.push({ start, end, rate: series.firstRate, basis: "FIXED" });
     } else {
@@ -97,7 +100,8 @@ export const grosz = (x: number): number => Math.round(Number((x * 100).toPrecis
  *   - within a period, interest accrues by days elapsed / days in the period.
  */
 export function valueRetailBond(series: RetailBondSeries, periods: RetailRatePeriod[], date: IsoDate): RetailBondValue {
-  if (date < series.purchaseDate) return { base: series.nominal, accrued: 0, value: series.nominal, paidOut: 0, problem: "before_purchase" };
+  if (date < series.purchaseDate)
+    return { base: series.nominal, accrued: 0, value: series.nominal, paidOut: 0, problem: "before_purchase" };
   const months = series.periodMonths ?? 12;
   let base = series.nominal;
   let paidOut = 0;
@@ -110,7 +114,13 @@ export function valueRetailBond(series: RetailBondSeries, periods: RetailRatePer
     }
     const elapsed = daysBetween(p.start, date) / daysBetween(p.start, p.end);
     const accrued = series.capitalises ? base * p.rate * (months / 12) * elapsed : grosz(periodInterest) * elapsed;
-    const result: RetailBondValue = { base: grosz(base), accrued: grosz(accrued), value: grosz(base + accrued), paidOut: grosz(paidOut), period: p };
+    const result: RetailBondValue = {
+      base: grosz(base),
+      accrued: grosz(accrued),
+      value: grosz(base + accrued),
+      paidOut: grosz(paidOut),
+      period: p,
+    };
     if (p.basis === "unknown") result.problem = "unknown_rate";
     return result;
   }

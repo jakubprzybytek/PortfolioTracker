@@ -1,8 +1,8 @@
+import { type KeyTargets, type RebalanceMode, rebalanceBy, type Targets } from "@portfolio/core/targets/targets";
+import { ASSET_CLASSES, type AssetClass, valueByClass } from "@portfolio/core/valuation/history";
 import { type ReactNode, useEffect, useState } from "react";
-import { type KeyTargets, rebalanceBy, type RebalanceMode, type Targets } from "@portfolio/core/targets/targets";
-import { ASSET_CLASSES, valueByClass, type AssetClass } from "@portfolio/core/valuation/history";
-import { apiSend } from "./api.ts";
 import { CLASS_LABELS } from "./Allocation.tsx";
+import { apiSend } from "./api.ts";
 import { fmtNum, fmtPln, parseNum } from "./format.ts";
 import type { Snapshot } from "./types.ts";
 import { useApi } from "./useApi.ts";
@@ -95,7 +95,15 @@ const ASSET_MIX: MixConfig<AssetClass> = {
  */
 export function AssetMixPanel({ snapshot }: { snapshot: Snapshot }) {
   const res = useApi<TargetsResponse>("/targets");
-  return <MixPanel config={ASSET_MIX} values={valueByClass(snapshot)} saved={res.data?.targets ?? null} ready={!!res.data} onSaved={(t) => res.update(() => ({ targets: t }))} />;
+  return (
+    <MixPanel
+      config={ASSET_MIX}
+      values={valueByClass(snapshot)}
+      saved={res.data?.targets ?? null}
+      ready={!!res.data}
+      onSaved={(t) => res.update(() => ({ targets: t }))}
+    />
+  );
 }
 
 /**
@@ -143,11 +151,22 @@ export function MixPanel<K extends string>({
           {c.keys
             .filter((k) => values[k] > 0)
             .map((k) => (
-              <span key={k} className={c.color(k)} style={{ width: `${((values[k] / total) * 100).toFixed(2)}%` }} title={`${c.labels[k]}: ${fmtNum((values[k] / total) * 100, 1)}%`} />
+              <span
+                key={k}
+                className={c.color(k)}
+                style={{ width: `${((values[k] / total) * 100).toFixed(2)}%` }}
+                title={`${c.labels[k]}: ${fmtNum((values[k] / total) * 100, 1)}%`}
+              />
             ))}
         </div>
         {ticks.map((t) => (
-          <i key={t.key} className="mix-target" style={{ left: `${t.at.toFixed(2)}%` }} title={`${c.labels[t.key]} target ends at ${fmtNum(t.at, 1)}%`} data-testid={`${c.ids.tick}-${t.key}`} />
+          <i
+            key={t.key}
+            className="mix-target"
+            style={{ left: `${t.at.toFixed(2)}%` }}
+            title={`${c.labels[t.key]} target ends at ${fmtNum(t.at, 1)}%`}
+            data-testid={`${c.ids.tick}-${t.key}`}
+          />
         ))}
       </div>
       <div className="mix-foot">
@@ -155,7 +174,12 @@ export function MixPanel<K extends string>({
           {shown.map((k) => {
             const row = rows?.find((r) => r.key === k);
             return (
-              <li key={k} className={c.legendRight.includes(k) ? "mix-right" : "mix-left"} data-testid={`${p}-${k}`} title={fmtPln(values[k])}>
+              <li
+                key={k}
+                className={c.legendRight.includes(k) ? "mix-right" : "mix-left"}
+                data-testid={`${p}-${k}`}
+                title={fmtPln(values[k])}
+              >
                 <span className="mix-name">
                   <i className={`mix-dot ${c.color(k)}`} aria-hidden /> {c.labels[k]}
                 </span>
@@ -165,7 +189,11 @@ export function MixPanel<K extends string>({
                     <span className="muted" data-testid={`${p}-${k}-target`}>
                       of {pct(row.target)}
                     </span>
-                    <span className={row.status === "WITHIN" ? "muted" : "neg"} data-testid={`${p}-${k}-diff`} title={`${row.status === "WITHIN" ? "within" : "outside"} the ± ${fmtNum(saved.bands[k], 1)} pp band`}>
+                    <span
+                      className={row.status === "WITHIN" ? "muted" : "neg"}
+                      data-testid={`${p}-${k}-diff`}
+                      title={`${row.status === "WITHIN" ? "within" : "outside"} the ± ${fmtNum(saved.bands[k], 1)} pp band`}
+                    >
                       {signedPp(row.diff)}
                     </span>
                   </>
@@ -180,14 +208,25 @@ export function MixPanel<K extends string>({
             {(saved || actions) && (
               <span className="mix-actions-left">
                 {saved && (
-                  <button type="button" className="link" aria-expanded={open} onClick={toggle} data-testid={`${c.ids.targets}-rebalance`}>
+                  <button
+                    type="button"
+                    className="link"
+                    aria-expanded={open}
+                    onClick={toggle}
+                    data-testid={`${c.ids.targets}-rebalance`}
+                  >
                     Rebalance {open ? "▾" : "▸"}
                   </button>
                 )}
                 {actions}
               </span>
             )}
-            <button type="button" className="link" onClick={() => setEditing(true)} data-testid={`${c.ids.targets}-edit`}>
+            <button
+              type="button"
+              className="link"
+              onClick={() => setEditing(true)}
+              data-testid={`${c.ids.targets}-edit`}
+            >
               {saved ? "Edit targets" : "Set targets"}
             </button>
           </div>
@@ -211,7 +250,15 @@ export function MixPanel<K extends string>({
 }
 
 /** The calculator: the switch, the amount (new money), and per key the trade and the share after it. */
-function Rebalance<K extends string>({ config: c, values, saved }: { config: MixConfig<K>; values: Record<K, number>; saved: KeyTargets<K> }) {
+function Rebalance<K extends string>({
+  config: c,
+  values,
+  saved,
+}: {
+  config: MixConfig<K>;
+  values: Record<K, number>;
+  saved: KeyTargets<K>;
+}) {
   const [mode, setMode] = useState<RebalanceMode>("NEW_MONEY");
   const [amount, setAmount] = useState("");
   const narrow = useNarrow();
@@ -226,14 +273,30 @@ function Rebalance<K extends string>({ config: c, values, saved }: { config: Mix
         {/* biome-ignore lint/a11y/useSemanticElements: a segmented control; a <fieldset> would bring its own box and legend */}
         <span className="segmented" role="group" aria-label="Calculator" data-testid={`${t}-mode`}>
           {(["NEW_MONEY", "SELL_AND_BUY"] as const).map((m) => (
-            <button key={m} type="button" className={m === mode ? "active" : ""} aria-pressed={m === mode} onClick={() => setMode(m)}>
+            <button
+              key={m}
+              type="button"
+              className={m === mode ? "active" : ""}
+              aria-pressed={m === mode}
+              onClick={() => setMode(m)}
+            >
               {m === "NEW_MONEY" ? "New money" : "Sell and buy"}
             </button>
           ))}
         </span>
         {mode === "NEW_MONEY" && (
-          <label className="targets-amount" title={`The money to put in: split across the ${c.plural} below target, nothing sold`}>
-            <input inputMode="decimal" placeholder="amount" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="New money" data-testid={`${t}-amount`} />
+          <label
+            className="targets-amount"
+            title={`The money to put in: split across the ${c.plural} below target, nothing sold`}
+          >
+            <input
+              inputMode="decimal"
+              placeholder="amount"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              aria-label="New money"
+              data-testid={`${t}-amount`}
+            />
             <span className="muted">zł</span>
           </label>
         )}
@@ -258,7 +321,11 @@ function Rebalance<K extends string>({ config: c, values, saved }: { config: Mix
               </td>
               {!narrow && <td className="muted">{fmtPln(r.value)}</td>}
               <td className={r.trade > 0 ? "pos" : r.trade < 0 ? "neg" : "muted"} data-testid={`${t}-${r.key}-trade`}>
-                {!showTrades || Math.abs(r.trade) < 0.5 ? "–" : narrow ? `${sign(r.trade)}${fmtNum(Math.abs(r.trade), 0)}` : `${r.trade > 0 ? "buy" : "sell"} ${fmtPln(Math.abs(r.trade))}`}
+                {!showTrades || Math.abs(r.trade) < 0.5
+                  ? "–"
+                  : narrow
+                    ? `${sign(r.trade)}${fmtNum(Math.abs(r.trade), 0)}`
+                    : `${r.trade > 0 ? "buy" : "sell"} ${fmtPln(Math.abs(r.trade))}`}
               </td>
               <td data-testid={`${t}-${r.key}-after`}>
                 {showTrades ? `${fmtNum(r.after, 1)}%` : "–"}
@@ -268,15 +335,38 @@ function Rebalance<K extends string>({ config: c, values, saved }: { config: Mix
           ))}
         </tbody>
       </table>
-      {mode === "NEW_MONEY" && !showTrades && <p className="muted hint">Type the amount you're putting in: it goes to the {c.plural} furthest below their target first, nothing is sold.</p>}
-      {mode === "SELL_AND_BUY" && <p className="muted hint">Every {c.noun.toLowerCase()} to its target; the sales pay for the buys. Before tax and commission.</p>}
+      {mode === "NEW_MONEY" && !showTrades && (
+        <p className="muted hint">
+          Type the amount you're putting in: it goes to the {c.plural} furthest below their target first, nothing is
+          sold.
+        </p>
+      )}
+      {mode === "SELL_AND_BUY" && (
+        <p className="muted hint">
+          Every {c.noun.toLowerCase()} to its target; the sales pay for the buys. Before tax and commission.
+        </p>
+      )}
     </div>
   );
 }
 
 /** Setting the targets (adding up to 100%) and the bands, in the panel. */
-function TargetsForm<K extends string>({ config: c, saved, onDone }: { config: MixConfig<K>; saved: KeyTargets<K> | null; onDone: (t: KeyTargets<K> | null) => void }) {
-  const draftOf = (s: KeyTargets<K> | null): Draft<K> => Object.fromEntries(c.keys.map((k) => [k, { target: s ? numText(s.targets[k]) : "", band: numText(s ? s.bands[k] : c.defaultBand(k)) }])) as Draft<K>;
+function TargetsForm<K extends string>({
+  config: c,
+  saved,
+  onDone,
+}: {
+  config: MixConfig<K>;
+  saved: KeyTargets<K> | null;
+  onDone: (t: KeyTargets<K> | null) => void;
+}) {
+  const draftOf = (s: KeyTargets<K> | null): Draft<K> =>
+    Object.fromEntries(
+      c.keys.map((k) => [
+        k,
+        { target: s ? numText(s.targets[k]) : "", band: numText(s ? s.bands[k] : c.defaultBand(k)) },
+      ]),
+    ) as Draft<K>;
   const [draft, setDraft] = useState<Draft<K>>(() => draftOf(saved));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -299,12 +389,23 @@ function TargetsForm<K extends string>({ config: c, saved, onDone }: { config: M
   };
   const save = () => {
     const parsed = c.keys.map((k) => [k, parseNum(draft[k].target) ?? 0, parseNum(draft[k].band) ?? 0] as const);
-    if (parsed.some(([, tv, b]) => Number.isNaN(tv) || Number.isNaN(b) || tv < 0 || b < 0)) return setError("Targets and bands need numbers of 0 or more.");
-    void send({ targets: Object.fromEntries(parsed.map(([k, tv]) => [k, tv])), bands: Object.fromEntries(parsed.map(([k, , b]) => [k, b])) });
+    if (parsed.some(([, tv, b]) => Number.isNaN(tv) || Number.isNaN(b) || tv < 0 || b < 0))
+      return setError("Targets and bands need numbers of 0 or more.");
+    void send({
+      targets: Object.fromEntries(parsed.map(([k, tv]) => [k, tv])),
+      bands: Object.fromEntries(parsed.map(([k, , b]) => [k, b])),
+    });
   };
   const cell = (k: K, f: "target" | "band", label: string) => (
     <span className="with-unit">
-      <input inputMode="decimal" value={draft[k][f]} placeholder="0" aria-label={`${c.labels[k]} ${label}`} onChange={(e) => setDraft({ ...draft, [k]: { ...draft[k], [f]: e.target.value } })} data-testid={`${t}-${k}-${f}`} />
+      <input
+        inputMode="decimal"
+        value={draft[k][f]}
+        placeholder="0"
+        aria-label={`${c.labels[k]} ${label}`}
+        onChange={(e) => setDraft({ ...draft, [k]: { ...draft[k], [f]: e.target.value } })}
+        data-testid={`${t}-${k}-${f}`}
+      />
       <span className="muted">{f === "target" ? "%" : "pp"}</span>
     </span>
   );
@@ -321,7 +422,9 @@ function TargetsForm<K extends string>({ config: c, saved, onDone }: { config: M
             <tr>
               <th>{c.noun}</th>
               <th>Target</th>
-              <th title={`How far a ${c.noun.toLowerCase()} may drift from its target before it counts as off target`}>± Band</th>
+              <th title={`How far a ${c.noun.toLowerCase()} may drift from its target before it counts as off target`}>
+                ± Band
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -349,11 +452,23 @@ function TargetsForm<K extends string>({ config: c, saved, onDone }: { config: M
             {pending && <span className="spinner" aria-hidden />}
             Save
           </button>
-          <button type="button" className="link" disabled={pending} onClick={() => onDone(saved)} data-testid={`${t}-cancel`}>
+          <button
+            type="button"
+            className="link"
+            disabled={pending}
+            onClick={() => onDone(saved)}
+            data-testid={`${t}-cancel`}
+          >
             Cancel
           </button>
           {saved && (
-            <button type="button" className="link" disabled={pending} onClick={() => void send({ reset: true })} data-testid={`${t}-remove`}>
+            <button
+              type="button"
+              className="link"
+              disabled={pending}
+              onClick={() => void send({ reset: true })}
+              data-testid={`${t}-remove`}
+            >
               Remove targets
             </button>
           )}

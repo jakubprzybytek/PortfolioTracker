@@ -9,14 +9,20 @@ import { Resource } from "sst";
 
 function resources() {
   try {
-    return { files: Resource.Files.name, site: Resource.Router.url, user: Resource.TestUser, password: Resource.TestUserPassword.value };
+    return {
+      files: Resource.Files.name,
+      site: Resource.Router.url,
+      user: Resource.TestUser,
+      password: Resource.TestUserPassword.value,
+    };
   } catch (err) {
     throw new Error(`Run the tests inside "npx sst shell --stage <stage> -- …" (${(err as Error).message})`);
   }
 }
 
 // The tests seed the stage with sample data (uploaded straight to its bucket): never on prod.
-if (Resource.App.stage === "prod") throw new Error("The integration tests seed sample data: they must not run against prod");
+if (Resource.App.stage === "prod")
+  throw new Error("The integration tests seed sample data: they must not run against prod");
 
 const res = resources();
 export const outputs = { files: res.files };
@@ -26,8 +32,15 @@ export const API = (process.env["API_URL"] ?? `${res.site.replace(/\/$/, "")}/ap
 async function login(): Promise<string> {
   const r = await fetch("https://cognito-idp.eu-west-1.amazonaws.com/", {
     method: "POST",
-    headers: { "Content-Type": "application/x-amz-json-1.1", "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth" },
-    body: JSON.stringify({ AuthFlow: "USER_PASSWORD_AUTH", ClientId: res.user.clientId, AuthParameters: { USERNAME: res.user.email, PASSWORD: res.password } }),
+    headers: {
+      "Content-Type": "application/x-amz-json-1.1",
+      "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth",
+    },
+    body: JSON.stringify({
+      AuthFlow: "USER_PASSWORD_AUTH",
+      ClientId: res.user.clientId,
+      AuthParameters: { USERNAME: res.user.email, PASSWORD: res.password },
+    }),
   });
   const body = (await r.json()) as { AuthenticationResult?: { AccessToken: string }; message?: string };
   if (!r.ok || !body.AuthenticationResult) throw new Error(`Test user login failed: ${body.message ?? r.status}`);
@@ -41,7 +54,10 @@ const bearer = () => {
 };
 
 /** GET with the test user's token; `{ auth: false }` sends none; `headers` adds others (the response's come back too). */
-export async function get<T = unknown>(path: string, opts: { auth?: boolean; token?: string; headers?: Record<string, string> } = {}): Promise<{ status: number; body: T; headers: Headers }> {
+export async function get<T = unknown>(
+  path: string,
+  opts: { auth?: boolean; token?: string; headers?: Record<string, string> } = {},
+): Promise<{ status: number; body: T; headers: Headers }> {
   const headers: Record<string, string> = { ...opts.headers };
   if (opts.token) headers["Authorization"] = `Bearer ${opts.token}`;
   else if (opts.auth !== false) headers["Authorization"] = `Bearer ${await bearer()}`;
@@ -57,7 +73,12 @@ export async function get<T = unknown>(path: string, opts: { auth?: boolean; tok
 }
 
 /** A write request (POST/PUT/DELETE) with a JSON body (`raw`: this text as the body instead), logged in as the test user. */
-export async function send<T = unknown>(method: "POST" | "PUT" | "DELETE", path: string, body?: unknown, opts: { raw?: string } = {}): Promise<{ status: number; body: T }> {
+export async function send<T = unknown>(
+  method: "POST" | "PUT" | "DELETE",
+  path: string,
+  body?: unknown,
+  opts: { raw?: string } = {},
+): Promise<{ status: number; body: T }> {
   const headers: Record<string, string> = { Authorization: `Bearer ${await bearer()}` };
   const text = opts.raw ?? (body !== undefined ? JSON.stringify(body) : undefined);
   if (text !== undefined) headers["content-type"] = "application/json";

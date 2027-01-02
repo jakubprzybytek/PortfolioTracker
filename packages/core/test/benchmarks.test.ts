@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { benchmarkAt, benchmarkInPln, benchmarkReturn, BENCHMARKS, edoValues, mixSeries } from "../src/benchmarks/benchmarks.ts";
+import {
+  BENCHMARKS,
+  benchmarkAt,
+  benchmarkInPln,
+  benchmarkReturn,
+  edoValues,
+  mixSeries,
+} from "../src/benchmarks/benchmarks.ts";
 import type { RetailTerms } from "../src/mf/retailRates.ts";
 import { cpiLevels, growthOf100 } from "../src/valuation/returns.ts";
 
@@ -28,7 +35,9 @@ describe("benchmarks", () => {
       { date: "2025-01-02", value: 42 },
       { date: "2025-01-06", value: 43 },
     ]);
-    expect(benchmarkInPln([{ date: "2025-01-02", close: 5 }], "PLN", new Map())).toEqual([{ date: "2025-01-02", value: 5 }]);
+    expect(benchmarkInPln([{ date: "2025-01-02", close: 5 }], "PLN", new Map())).toEqual([
+      { date: "2025-01-02", value: 5 },
+    ]);
   });
 
   it("values a day at the latest close on or before it; returns over a period", () => {
@@ -51,14 +60,23 @@ describe("growthOf100 with benchmarks", () => {
     { date: "2025-07-31", total: 1000, netDeposits: 1000 },
     { date: "2026-01-31", total: 1000, netDeposits: 1000 },
   ];
-  const levels = cpiLevels([], [
-    { month: "2025-01", wr: 0 },
-    { month: "2025-02", wr: 0 },
-  ]);
+  const levels = cpiLevels(
+    [],
+    [
+      { month: "2025-01", wr: 0 },
+      { month: "2025-02", wr: 0 },
+    ],
+  );
 
   it("rebases each benchmark to 100 on the first day", () => {
     const g = growthOf100(points, levels, [
-      { id: "A", points: [{ date: "2025-01-30", value: 50 }, { date: "2025-07-31", value: 60 }] },
+      {
+        id: "A",
+        points: [
+          { date: "2025-01-30", value: 50 },
+          { date: "2025-07-31", value: 60 },
+        ],
+      },
       { id: "LATE", points: [{ date: "2025-03-01", value: 1 }] }, // starts after the first day: no line
     ]);
     expect(g.map((p) => p.bench["A"])).toEqual([100, 120, 120]);
@@ -85,7 +103,12 @@ describe("the 40/60 mix", () => {
       { date: "2025-01-02", value: 100 },
       { date: "2025-01-03", value: 102 }, // +2%
     ];
-    expect(mixSeries([{ weight: 0.4, points: a }, { weight: 0.6, points: b }])).toEqual([
+    expect(
+      mixSeries([
+        { weight: 0.4, points: a },
+        { weight: 0.6, points: b },
+      ]),
+    ).toEqual([
       { date: "2025-01-02", value: 100 },
       { date: "2025-01-03", value: 101.2 }, // 0.4 × 0% + 0.6 × 2%
     ]);
@@ -93,7 +116,15 @@ describe("the 40/60 mix", () => {
   });
 
   it("values an EDO bond bought on the start day from the series' published rates", () => {
-    const terms = { series: "EDO0135", kind: "EDO", termMonths: 120, periodMonths: 12, capitalises: true, margin: 0.02, rates: [0.0655, 0.045, null] } as unknown as RetailTerms;
+    const terms = {
+      series: "EDO0135",
+      kind: "EDO",
+      termMonths: 120,
+      periodMonths: 12,
+      capitalises: true,
+      margin: 0.02,
+      rates: [0.0655, 0.045, null],
+    } as unknown as RetailTerms;
     const v = edoValues(terms, "2025-01-20", ["2025-01-10", "2025-01-20", "2026-01-20", "2027-01-20"]);
     expect(v.map((p) => p.date)).toEqual(["2025-01-20", "2026-01-20", "2027-01-20"]); // nothing before it's bought
     expect(v.map((p) => p.value)).toEqual([100, 106.55, 111.34]); // 6.55%, then 4.5% on 106.55

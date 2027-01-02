@@ -1,8 +1,14 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { parseMfCalculator, type MfCalculatorData } from "../src/mf/calculator.ts";
-import { indexRatioAt, referenceIndexAt, referenceIndexCoverageEnd, toReferenceIndex, type ReferenceIndex } from "../src/bonds/izIndex.ts";
-import { valueBond, dirtyValue } from "../src/bonds/accrued.ts";
+import { dirtyValue, valueBond } from "../src/bonds/accrued.ts";
+import {
+  indexRatioAt,
+  type ReferenceIndex,
+  referenceIndexAt,
+  referenceIndexCoverageEnd,
+  toReferenceIndex,
+} from "../src/bonds/izIndex.ts";
 import type { BondTerms } from "../src/bonds/terms.ts";
+import { type MfCalculatorData, parseMfCalculator } from "../src/mf/calculator.ts";
 import { FIXTURES, fixture } from "./fixtures.ts";
 
 // Published by the Ministry of Finance at gov.pl/web/finanse/wspolczynniki-indeksacji2 (read 2026-10-10).
@@ -43,8 +49,20 @@ describe("MF calculator import", () => {
     expect(ds.periods).toHaveLength(11);
     expect(ds.periods[4]).toEqual({ start: "2025-04-25", end: "2026-04-25", paymentDate: "2026-04-27", amount: 17.5 });
 
-    expect(iz0836).toMatchObject({ isin: "PL0000117024", couponType: "INDEXED", couponRate: 0.02, baseRef: 194.28509, issueDate: "2023-08-25", maturity: "2036-08-25" });
-    expect(iz0836.periods[0]).toEqual({ start: "2023-08-25", end: "2024-08-25", paymentDate: "2024-08-26", amount: 20.54 });
+    expect(iz0836).toMatchObject({
+      isin: "PL0000117024",
+      couponType: "INDEXED",
+      couponRate: 0.02,
+      baseRef: 194.28509,
+      issueDate: "2023-08-25",
+      maturity: "2036-08-25",
+    });
+    expect(iz0836.periods[0]).toEqual({
+      start: "2023-08-25",
+      end: "2024-08-25",
+      paymentDate: "2024-08-26",
+      amount: 20.54,
+    });
     expect(iz0836.periods.at(-1)!.end).toBe("2036-08-25");
   });
 });

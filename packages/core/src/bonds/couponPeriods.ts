@@ -5,15 +5,18 @@
 
 import { z } from "zod";
 import { addDays, daysBetween, type IsoDate } from "../dates.ts";
-import { isCalendarDate } from "../transactions/manual.ts";
 import type { CouponPeriodItem, CouponSource, TransactionItem } from "../db/items.ts";
 import { settlementDate } from "../settlement.ts";
-import { round2 } from "./izIndex.ts";
 import { isTaxFreeAccount } from "../tax/taxMode.ts";
+import { isCalendarDate } from "../transactions/manual.ts";
+import { round2 } from "./izIndex.ts";
 
 export type InterestPeriod = Omit<CouponPeriodItem, "PK" | "SK" | "updatedAt">;
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isCalendarDate, "not a calendar date");
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(isCalendarDate, "not a calendar date");
 const source = z.enum(["manual", "obligacje.pl", "coupons"]);
 
 /** A period as in the backup file (imports/coupons/) and as sent by the app; dates must fit together. */
@@ -31,9 +34,18 @@ export const CouponPeriodInput = z
     otherRate: z.object({ rate: z.number(), source, seenAt: z.string() }).optional(),
   })
   .refine((p) => p.start < p.end, { message: "the period must end after it starts", path: ["end"] })
-  .refine((p) => p.paymentDate >= p.end, { message: "the coupon is paid on or after the period's end", path: ["paymentDate"] })
-  .refine((p) => !p.recordDate || (p.recordDate > p.start && p.recordDate <= p.paymentDate), { message: "the record day lies within the period, before the payment", path: ["recordDate"] })
-  .refine((p) => p.rate === undefined || p.rateSource !== undefined, { message: "a rate needs its source", path: ["rateSource"] });
+  .refine((p) => p.paymentDate >= p.end, {
+    message: "the coupon is paid on or after the period's end",
+    path: ["paymentDate"],
+  })
+  .refine((p) => !p.recordDate || (p.recordDate > p.start && p.recordDate <= p.paymentDate), {
+    message: "the record day lies within the period, before the payment",
+    path: ["recordDate"],
+  })
+  .refine((p) => p.rate === undefined || p.rateSource !== undefined, {
+    message: "a rate needs its source",
+    path: ["rateSource"],
+  });
 
 export function parseCouponPeriods(json: string): InterestPeriod[] {
   return z.array(CouponPeriodInput).parse(JSON.parse(json));
@@ -48,8 +60,10 @@ const PAYMENT_GRACE_DAYS = 10;
 const interest = (nominal: number, rate: number, days: number) => round2((nominal * rate * days) / 365);
 
 /** The whole coupon of a period per bond (undefined without a rate). */
-export const couponPerBond = (nominal: number, p: Pick<InterestPeriod, "start" | "end" | "rate">): number | undefined =>
-  p.rate === undefined ? undefined : interest(nominal, p.rate, daysBetween(p.start, p.end));
+export const couponPerBond = (
+  nominal: number,
+  p: Pick<InterestPeriod, "start" | "end" | "rate">,
+): number | undefined => (p.rate === undefined ? undefined : interest(nominal, p.rate, daysBetween(p.start, p.end)));
 
 export interface CorporateAccrued {
   /** Total accrued interest of the position (null: a period has no rate, or there are no periods). */
@@ -90,12 +104,16 @@ export function corporateAccrued(
   const current = i >= 0 ? sorted[i]! : undefined;
   if (current) {
     if (current.rate === undefined) missingFrom ??= current.start;
-    else if (current.recordDate && settle >= current.recordDate) total += couponPerBond(nominal, current)! * Math.min(quantity, heldOn(current.recordDate));
+    else if (current.recordDate && settle >= current.recordDate)
+      total += couponPerBond(nominal, current)! * Math.min(quantity, heldOn(current.recordDate));
     else total += interest(nominal, current.rate, daysBetween(current.start, settle)) * quantity;
   }
   if (missingFrom !== undefined) return { total: null, missingFrom };
   const previous = i > 0 ? (sorted[i - 1]!.rate ?? null) : null;
-  return { total: round2(total), ...(current?.rate !== undefined ? { rate: { current: current.rate, previous } } : {}) };
+  return {
+    total: round2(total),
+    ...(current?.rate !== undefined ? { rate: { current: current.rate, previous } } : {}),
+  };
 }
 
 /**
@@ -152,13 +170,20 @@ export interface PeriodCoupons {
  * Matches the coupons received for one bond (all accounts) to its periods: each to the latest period paid on or before
  * its date (within a few days), and works out the rate each implies. Coupons that fit no period are returned apart.
  */
-export function couponChecks(periods: InterestPeriod[], nominal: number, transactions: TransactionItem[], isin: string): { periods: PeriodCoupons[]; unmatched: TransactionItem[] } {
+export function couponChecks(
+  periods: InterestPeriod[],
+  nominal: number,
+  transactions: TransactionItem[],
+  isin: string,
+): { periods: PeriodCoupons[]; unmatched: TransactionItem[] } {
   const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
   const out = new Map<IsoDate, PeriodCoupons>();
   const unmatched: TransactionItem[] = [];
   for (const t of transactions) {
     if (t.type !== "COUPON" || t.isin !== isin) continue;
-    const p = [...sorted].reverse().find((p) => p.paymentDate <= t.date && t.date <= addDays(p.paymentDate, PAYMENT_GRACE_DAYS));
+    const p = [...sorted]
+      .reverse()
+      .find((p) => p.paymentDate <= t.date && t.date <= addDays(p.paymentDate, PAYMENT_GRACE_DAYS));
     const quantity = p ? quantityHeld(transactions, t.account, isin, p.recordDate ?? addDays(p.end, -1)) : 0;
     if (!p || quantity <= 0) {
       unmatched.push(t);
@@ -174,7 +199,15 @@ export function couponChecks(periods: InterestPeriod[], nominal: number, transac
     // assumed tax adds its own rounding).
     const slack = taxAssumed ? 0.01 : 0.005;
     const rateAt = (amount: number) => Number(((amount * 365) / (nominal * days)).toFixed(6));
-    const check: CouponCheck = { account: t.account, date: t.date, amount: t.amount, gross, taxAssumed, quantity, rateRange: [rateAt(perBond - slack), rateAt(perBond + slack)] };
+    const check: CouponCheck = {
+      account: t.account,
+      date: t.date,
+      amount: t.amount,
+      gross,
+      taxAssumed,
+      quantity,
+      rateRange: [rateAt(perBond - slack), rateAt(perBond + slack)],
+    };
     const coupon = couponPerBond(nominal, p);
     if (coupon !== undefined) {
       check.expected = round2(coupon * quantity);
@@ -211,7 +244,13 @@ export interface PublishedTerms {
  * from the period before (the site can show the old rate for a few days after a new period starts).
  * Returns the periods to write and the first day whose rate changed (a revaluation starts there).
  */
-export function mergePublishedTerms(isin: string, stored: InterestPeriod[], terms: PublishedTerms, today: IsoDate, now: string): { put: InterestPeriod[]; ratesFrom?: IsoDate } {
+export function mergePublishedTerms(
+  isin: string,
+  stored: InterestPeriod[],
+  terms: PublishedTerms,
+  today: IsoDate,
+  now: string,
+): { put: InterestPeriod[]; ratesFrom?: IsoDate } {
   const byStart = new Map(stored.map((p) => [p.start, { ...p }]));
   const changed = new Set<IsoDate>();
   let ratesFrom: IsoDate | undefined;
@@ -245,7 +284,14 @@ export function mergePublishedTerms(isin: string, stored: InterestPeriod[], term
     }
     const overlaps = [...byStart.values()].some((p) => p.start < t.end && t.start < p.end);
     if (overlaps) continue;
-    byStart.set(t.start, { isin, start: t.start, end: t.end, ...(t.recordDate ? { recordDate: t.recordDate } : {}), paymentDate: t.paymentDate, datesSource: source });
+    byStart.set(t.start, {
+      isin,
+      start: t.start,
+      end: t.end,
+      ...(t.recordDate ? { recordDate: t.recordDate } : {}),
+      paymentDate: t.paymentDate,
+      datesSource: source,
+    });
     changed.add(t.start);
   }
 
@@ -256,7 +302,10 @@ export function mergePublishedTerms(isin: string, stored: InterestPeriod[], term
     const current = all[i];
     if (current) {
       const previous = i > 0 ? all[i - 1]!.rate : undefined;
-      const settled = daysBetween(current.start, today) >= 7 || previous === undefined || Math.abs(previous - terms.currentRate) > 1e-7;
+      const settled =
+        daysBetween(current.start, today) >= 7 ||
+        previous === undefined ||
+        Math.abs(previous - terms.currentRate) > 1e-7;
       if (settled) setRate(current, terms.currentRate);
     }
   }

@@ -12,11 +12,18 @@
 // Each instrument is only changed if its venue is still the one read.
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
-import { BatchWriteCommand, DynamoDBDocumentClient, QueryCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import {
+  BatchWriteCommand,
+  DynamoDBDocumentClient,
+  QueryCommand,
+  ScanCommand,
+  UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
 import { FOREIGN_MIX_VENUE, type InstrumentItem, type PriceItem } from "@portfolio/core";
 
 const [market, backfill, flag] = process.argv.slice(2);
-if (!market || !backfill) throw new Error("Usage: node scripts/foreign-mix-migrate.ts <market table> <backfill function> [--write]");
+if (!market || !backfill)
+  throw new Error("Usage: node scripts/foreign-mix-migrate.ts <market table> <backfill function> [--write]");
 const write = flag === "--write";
 const doc = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const lambda = new LambdaClient({});
@@ -37,7 +44,12 @@ async function prices(isin: string, venue: string): Promise<PriceItem[]> {
   let start: Record<string, unknown> | undefined;
   do {
     const res = await doc.send(
-      new QueryCommand({ TableName: market, KeyConditionExpression: "PK = :pk AND begins_with(SK, :px)", ExpressionAttributeValues: { ":pk": `INST#${isin}`, ":px": `PX#${venue}#` }, ExclusiveStartKey: start }),
+      new QueryCommand({
+        TableName: market,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :px)",
+        ExpressionAttributeValues: { ":pk": `INST#${isin}`, ":px": `PX#${venue}#` },
+        ExclusiveStartKey: start,
+      }),
     );
     out.push(...((res.Items ?? []) as PriceItem[]));
     start = res.LastEvaluatedKey;
@@ -56,7 +68,12 @@ async function batch(requests: Record<string, unknown>[]) {
 }
 
 const bonds = (
-  await scanAll<InstrumentItem>({ TableName: market, FilterExpression: "begins_with(PK, :p) AND SK = :m AND #t = :b", ExpressionAttributeNames: { "#t": "type" }, ExpressionAttributeValues: { ":p": "INST#", ":m": "META", ":b": "BOND_IBKR" } })
+  await scanAll<InstrumentItem>({
+    TableName: market,
+    FilterExpression: "begins_with(PK, :p) AND SK = :m AND #t = :b",
+    ExpressionAttributeNames: { "#t": "type" },
+    ExpressionAttributeValues: { ":p": "INST#", ":m": "META", ":b": "BOND_IBKR" },
+  })
 ).filter((i) => i.active && (i.venue === "XSTU" || i.venue === "IBKR"));
 
 if (bonds.length === 0) console.log("No active foreign bond on XSTU or IBKR: nothing to do.");
@@ -79,10 +96,21 @@ for (const inst of bonds) {
       Key: { PK: inst.PK, SK: "META" },
       UpdateExpression: "SET venue = :v, sourceIds = :s, updatedAt = :u",
       ConditionExpression: "venue = :old",
-      ExpressionAttributeValues: { ":v": FOREIGN_MIX_VENUE, ":s": sourceIds, ":u": new Date().toISOString(), ":old": inst.venue },
+      ExpressionAttributeValues: {
+        ":v": FOREIGN_MIX_VENUE,
+        ":s": sourceIds,
+        ":u": new Date().toISOString(),
+        ":old": inst.venue,
+      },
     }),
   );
-  await lambda.send(new InvokeCommand({ FunctionName: backfill, InvocationType: "Event", Payload: new TextEncoder().encode(JSON.stringify({ isin: inst.isin })) }));
+  await lambda.send(
+    new InvokeCommand({
+      FunctionName: backfill,
+      InvocationType: "Event",
+      Payload: new TextEncoder().encode(JSON.stringify({ isin: inst.isin })),
+    }),
+  );
   console.log(`  written; backfill started`);
 }
 if (!write && bonds.length) console.log("Dry run: add --write to apply.");

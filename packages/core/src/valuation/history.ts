@@ -19,10 +19,12 @@ const CLASS_OF_TYPE: Record<string, AssetClass> = {
 };
 
 /** The rule: by type; an ETF holding bonds ("… Corporate Bond UCITS ETF") counts as bonds, other ETFs as shares. */
-export const defaultAssetClass = (i: { type: string; name: string }): AssetClass => (i.type === "ETF" && /\bbond/i.test(i.name) ? "BONDS" : (CLASS_OF_TYPE[i.type] ?? "OTHER"));
+export const defaultAssetClass = (i: { type: string; name: string }): AssetClass =>
+  i.type === "ETF" && /\bbond/i.test(i.name) ? "BONDS" : (CLASS_OF_TYPE[i.type] ?? "OTHER");
 
 /** An instrument's or holding's class: the one set by hand (`assetClass`), or else the rule. */
-export const assetClassOf = (i: { type: string; name: string; assetClass?: AssetClass | undefined }): AssetClass => i.assetClass ?? defaultAssetClass(i);
+export const assetClassOf = (i: { type: string; name: string; assetClass?: AssetClass | undefined }): AssetClass =>
+  i.assetClass ?? defaultAssetClass(i);
 
 /** One day's value per asset class: positions of every account plus the cash of the fully tracked ones (as the totals). */
 export function valueByClass(snapshot: Pick<SnapshotItem, "holdings" | "totals">): Record<AssetClass, number> {
@@ -34,7 +36,9 @@ export function valueByClass(snapshot: Pick<SnapshotItem, "holdings" | "totals">
 }
 
 /** The day's chart point: what the history charts use of a snapshot (written by the valuation next to it). */
-export function historyPointOf(snapshot: Pick<SnapshotItem, "date" | "holdings" | "totals" | "byType">): Omit<HistoryPointItem, "PK" | "SK"> {
+export function historyPointOf(
+  snapshot: Pick<SnapshotItem, "date" | "holdings" | "totals" | "byType">,
+): Omit<HistoryPointItem, "PK" | "SK"> {
   return { date: snapshot.date, totals: snapshot.totals, byType: snapshot.byType, byClass: valueByClass(snapshot) };
 }
 
@@ -43,7 +47,10 @@ export function historyPointOf(snapshot: Pick<SnapshotItem, "date" | "holdings" 
  * in or taken out (the change of `netDeposits`) is neither a gain nor a loss. Undefined when it can't be measured
  * (nothing the day before, or a result that isn't a positive number).
  */
-export function dayFactor(prev: { total: number; netDeposits: number }, p: { total: number; netDeposits: number }): number | undefined {
+export function dayFactor(
+  prev: { total: number; netDeposits: number },
+  p: { total: number; netDeposits: number },
+): number | undefined {
   if (!(prev.total > 0)) return undefined;
   const r = (p.total - (p.netDeposits - prev.netDeposits)) / prev.total;
   return Number.isFinite(r) && r > 0 ? r : undefined;
@@ -55,7 +62,9 @@ export function dayFactor(prev: { total: number; netDeposits: number }, p: { tot
  * `netDeposits`) is neither a gain nor a loss: a withdrawal isn't a drawdown. A day's return is
  * (total − money added that day) / the day before's total. The best so far counts from the first point given.
  */
-export function drawdowns(points: { date: string; total: number; netDeposits: number }[]): { date: string; drawdown: number }[] {
+export function drawdowns(
+  points: { date: string; total: number; netDeposits: number }[],
+): { date: string; drawdown: number }[] {
   let index = 1;
   let peak = 1;
   let prev: (typeof points)[number] | undefined;
@@ -72,11 +81,15 @@ export function drawdowns(points: { date: string; total: number; netDeposits: nu
  * that time (as wide as it lasted: the chart spaces its points evenly) instead of drawing a line across (e.g. money
  * moved out of a fund category and back years later).
  */
-export function withZeroGaps<P extends { date: string; value: number; cost: number; quantity: number }>(points: P[]): { date: string; value: number; cost: number; quantity: number }[] {
+export function withZeroGaps<P extends { date: string; value: number; cost: number; quantity: number }>(
+  points: P[],
+): { date: string; value: number; cost: number; quantity: number }[] {
   const out: { date: string; value: number; cost: number; quantity: number }[] = [];
   for (const p of points) {
     const prev = out.at(-1);
-    if (prev) for (let d = addDays(prev.date, 1); d < p.date; d = addDays(d, 1)) out.push({ date: d, value: 0, cost: 0, quantity: 0 });
+    if (prev)
+      for (let d = addDays(prev.date, 1); d < p.date; d = addDays(d, 1))
+        out.push({ date: d, value: 0, cost: 0, quantity: 0 });
     out.push(p);
   }
   return out;

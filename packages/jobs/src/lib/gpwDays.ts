@@ -1,6 +1,6 @@
 // Which GPW sessions the daily job downloads (no AWS imports, so unit tests can load it).
 
-import { addDays, isSettlementDay, type IsoDate } from "@portfolio/core";
+import { addDays, type IsoDate, isSettlementDay } from "@portfolio/core";
 
 /**
  * The session days in start..end to download: any day a tracked instrument is still missing, plus `end` itself (and

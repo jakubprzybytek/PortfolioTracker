@@ -20,7 +20,8 @@ const daysBetween = (from: IsoDate, to: IsoDate) => Math.round((Date.parse(to) -
 export function tokenExpiry(day: IsoDate, expires: IsoDate = IBKR_TOKEN_EXPIRES): { note?: string; alert?: Alert } {
   const left = daysBetween(day, expires);
   if (left > WARN_DAYS[0]!) return {};
-  if (left < 0) return { note: `the IBKR token was due to expire on ${expires}: renew it, or correct the date in ibkrToken.ts` };
+  if (left < 0)
+    return { note: `the IBKR token was due to expire on ${expires}: renew it, or correct the date in ibkrToken.ts` };
   const when = left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`;
   const note = `the IBKR token expires ${when} (${expires})`;
   if (!WARN_DAYS.includes(left)) return { note };

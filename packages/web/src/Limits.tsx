@@ -1,8 +1,8 @@
 // The IKE and IKZE yearly contribution limits (core/limits, ui.md "Cash flows"): the panel in Cash flows that lists
 // and sets them per year, the Dashboard's block for the current year, and the form's "left in <year>" hint.
 
-import { useState } from "react";
 import type { KindYear, LimitKind, LimitsReport, LimitYear } from "@portfolio/core";
+import { useState } from "react";
 import { apiSend } from "./api.ts";
 import { fmtPln, parseNum, today } from "./format.ts";
 import { useApi } from "./useApi.ts";
@@ -14,7 +14,11 @@ export const useLimits = () => useApi<LimitsReport>("/limits");
 
 /** Złoty and grosze: "28 260,00 zł". */
 const zl = (v: number) => fmtPln(v);
-const grosze = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" } as unknown as Intl.NumberFormatOptions);
+const grosze = new Intl.NumberFormat("pl-PL", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  useGrouping: "always",
+} as unknown as Intl.NumberFormatOptions);
 /** "28 260,00" (no currency, before "of … zł"). */
 const amt = (v: number) => grosze.format(v);
 
@@ -57,14 +61,18 @@ function KindCell({ kind, year, k }: { kind: LimitKind; year: number; k: KindYea
 
 /** A year's two limits being typed: the fields' values, Save (both empty removes the year's limits) and its error. */
 function useLimitEdit(year: number, row: LimitYear | undefined, onDone: (saved: LimitsReport | null) => void) {
-  const [values, setValues] = useState<Record<LimitKind, string>>({ IKE: row?.IKE.limit?.toString().replace(".", ",") ?? "", IKZE: row?.IKZE.limit?.toString().replace(".", ",") ?? "" });
+  const [values, setValues] = useState<Record<LimitKind, string>>({
+    IKE: row?.IKE.limit?.toString().replace(".", ",") ?? "",
+    IKZE: row?.IKZE.limit?.toString().replace(".", ",") ?? "",
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
     const body: Partial<Record<LimitKind, number | null>> = {};
     for (const k of KINDS) {
       const v = values[k].trim() ? parseNum(values[k]) : null;
-      if (v !== null && (v === undefined || !Number.isFinite(v) || v <= 0)) return setError(`${k}: a positive amount in złoty, or empty`);
+      if (v !== null && (v === undefined || !Number.isFinite(v) || v <= 0))
+        return setError(`${k}: a positive amount in złoty, or empty`);
       body[k] = v ?? null;
     }
     setBusy(true);
@@ -151,13 +159,22 @@ export function LimitsPanel() {
   const d = limits.data;
   const thisYear = Number(today().slice(0, 4));
   const listed = new Set(d?.years.map((y) => y.year));
-  const rows: { year: number; row?: LimitYear }[] = [...(editing !== null && !listed.has(editing) ? [{ year: editing }] : []), ...(d?.years.map((row) => ({ year: row.year, row })) ?? [])];
+  const rows: { year: number; row?: LimitYear }[] = [
+    ...(editing !== null && !listed.has(editing) ? [{ year: editing }] : []),
+    ...(d?.years.map((row) => ({ year: row.year, row })) ?? []),
+  ];
   const done = (saved: LimitsReport | null) => {
     if (saved) limits.update(() => saved);
     setEditing(null);
   };
   const editButton = (year: number, row: LimitYear) => (
-    <button type="button" className="link" onClick={() => setEditing(year)} disabled={editing !== null} data-testid="limit-edit-button">
+    <button
+      type="button"
+      className="link"
+      onClick={() => setEditing(year)}
+      disabled={editing !== null}
+      data-testid="limit-edit-button"
+    >
       {row.IKE.limit === undefined && row.IKZE.limit === undefined ? "Set" : "Edit"}
     </button>
   );
@@ -165,8 +182,9 @@ export function LimitsPanel() {
     <section className="panel cf-limits" data-testid="limits-panel">
       <h3>IKE and IKZE limits</h3>
       <p className="muted">
-        How much may be paid in per calendar year, over all your accounts of each kind (IKE or IKZE in the account's name). Paid in = deposits − withdrawals of the year, so a
-        returned overpayment frees the limit again; deposits and withdrawals marked as a transfer from or to another IKE or IKZE don't count.
+        How much may be paid in per calendar year, over all your accounts of each kind (IKE or IKZE in the account's
+        name). Paid in = deposits − withdrawals of the year, so a returned overpayment frees the limit again; deposits
+        and withdrawals marked as a transfer from or to another IKE or IKZE don't count.
       </p>
       {limits.error && <p className="error">{limits.error}</p>}
       {!d && limits.loading && <p className="muted">Loading…</p>}
@@ -227,7 +245,12 @@ export function LimitsPanel() {
         </div>
       )}
       {d && !listed.has(thisYear + 1) && editing === null && (
-        <button type="button" className="link limit-next" onClick={() => setEditing(thisYear + 1)} data-testid="limit-next">
+        <button
+          type="button"
+          className="link limit-next"
+          onClick={() => setEditing(thisYear + 1)}
+          data-testid="limit-next"
+        >
           Set {thisYear + 1} limits
         </button>
       )}
@@ -279,17 +302,51 @@ export function LimitsSummary() {
  * The form's hint for a deposit to an IKE or IKZE: what's left of the year's limit with this deposit (the edited
  * deposit's old amount given back first), and a warning past it. Undefined when there's nothing to say.
  */
-export function limitHint(report: LimitsReport | undefined, p: { account: string; type: string; date: string; amountPln?: number; transfer: boolean; editing?: { amount: number; date: string; account: string; type: string; limitTransfer?: boolean; currency: string } }): { text: string; over: boolean } | undefined {
+export function limitHint(
+  report: LimitsReport | undefined,
+  p: {
+    account: string;
+    type: string;
+    date: string;
+    amountPln?: number;
+    transfer: boolean;
+    editing?: {
+      amount: number;
+      date: string;
+      account: string;
+      type: string;
+      limitTransfer?: boolean;
+      currency: string;
+    };
+  },
+): { text: string; over: boolean } | undefined {
   if (!report || p.type !== "DEPOSIT" || p.transfer) return undefined;
-  const kind = KINDS.find((k) => report.accounts[k].includes(p.account)) ?? (/\bIKZE\b/i.test(p.account) ? "IKZE" : /\bIKE\b/i.test(p.account) ? "IKE" : undefined);
+  const kind =
+    KINDS.find((k) => report.accounts[k].includes(p.account)) ??
+    (/\bIKZE\b/i.test(p.account) ? "IKZE" : /\bIKE\b/i.test(p.account) ? "IKE" : undefined);
   if (!kind) return undefined;
   const year = Number(p.date.slice(0, 4));
   const k = report.years.find((y) => y.year === year)?.[kind];
   if (k?.limit === undefined) return { text: `No ${kind} limit set for ${year} (Cash flows).`, over: false };
   const e = p.editing;
-  const counted = e && !e.limitTransfer && e.currency === "PLN" && (e.type === "DEPOSIT" || e.type === "WITHDRAWAL") && e.date.slice(0, 4) === String(year) && (KINDS.find((x) => report.accounts[x].includes(e.account)) === kind) ? e.amount : 0;
+  const counted =
+    e &&
+    !e.limitTransfer &&
+    e.currency === "PLN" &&
+    (e.type === "DEPOSIT" || e.type === "WITHDRAWAL") &&
+    e.date.slice(0, 4) === String(year) &&
+    KINDS.find((x) => report.accounts[x].includes(e.account)) === kind
+      ? e.amount
+      : 0;
   const before = (k.left ?? 0) + counted;
   const after = before - (p.amountPln ?? 0);
-  if (after < 0) return { text: `Over the ${kind} ${year} limit by ${zl(-after)}: ${zl(Math.max(0, before))} was left.`, over: true };
-  return { text: `${kind} ${year}: ${zl(before)} left${p.amountPln ? `, ${zl(after)} after this deposit` : ""}.`, over: false };
+  if (after < 0)
+    return {
+      text: `Over the ${kind} ${year} limit by ${zl(-after)}: ${zl(Math.max(0, before))} was left.`,
+      over: true,
+    };
+  return {
+    text: `${kind} ${year}: ${zl(before)} left${p.amountPln ? `, ${zl(after)} after this deposit` : ""}.`,
+    over: false,
+  };
 }

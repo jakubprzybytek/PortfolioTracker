@@ -2,7 +2,7 @@
 // prices (your trades, redemption at maturity) the price moves at a constant yield, i.e. geometrically in time.
 // Exact for zero-coupon bonds held to maturity; a close approximation otherwise (short bonds, small rate moves).
 
-import { addDays, isWeekend, type IsoDate } from "../dates.ts";
+import { addDays, type IsoDate, isWeekend } from "../dates.ts";
 
 export interface PricePoint {
   date: IsoDate;
@@ -13,7 +13,9 @@ const days = (a: IsoDate, b: IsoDate) => Math.round((Date.parse(b) - Date.parse(
 
 /** One price per weekday from the first point to the last (both included), oldest first. */
 export function interpolatePricePath(points: PricePoint[]): PricePoint[] {
-  const pts = [...points].sort((a, b) => a.date.localeCompare(b.date)).filter((p, i, all) => i === 0 || p.date !== all[i - 1]!.date);
+  const pts = [...points]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .filter((p, i, all) => i === 0 || p.date !== all[i - 1]!.date);
   if (pts.length === 0) return [];
   const out: PricePoint[] = [];
   for (let i = 0; i < pts.length; i++) {

@@ -2,7 +2,16 @@
 // is one file, there's no shorter one), MSCI World from Yahoo. The first run loads the whole history; later runs
 // write only the days that are new or changed in the last fortnight.
 
-import { addDays, downloadGpwHistory, GpwInstrumentType, parseGpwHistoryXls, today, type Benchmark, type BenchmarkPriceItem, type IsoDate } from "@portfolio/core";
+import {
+  addDays,
+  type Benchmark,
+  type BenchmarkPriceItem,
+  downloadGpwHistory,
+  GpwInstrumentType,
+  type IsoDate,
+  parseGpwHistoryXls,
+  today,
+} from "@portfolio/core";
 import { archiveRaw, repo } from "./context.ts";
 import { fetchYahooDaily } from "./yahoo.ts";
 
@@ -39,8 +48,18 @@ export async function ingestBenchmark(b: Benchmark): Promise<{ written: number; 
   if (currency !== b.currency) throw new Error(`${b.label}: ${b.symbol} is in ${currency}, expected ${b.currency}`);
   const stored = latest ? await repo.queryBenchmarkPrices(b.id, from, today()) : [];
   const fetchedAt = new Date().toISOString();
-  const rows: Row[] = changedCloses(closes, stored, from).map((c) => ({ id: b.id, date: c.date, close: c.close, currency: b.currency, source: b.source, fetchedAt }));
+  const rows: Row[] = changedCloses(closes, stored, from).map((c) => ({
+    id: b.id,
+    date: c.date,
+    close: c.close,
+    currency: b.currency,
+    source: b.source,
+    fetchedAt,
+  }));
   const written = rows.length ? await repo.putBenchmarkPrices(rows) : 0;
   const last = closes.at(-1)?.date ?? "none";
-  return { written, note: `${b.label}: ${written} rows${latest ? "" : ` (history from ${closes[0]?.date ?? "–"})`}, last ${last}` };
+  return {
+    written,
+    note: `${b.label}: ${written} rows${latest ? "" : ` (history from ${closes[0]?.date ?? "–"})`}, last ${last}`,
+  };
 }

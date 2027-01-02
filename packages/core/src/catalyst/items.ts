@@ -1,16 +1,16 @@
 // Items of the Catalyst module's own table (`catalyst`, docs/catalyst.md, "Storage"). The module is separate from the
 // portfolio: nothing here refers to transactions or holdings.
 
-import type { PaymentEvent } from "./paymentEvents.ts";
-import type { IsoDate } from "../dates.ts";
 import type { InterestPeriod } from "../bonds/couponPeriods.ts";
+import type { IsoDate } from "../dates.ts";
 import type { CatalystSegment } from "../gpw/catalystDailyFile.ts";
-import type { Coupon } from "./terms.ts";
 import type { CurvePoint } from "./curve.ts";
-import type { ScreenRow } from "./screen.ts";
 import type { ExitAction, ExitSignal } from "./exits.ts";
 import type { FinancialYear } from "./financials.ts";
+import type { PaymentEvent } from "./paymentEvents.ts";
 import type { BondPremiums, PremiumIndex } from "./premiums.ts";
+import type { ScreenRow } from "./screen.ts";
+import type { Coupon } from "./terms.ts";
 
 export type CatalystBondStatus = "listed" | "suspended" | "ended";
 
@@ -64,7 +64,10 @@ export interface CatalystSessionItem {
 
 export const catalystKeys = {
   bond: (isin: string) => ({ PK: `BOND#${isin}` as const, SK: "META" as const }),
-  session: (isin: string, date: IsoDate, market: string) => ({ PK: `BOND#${isin}` as const, SK: `D#${date}#${market}` as const }),
+  session: (isin: string, date: IsoDate, market: string) => ({
+    PK: `BOND#${isin}` as const,
+    SK: `D#${date}#${market}` as const,
+  }),
   day: (date: IsoDate) => ({ PK: "DAYS" as const, SK: date }),
   terms: (isin: string) => ({ PK: `BOND#${isin}` as const, SK: "TERMS" as const }),
   schedule: (isin: string) => ({ PK: `BOND#${isin}` as const, SK: "SCHEDULE" as const }),
@@ -75,22 +78,40 @@ export const catalystKeys = {
   premiums: (isin: string) => ({ PK: `BOND#${isin}` as const, SK: "PREMIUMS" as const }),
   premiumIndex: (date: IsoDate) => ({ PK: "PREMIUM_INDEX" as const, SK: date }),
   setting: (name: string) => ({ PK: `SETTING#${name}` as const, SK: "META" as const }),
-  quote: (isin: string, date: IsoDate, market: string) => ({ PK: `BOND#${isin}` as const, SK: `Q#${date}#${market}` as const }),
-  event: (isin: string, published: string, action: ExitAction) => ({ PK: `BOND#${isin}` as const, SK: `EVENT#${published}#${action}` as const }),
+  quote: (isin: string, date: IsoDate, market: string) => ({
+    PK: `BOND#${isin}` as const,
+    SK: `Q#${date}#${market}` as const,
+  }),
+  event: (isin: string, published: string, action: ExitAction) => ({
+    PK: `BOND#${isin}` as const,
+    SK: `EVENT#${published}#${action}` as const,
+  }),
   marking: (issuer: string, marking: string) => ({ PK: "MARKS" as const, SK: `${issuer}#${marking}` }),
   exitsNow: () => ({ PK: "EXITS" as const, SK: "CURRENT" as const }),
   link: (isin: string) => ({ PK: `BOND#${isin}` as const, SK: "ENTITY" as const }),
   name: (name: string) => ({ PK: `NAME#${name}` as const, SK: "META" as const }),
   entity: (entityId: string) => ({ PK: `ENTITY#${entityId}` as const, SK: "META" as const }),
   year: (entityId: string, period: string) => ({ PK: `ENTITY#${entityId}` as const, SK: `FIN#${period}` as const }),
-  replacedYear: (entityId: string, period: string, importedAt: string) => ({ PK: `ENTITY#${entityId}` as const, SK: `FINOLD#${period}#${importedAt}` as const }),
-  filing: (entityId: string, sha256: string) => ({ PK: `ENTITY#${entityId}` as const, SK: `FILING#${sha256}` as const }),
+  replacedYear: (entityId: string, period: string, importedAt: string) => ({
+    PK: `ENTITY#${entityId}` as const,
+    SK: `FINOLD#${period}#${importedAt}` as const,
+  }),
+  filing: (entityId: string, sha256: string) => ({
+    PK: `ENTITY#${entityId}` as const,
+    SK: `FILING#${sha256}` as const,
+  }),
   known: (entityId: string, period: string) => ({ PK: `KNOWN#${entityId}` as const, SK: period }),
   analysis: (entityId: string, at: string) => ({ PK: `ENTITY#${entityId}` as const, SK: `ANALYSIS#${at}` as const }),
   collected: (entityId: string, at: string) => ({ PK: `ENTITY#${entityId}` as const, SK: `AIFIG#${at}` as const }),
-  check: (entityId: string, year: number, scope: string) => ({ PK: `CHECK#${entityId}` as const, SK: `${year}#${scope}` }),
+  check: (entityId: string, year: number, scope: string) => ({
+    PK: `CHECK#${entityId}` as const,
+    SK: `${year}#${scope}`,
+  }),
   document: (entityId: string, sha256: string) => ({ PK: `ENTITY#${entityId}` as const, SK: `DOC#${sha256}` as const }),
-  paymentEvent: (entityId: string, date: IsoDate, id: string) => ({ PK: `ENTITY#${entityId}` as const, SK: `PAY#${date}#${id}` as const }),
+  paymentEvent: (entityId: string, date: IsoDate, id: string) => ({
+    PK: `ENTITY#${entityId}` as const,
+    SK: `PAY#${date}#${id}` as const,
+  }),
 };
 
 /**
@@ -329,7 +350,10 @@ export interface CatalystEntityItem {
   /** A lender's kind (collector, leasing, investment): set by the agent or you; a Finance company has no scorecard without it. */
   financeRuleSet?: "collector" | "leasing" | "investment";
   /** Rules that fit the business model better than the industry's, with the reason (yours). */
-  ruleSetOverride?: { ruleSet: "general" | "developer" | "contractor" | "consumer" | "collector" | "leasing" | "investment"; reason: string };
+  ruleSetOverride?: {
+    ruleSet: "general" | "developer" | "contractor" | "consumer" | "collector" | "leasing" | "investment";
+    reason: string;
+  };
   aiAnalysis?: AiSwitch;
   createdAt: string;
   updatedAt: string;
@@ -453,10 +477,22 @@ export interface CatalystTermsItem {
 export type CatalystCouponItem = InterestPeriod & { PK: `BOND#${string}`; SK: `COUPON#${IsoDate}`; updatedAt: string };
 
 /** A listed bond's screen row (core/catalyst/screen.ts), recomputed by the metrics; listed on the index as `SCREEN`. */
-export type CatalystScreenItem = ScreenRow & { PK: `BOND#${string}`; SK: "SCREEN"; GSI1PK: "SCREEN"; GSI1SK: string; computedAt: string };
+export type CatalystScreenItem = ScreenRow & {
+  PK: `BOND#${string}`;
+  SK: "SCREEN";
+  GSI1PK: "SCREEN";
+  GSI1SK: string;
+  computedAt: string;
+};
 
 /** A bond's premium history (core/catalyst/premiums.ts): a premium per traded session; listed on the index as `PREMIUMS`. */
-export type CatalystPremiumsItem = BondPremiums & { PK: `BOND#${string}`; SK: "PREMIUMS"; GSI1PK: "PREMIUMS"; GSI1SK: string; computedAt: string };
+export type CatalystPremiumsItem = BondPremiums & {
+  PK: `BOND#${string}`;
+  SK: "PREMIUMS";
+  GSI1PK: "PREMIUMS";
+  GSI1SK: string;
+  computedAt: string;
+};
 
 /** The market index of a session (core/catalyst/premiums.ts): the median premium of the corporate bonds, by group. */
 export type CatalystPremiumIndexItem = PremiumIndex & { PK: "PREMIUM_INDEX"; SK: IsoDate; computedAt: string };

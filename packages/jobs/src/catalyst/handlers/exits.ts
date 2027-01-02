@@ -3,8 +3,8 @@
 // holds, the markings' history and what's in force now (core/catalyst/exits.ts). The archive page doubles as the
 // backfill. Queues the metrics, whose flags ("suspended", "marked") read what's in force.
 
-import { parseCatalystMarkings, parseGpwExits, planExits } from "@portfolio/core/catalyst/index";
 import { today } from "@portfolio/core";
+import { parseCatalystMarkings, parseGpwExits, planExits } from "@portfolio/core/catalyst/index";
 import { archiveRaw, runJob } from "../../lib/context.ts";
 import { catalystRepo, queueCatalyst } from "../context.ts";
 import { fetchCatalystMarkings, fetchGpwExits } from "../gpwCatalyst.ts";
@@ -15,13 +15,25 @@ export async function handler() {
   return runJob("catalyst-exits", async () => {
     const date = today();
     const fetchedAt = new Date().toISOString();
-    const pages = { current: await fetchGpwExits("current"), archive: await fetchGpwExits("archive"), markings: await fetchCatalystMarkings() };
-    for (const [name, html] of Object.entries(pages)) await archiveRaw(SOURCE, date, `${name}.html`, new TextEncoder().encode(html));
+    const pages = {
+      current: await fetchGpwExits("current"),
+      archive: await fetchGpwExits("archive"),
+      markings: await fetchCatalystMarkings(),
+    };
+    for (const [name, html] of Object.entries(pages))
+      await archiveRaw(SOURCE, date, `${name}.html`, new TextEncoder().encode(html));
 
     const rows = { current: parseGpwExits(pages.current), archive: parseGpwExits(pages.archive) };
     const markings = parseCatalystMarkings(pages.markings);
     const [bonds, previous] = await Promise.all([catalystRepo.listBonds(), catalystRepo.listMarkings()]);
-    const plan = planExits(rows, markings, bonds, previous.map(({ PK: _p, SK: _s, ...m }) => m), date, fetchedAt);
+    const plan = planExits(
+      rows,
+      markings,
+      bonds,
+      previous.map(({ PK: _p, SK: _s, ...m }) => m),
+      date,
+      fetchedAt,
+    );
 
     const written = (await catalystRepo.putEvents(plan.events)) + (await catalystRepo.putMarkings(plan.markings));
     await catalystRepo.putExitsNow(plan.now);

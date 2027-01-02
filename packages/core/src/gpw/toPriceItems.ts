@@ -6,7 +6,11 @@ export const GPW_VENUE = "XWAR";
 export const GPW_SOURCE = "gpw-archive";
 
 /** Converts parsed GPW rows into table items, carrying the last traded date forward for illiquid days. */
-export function gpwRowsToPriceItems(rows: GpwDailyPrice[], status: PriceStatus, fetchedAt = new Date().toISOString()): PriceItem[] {
+export function gpwRowsToPriceItems(
+  rows: GpwDailyPrice[],
+  status: PriceStatus,
+  fetchedAt = new Date().toISOString(),
+): PriceItem[] {
   const lastTraded = new Map<string, string>();
   return [...rows]
     .sort((a, b) => a.date.localeCompare(b.date))

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { TransactionItem } from "../src/db/items.ts";
 import { incomeByYear } from "../src/valuation/income.ts";
 
-const tx = (date: string, type: string, amount: number, currency = "PLN", fxRate?: number) => ({ date, type, amount, currency, ...(fxRate ? { fxRate } : {}) }) as unknown as TransactionItem;
+const tx = (date: string, type: string, amount: number, currency = "PLN", fxRate?: number) =>
+  ({ date, type, amount, currency, ...(fxRate ? { fxRate } : {}) }) as unknown as TransactionItem;
 
 describe("incomeByYear", () => {
   it("sums coupons, dividends and interest per year in PLN at NBP D-1; other types don't count", () => {

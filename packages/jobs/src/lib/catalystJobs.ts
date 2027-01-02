@@ -2,8 +2,8 @@
 // The BiznesRadar client keeps 2 s between requests (http.ts, fetchSource).
 
 import type { InstrumentItem, IsoDate, PriceItem, PriceStatus } from "@portfolio/core";
+import { type BrBar, fetchHistoryPage, fetchQuotePage, parseHistoryPage, parseQuotePage } from "./biznesradar.ts";
 import { archiveRaw, repo } from "./context.ts";
-import { fetchHistoryPage, fetchQuotePage, parseHistoryPage, parseQuotePage, type BrBar } from "./biznesradar.ts";
 
 export const BIZNESRADAR_SOURCE_ID = "biznesradar";
 
@@ -65,6 +65,7 @@ export async function ingestBiznesradarRecent(inst: InstrumentItem, today: IsoDa
   const quotePage = await fetchQuotePage(code);
   const quote = quotePage ? parseQuotePage(quotePage) : undefined;
   const items = toPriceItems(inst, bars, "final");
-  if (quote && quote.date === today && !bars.some((b) => b.date === today)) items.push(...toPriceItems(inst, [quote], "provisional"));
+  if (quote && quote.date === today && !bars.some((b) => b.date === today))
+    items.push(...toPriceItems(inst, [quote], "provisional"));
   return repo.putPrices(items);
 }

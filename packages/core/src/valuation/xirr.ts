@@ -5,7 +5,7 @@
 import type { IsoDate } from "../dates.ts";
 import type { TransactionItem } from "../db/items.ts";
 import { cashEffects } from "./cash.ts";
-import { toPlnD1, type FxHistory } from "./fx.ts";
+import { type FxHistory, toPlnD1 } from "./fx.ts";
 import { positionKey } from "./positions.ts";
 
 export interface CashFlow {
@@ -50,7 +50,11 @@ export type PositionFlow = [IsoDate, number];
  * cash (a buy with its fee, a sale net of its fee, coupons, dividends, fees and taxes booked on the position), in PLN
  * at the NBP rate of the day before (`fx`), as everywhere else; a write-off as 0. One flow per day, oldest first.
  */
-export function positionFlows(transactions: TransactionItem[], date: IsoDate, fx?: FxHistory): Record<string, PositionFlow[]> {
+export function positionFlows(
+  transactions: TransactionItem[],
+  date: IsoDate,
+  fx?: FxHistory,
+): Record<string, PositionFlow[]> {
   const byKey = new Map<string, Map<IsoDate, number>>();
   for (const t of transactions) {
     if (!t.isin || t.date > date) continue;

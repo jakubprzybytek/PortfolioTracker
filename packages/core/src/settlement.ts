@@ -31,7 +31,12 @@ function closedIn(year: number): Set<IsoDate> {
   if (!set) {
     const easter = easterSunday(year);
     const fixed = ["01-01", "01-06", "05-01", "05-03", "08-15", "11-01", "11-11", "12-24", "12-25", "12-26", "12-31"];
-    set = new Set([...fixed.map((md) => `${year}-${md}`), addDays(easter, -2), addDays(easter, 1), addDays(easter, 60)]);
+    set = new Set([
+      ...fixed.map((md) => `${year}-${md}`),
+      addDays(easter, -2),
+      addDays(easter, 1),
+      addDays(easter, 60),
+    ]);
     closedDays.set(year, set);
   }
   return set;

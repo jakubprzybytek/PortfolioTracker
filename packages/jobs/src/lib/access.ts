@@ -9,20 +9,24 @@ export function groupsOf(claims: Claims): string[] {
   if (Array.isArray(raw)) return raw;
   if (typeof raw !== "string" || raw.trim() === "") return [];
   const s = raw.trim();
-  if (s.startsWith("[\"")) {
+  if (s.startsWith('["')) {
     try {
       return JSON.parse(s) as string[];
     } catch {
       /* fall through */
     }
   }
-  return s.replace(/^\[|\]$/g, "").split(/[\s,]+/).filter(Boolean);
+  return s
+    .replace(/^\[|\]$/g, "")
+    .split(/[\s,]+/)
+    .filter(Boolean);
 }
 
 export const hasGroup = (claims: Claims, group: string): boolean => groupsOf(claims).includes(group);
 
 /** True when the user is in at least one of `groups`. */
-export const hasAnyGroup = (claims: Claims, groups: string[]): boolean => groupsOf(claims).some((g) => groups.includes(g));
+export const hasAnyGroup = (claims: Claims, groups: string[]): boolean =>
+  groupsOf(claims).some((g) => groups.includes(g));
 
 /**
  * Groups each stage's API accepts. prod: only real users. int/dev also accept the test user's group, whose

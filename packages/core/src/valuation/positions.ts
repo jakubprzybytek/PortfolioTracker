@@ -59,7 +59,6 @@ export interface Position {
 /** Map key of a position: the same instrument in two accounts is two positions. */
 export const positionKey = (account: string, isin: string): string => `${account}|${isin}`;
 
-
 /**
  * Positions per account and ISIN on `date`, from all transactions up to and including it. Cost basis is FIFO, as in
  * the reference sheet and Polish tax: a sale takes the oldest lots first (a partly sold lot keeps its cost per unit).

@@ -4,7 +4,10 @@ import { Component, type ReactNode } from "react";
  * Catches a render error in a view: shows what went wrong and a way back, instead of a blank page. `resetKey` (the
  * view) clears it when you move to another view.
  */
-export class ErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null; key: string }> {
+export class ErrorBoundary extends Component<
+  { children: ReactNode; resetKey: string },
+  { error: Error | null; key: string }
+> {
   override state = { error: null as Error | null, key: this.props.resetKey };
 
   static getDerivedStateFromError(error: Error) {

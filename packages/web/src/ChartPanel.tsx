@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "./Icons.tsx";
 import { useMedia } from "./useNarrow.ts";
 
@@ -43,15 +43,43 @@ export function ChartPanel({
   phonePage?: boolean;
 }) {
   const page = useMedia(PHONE_PAGE) && phonePage;
-  if (page) return <PhonePage title={title} actions={actions} onClose={onClose} onHeight={onHeight}>{children}</PhonePage>;
-  return <DockedPanel title={title} actions={actions} onClose={onClose} onHeight={onHeight} id={id} firstFraction={firstFraction}>{children}</DockedPanel>;
+  if (page)
+    return (
+      <PhonePage title={title} actions={actions} onClose={onClose} onHeight={onHeight}>
+        {children}
+      </PhonePage>
+    );
+  return (
+    <DockedPanel
+      title={title}
+      actions={actions}
+      onClose={onClose}
+      onHeight={onHeight}
+      id={id}
+      firstFraction={firstFraction}
+    >
+      {children}
+    </DockedPanel>
+  );
 }
 
 /**
  * The panel as a page of its own on a phone. It adds a history entry, so the phone's Back closes it (and the list is
  * where it was); ‹ and Escape go back the same way.
  */
-function PhonePage({ title, actions, onClose, onHeight, children }: { title: ReactNode; actions?: ReactNode; onClose: () => void; onHeight: (px: number) => void; children: ReactNode }) {
+function PhonePage({
+  title,
+  actions,
+  onClose,
+  onHeight,
+  children,
+}: {
+  title: ReactNode;
+  actions?: ReactNode;
+  onClose: () => void;
+  onHeight: (px: number) => void;
+  children: ReactNode;
+}) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const pushed = useRef(false);
@@ -75,7 +103,14 @@ function PhonePage({ title, actions, onClose, onHeight, children }: { title: Rea
   return (
     <section className="panel-page" data-testid="chart-panel" aria-label="Details">
       <header className="panel-page-header">
-        <button type="button" className="icon-button" onClick={close} aria-label="Back" title="Back" data-testid="chart-panel-close">
+        <button
+          type="button"
+          className="icon-button"
+          onClick={close}
+          aria-label="Back"
+          title="Back"
+          data-testid="chart-panel-close"
+        >
           <Icon name="back" size={18} />
         </button>
         <div className="panel-page-title" data-testid="chart-panel-title">
@@ -88,7 +123,23 @@ function PhonePage({ title, actions, onClose, onHeight, children }: { title: Rea
   );
 }
 
-function DockedPanel({ title, actions, onClose, onHeight, children, id, firstFraction }: { title: ReactNode; actions?: ReactNode; onClose: () => void; onHeight: (px: number) => void; children: ReactNode; id: string; firstFraction: number }) {
+function DockedPanel({
+  title,
+  actions,
+  onClose,
+  onHeight,
+  children,
+  id,
+  firstFraction,
+}: {
+  title: ReactNode;
+  actions?: ReactNode;
+  onClose: () => void;
+  onHeight: (px: number) => void;
+  children: ReactNode;
+  id: string;
+  firstFraction: number;
+}) {
   const [fraction, setFraction] = useState(() => initialFraction(id, firstFraction));
   const [viewport, setViewport] = useState(window.innerHeight);
   const dragging = useRef(false);
@@ -97,7 +148,8 @@ function DockedPanel({ title, actions, onClose, onHeight, children, id, firstFra
   useEffect(() => {
     const onResize = () => setViewport(window.innerHeight);
     // Escape closes the topmost layer only: a dialog open over the panel (the issuer's) closes first.
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector('[aria-modal="true"]') && onClose();
+    const onKey = (e: KeyboardEvent) =>
+      e.key === "Escape" && !document.querySelector('[aria-modal="true"]') && onClose();
     window.addEventListener("resize", onResize);
     window.addEventListener("keydown", onKey);
     return () => {
@@ -115,7 +167,10 @@ function DockedPanel({ title, actions, onClose, onHeight, children, id, firstFra
   }, []);
   const onPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
-    const f = Math.min(MAX_FRACTION, Math.max(MIN_PX / window.innerHeight, (window.innerHeight - e.clientY) / window.innerHeight));
+    const f = Math.min(
+      MAX_FRACTION,
+      Math.max(MIN_PX / window.innerHeight, (window.innerHeight - e.clientY) / window.innerHeight),
+    );
     setFraction(f);
   }, []);
   const onPointerUp = useCallback(() => {
@@ -129,7 +184,12 @@ function DockedPanel({ title, actions, onClose, onHeight, children, id, firstFra
 
   return (
     // --panel-h: what's in it can size itself to it (a bond's chart fills the panel).
-    <section className="chart-panel" style={{ height, ["--panel-h" as string]: `${height}px` }} data-testid="chart-panel" aria-label="Chart">
+    <section
+      className="chart-panel"
+      style={{ height, ["--panel-h" as string]: `${height}px` }}
+      data-testid="chart-panel"
+      aria-label="Chart"
+    >
       {/* biome-ignore lint/a11y/useSemanticElements: a draggable, focusable resize handle (an <hr> can't be one) */}
       <div
         className="chart-panel-handle"
@@ -147,7 +207,14 @@ function DockedPanel({ title, actions, onClose, onHeight, children, id, firstFra
           {title}
         </div>
         {actions && <div className="chart-panel-actions">{actions}</div>}
-        <button type="button" className="chart-panel-close" onClick={onClose} aria-label="Close the chart" title="Close (Esc)" data-testid="chart-panel-close">
+        <button
+          type="button"
+          className="chart-panel-close"
+          onClick={onClose}
+          aria-label="Close the chart"
+          title="Close (Esc)"
+          data-testid="chart-panel-close"
+        >
           <Icon name="close" size={16} />
         </button>
       </header>

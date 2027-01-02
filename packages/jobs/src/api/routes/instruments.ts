@@ -1,8 +1,27 @@
 // Instruments: the list, adding one, and what is set on one by hand.
 
-import { ASSET_CLASSES, compactWeights, corporateInstrument, countryFromIsin, defaultAssetClass, defaultIssuer, etfInstrument, type FundRegions, InstrumentInput, type Issuer, ISSUERS, listedTreasuryInstrument, manualInstrument, NewInstrument, RegionWeightsInput, RETAIL_KINDS, retailInstrument, today } from "@portfolio/core";
-import { queueValuation, repo } from "../../lib/context.ts";
+import {
+  ASSET_CLASSES,
+  compactWeights,
+  corporateInstrument,
+  countryFromIsin,
+  defaultAssetClass,
+  defaultIssuer,
+  etfInstrument,
+  type FundRegions,
+  InstrumentInput,
+  ISSUERS,
+  type Issuer,
+  listedTreasuryInstrument,
+  manualInstrument,
+  NewInstrument,
+  RETAIL_KINDS,
+  RegionWeightsInput,
+  retailInstrument,
+  today,
+} from "@portfolio/core";
 import { importInstruments, mfTermsByCode, refreshRetailRates } from "../../handlers/import.ts";
+import { queueValuation, repo } from "../../lib/context.ts";
 import { bodyOf, ISIN, issuesOf, json, type Routes } from "../http.ts";
 
 /** A retail series' code: its kind, then the month and year it matures (EDO1136). */
@@ -42,7 +61,9 @@ export const instrumentsRoutes = {
     const tracked = (await repo.listInstruments()).find((i) => i.code.toUpperCase() === code || i.isin === code);
     if (tracked) return json(200, { tracked: true, instrument: tracked });
     const found = await treasurySeries(code);
-    return found ? json(200, { tracked: false, instrument: found }) : json(404, { error: `${code}: no such treasury series in the Ministry data` });
+    return found
+      ? json(200, { tracked: false, instrument: found })
+      : json(404, { error: `${code}: no such treasury series in the Ministry data` });
   },
   "POST /instruments": async ({ event }) => {
     // Either a full instrument (as in an import file) or { kind, … } from the form, completed here.
@@ -53,14 +74,27 @@ export const instrumentsRoutes = {
       if (!n.success) return json(400, { error: issuesOf(n.error) });
       const d = n.data;
       input =
-        d.kind === "treasury" ? await treasurySeries(d.code.toUpperCase()) : d.kind === "etf" ? etfInstrument(d) : d.kind === "corporate" ? corporateInstrument(d) : manualInstrument(d);
-      if (!input) return json(400, { error: d.kind === "treasury" ? `${d.code}: no such treasury series in the Ministry data` : "Unknown exchange: use e.g. AMS:VWRL, FRA:EUNK, LON:CSPX" });
+        d.kind === "treasury"
+          ? await treasurySeries(d.code.toUpperCase())
+          : d.kind === "etf"
+            ? etfInstrument(d)
+            : d.kind === "corporate"
+              ? corporateInstrument(d)
+              : manualInstrument(d);
+      if (!input)
+        return json(400, {
+          error:
+            d.kind === "treasury"
+              ? `${d.code}: no such treasury series in the Ministry data`
+              : "Unknown exchange: use e.g. AMS:VWRL, FRA:EUNK, LON:CSPX",
+        });
     } else {
       const parsed = InstrumentInput.safeParse(body);
       if (!parsed.success) return json(400, { error: issuesOf(parsed.error) });
       input = parsed.data;
     }
-    if (await repo.getInstrument(input.isin)) return json(409, { error: `${input.code} (${input.isin}) is already tracked` });
+    if (await repo.getInstrument(input.isin))
+      return json(409, { error: `${input.code} (${input.isin}) is already tracked` });
     await importInstruments(JSON.stringify([input])); // starts its price history backfill (and FX rates)
     return json(201, await repo.getInstrument(input.isin));
   },
@@ -72,7 +106,8 @@ export const instrumentsRoutes = {
     if (!inst) return json(404, { error: "Unknown instrument" });
     const body = bodyOf(event) as { assetClass?: unknown } | undefined;
     const wanted = body?.assetClass ?? null;
-    if (wanted !== null && !ASSET_CLASSES.includes(wanted as (typeof ASSET_CLASSES)[number])) return json(400, { error: `assetClass: one of ${ASSET_CLASSES.join(", ")} (or null: the rule)` });
+    if (wanted !== null && !ASSET_CLASSES.includes(wanted as (typeof ASSET_CLASSES)[number]))
+      return json(400, { error: `assetClass: one of ${ASSET_CLASSES.join(", ")} (or null: the rule)` });
     const rule = defaultAssetClass(inst);
     const assetClass = wanted === null || wanted === rule ? undefined : (wanted as (typeof ASSET_CLASSES)[number]);
     if (assetClass === inst.assetClass) return json(200, { isin, assetClass: assetClass ?? rule, set: !!assetClass });
@@ -88,7 +123,8 @@ export const instrumentsRoutes = {
     if (!inst) return json(404, { error: "Unknown instrument" });
     const body = bodyOf(event) as { country?: unknown } | undefined;
     const wanted = body?.country ?? null;
-    if (wanted !== null && !(typeof wanted === "string" && /^[A-Z]{2}$/.test(wanted))) return json(400, { error: "country: two capital letters (ISO 3166), or null: from the ISIN" });
+    if (wanted !== null && !(typeof wanted === "string" && /^[A-Z]{2}$/.test(wanted)))
+      return json(400, { error: "country: two capital letters (ISO 3166), or null: from the ISIN" });
     const rule = countryFromIsin(isin);
     const country = wanted === null || wanted === rule ? undefined : (wanted as string);
     const { PK: _p, SK: _s, GSI1PK: _g, GSI1SK: _gs, updatedAt: _u, country: _c, ...rest } = inst;
@@ -103,7 +139,8 @@ export const instrumentsRoutes = {
     if (!inst) return json(404, { error: "Unknown instrument" });
     const body = bodyOf(event) as { issuer?: unknown } | undefined;
     const wanted = body?.issuer ?? null;
-    if (wanted !== null && !ISSUERS.includes(wanted as Issuer)) return json(400, { error: `issuer: one of ${ISSUERS.join(", ")} (or null: the rule)` });
+    if (wanted !== null && !ISSUERS.includes(wanted as Issuer))
+      return json(400, { error: `issuer: one of ${ISSUERS.join(", ")} (or null: the rule)` });
     const rule = defaultIssuer(inst);
     const issuer = wanted === null || wanted === rule ? undefined : (wanted as Issuer);
     const { PK: _p, SK: _s, GSI1PK: _g, GSI1SK: _gs, updatedAt: _u, issuer: _i, ...rest } = inst;
@@ -123,7 +160,10 @@ export const instrumentsRoutes = {
       return json(200, { isin, regions: null });
     }
     const parsed = RegionWeightsInput.safeParse(body?.regions);
-    if (!parsed.success) return json(400, { error: `regions: ${parsed.error.issues.map((i) => `${i.path.join(".") || ""}${i.path.length ? ": " : ""}${i.message}`).join("; ")}` });
+    if (!parsed.success)
+      return json(400, {
+        error: `regions: ${parsed.error.issues.map((i) => `${i.path.join(".") || ""}${i.path.length ? ": " : ""}${i.message}`).join("; ")}`,
+      });
     const kept: FundRegions = { regions: compactWeights(parsed.data), regionsAsOf: today() };
     await repo.putInstrument({ ...rest, ...kept });
     return json(200, { isin, ...kept });

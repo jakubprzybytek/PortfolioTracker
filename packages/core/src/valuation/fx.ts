@@ -35,7 +35,11 @@ export function rateD1(fx: FxHistory | undefined, currency: string, date: IsoDat
 }
 
 /** PLN per unit of `currency` on `date` (latest on or before it), for valuing what is held that day. PLN: 1. */
-export function rateOn(fx: FxHistory | undefined, currency: string, date: IsoDate): { mid: number; date: IsoDate } | undefined {
+export function rateOn(
+  fx: FxHistory | undefined,
+  currency: string,
+  date: IsoDate,
+): { mid: number; date: IsoDate } | undefined {
   if (currency === "PLN") return { mid: 1, date };
   const items = fx?.get(currency);
   if (!items?.length) return undefined;
@@ -47,7 +51,13 @@ export function rateOn(fx: FxHistory | undefined, currency: string, date: IsoDat
  * `amount` in `currency` as PLN for a transaction on `date` (NBP D-1). Without a rate: the broker's `fallbackRate`
  * if given, else NaN (the caller flags it).
  */
-export function toPlnD1(amount: number, currency: string, date: IsoDate, fx: FxHistory | undefined, fallbackRate?: number): number {
+export function toPlnD1(
+  amount: number,
+  currency: string,
+  date: IsoDate,
+  fx: FxHistory | undefined,
+  fallbackRate?: number,
+): number {
   const rate = rateD1(fx, currency, date) ?? fallbackRate;
   return rate === undefined ? NaN : amount * rate;
 }

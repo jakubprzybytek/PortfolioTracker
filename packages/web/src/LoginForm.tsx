@@ -1,5 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from "react";
 import { confirmResetPassword, confirmSignIn, resetPassword, signIn } from "aws-amplify/auth";
+import { type FormEvent, type ReactNode, useState } from "react";
 
 type Step = "signIn" | "newPassword" | "forgot" | "resetCode";
 
@@ -8,7 +8,9 @@ function message(err: unknown): string {
   const e = err as { name?: string; message?: string };
   switch (e.name) {
     case "NotAuthorizedException":
-      return e.message?.includes("attempts") ? "Too many attempts. Wait a moment and try again." : "Incorrect email or password.";
+      return e.message?.includes("attempts")
+        ? "Too many attempts. Wait a moment and try again."
+        : "Incorrect email or password.";
     case "UserNotFoundException":
       return "Incorrect email or password.";
     case "CodeMismatchException":
@@ -16,7 +18,9 @@ function message(err: unknown): string {
     case "ExpiredCodeException":
       return "That code has expired. Request a new one.";
     case "InvalidPasswordException":
-      return e.message?.replace(/^Password does not conform to policy: /, "Password: ") ?? "That password isn't allowed.";
+      return (
+        e.message?.replace(/^Password does not conform to policy: /, "Password: ") ?? "That password isn't allowed."
+      );
     case "LimitExceededException":
     case "TooManyRequestsException":
       return "Too many attempts. Wait a moment and try again.";
@@ -61,7 +65,8 @@ export function LoginForm({ onSignedIn }: { onSignedIn: () => void }) {
       if (step === "signIn") {
         const { nextStep } = await signIn({ username: email.trim(), password });
         if (nextStep.signInStep === "DONE") onSignedIn();
-        else if (nextStep.signInStep === "CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED") go("newPassword", "Choose a new password for your account.");
+        else if (nextStep.signInStep === "CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED")
+          go("newPassword", "Choose a new password for your account.");
         else if (nextStep.signInStep === "RESET_PASSWORD") go("forgot", "Your password has to be reset.");
         else setError(`This sign-in step isn't supported here (${nextStep.signInStep}).`);
       } else if (step === "newPassword") {
@@ -82,25 +87,52 @@ export function LoginForm({ onSignedIn }: { onSignedIn: () => void }) {
     }
   }
 
-  const title = { signIn: "Sign in", newPassword: "New password", forgot: "Reset password", resetCode: "Reset password" }[step];
-  const button = { signIn: "Sign in", newPassword: "Set password", forgot: "Send code", resetCode: "Change password" }[step];
+  const title = {
+    signIn: "Sign in",
+    newPassword: "New password",
+    forgot: "Reset password",
+    resetCode: "Reset password",
+  }[step];
+  const button = { signIn: "Sign in", newPassword: "Set password", forgot: "Send code", resetCode: "Change password" }[
+    step
+  ];
 
   return (
     <div className="gate">
       <h1>Portfolio Tracker</h1>
       <form className="login" onSubmit={submit} data-testid="login-form" aria-label={title}>
         <h2>{title}</h2>
-        {info && <p className="muted" data-testid="login-info">{info}</p>}
+        {info && (
+          <p className="muted" data-testid="login-info">
+            {info}
+          </p>
+        )}
         {(step === "signIn" || step === "forgot") && (
           <Field label="Email">
-            {/* biome-ignore lint/a11y/noAutofocus: the login form is the whole page; its first field takes the focus */}
-            <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} data-testid="login-email" autoFocus />
+            <input
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              data-testid="login-email"
+              // biome-ignore lint/a11y/noAutofocus: the login form is the whole page; its first field takes the focus
+              autoFocus
+            />
           </Field>
         )}
         {step === "resetCode" && (
           <Field label="Code from the email">
-            {/* biome-ignore lint/a11y/noAutofocus: the next step's only field */}
-            <input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} data-testid="login-code" autoFocus />
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              data-testid="login-code"
+              // biome-ignore lint/a11y/noAutofocus: the next step's only field
+              autoFocus
+            />
           </Field>
         )}
         {step !== "forgot" && (

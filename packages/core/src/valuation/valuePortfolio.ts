@@ -1,13 +1,20 @@
-import type { IsoDate } from "../dates.ts";
 import { dirtyValue, valueBondAtSettlement } from "../bonds/accrued.ts";
-import { settlementDate } from "../settlement.ts";
+import { corporateAccrued, type InterestPeriod, quantityHeld } from "../bonds/couponPeriods.ts";
 import type { ReferenceIndex } from "../bonds/izIndex.ts";
-import { corporateAccrued, quantityHeld, type InterestPeriod } from "../bonds/couponPeriods.ts";
-import type { AccountSnapshot, HoldingSnapshot, InstrumentItem, PriceItem, SnapshotItem, TransactionItem } from "../db/items.ts";
+import { round2 } from "../bonds/izIndex.ts";
+import type { IsoDate } from "../dates.ts";
+import type {
+  AccountSnapshot,
+  HoldingSnapshot,
+  InstrumentItem,
+  PriceItem,
+  SnapshotItem,
+  TransactionItem,
+} from "../db/items.ts";
+import { settlementDate } from "../settlement.ts";
+import { type FxHistory, rateOn } from "./fx.ts";
 import { Ledger } from "./ledger.ts";
 import { valueRetailLots } from "./retailLots.ts";
-import { rateOn, type FxHistory } from "./fx.ts";
-import { round2 } from "../bonds/izIndex.ts";
 
 export interface ValuationContext {
   date: IsoDate;
@@ -92,7 +99,8 @@ export function valuePortfolio(ctx: ValuationContext): Omit<SnapshotItem, "PK" |
     const price = isCurrency ? undefined : ctx.prices.get(p.isin);
     if (!price) {
       if (!isCurrency) flags.push("no_price");
-    } else if (price.venue !== "MANUAL" && daysBetween(price.lastTradeDate ?? price.date, date) > staleAfterDays) flags.push("stale_price");
+    } else if (price.venue !== "MANUAL" && daysBetween(price.lastTradeDate ?? price.date, date) > staleAfterDays)
+      flags.push("stale_price");
 
     let nominal: number | null = null;
     let accruedInterest: number | null = null;
@@ -119,7 +127,14 @@ export function valuePortfolio(ctx: ValuationContext): Omit<SnapshotItem, "PK" |
       // (IBKR bonds come here too: zero-coupon, so the clean price is the whole value.)
       if (inst.type === "BOND_CORPORATE") {
         // To the settlement day (T+2), as Catalyst quotes it.
-        corporate = corporateAccrued(ctx.couponPeriods.get(p.isin) ?? [], inst.nominal, date, p.quantity, (day) => quantityHeld(ledger.transactionsOf(p.account, p.isin), p.account, p.isin, day), settlementDate(date));
+        corporate = corporateAccrued(
+          ctx.couponPeriods.get(p.isin) ?? [],
+          inst.nominal,
+          date,
+          p.quantity,
+          (day) => quantityHeld(ledger.transactionsOf(p.account, p.isin), p.account, p.isin, day),
+          settlementDate(date),
+        );
         if (corporate.total !== null) accruedInterest = round2(corporate.total / p.quantity);
         else flags.push("no_coupon_rate");
       }
@@ -194,7 +209,9 @@ export function valuePortfolio(ctx: ValuationContext): Omit<SnapshotItem, "PK" |
     // Each currency at the day's NBP rate; the account's cash is their sum in PLN.
     let cash = 0;
     const currencies: NonNullable<AccountSnapshot["currencies"]> = {};
-    for (const [currency, amount] of [...byCurrency].sort(([a], [b]) => (a === "PLN" ? -1 : b === "PLN" ? 1 : a.localeCompare(b)))) {
+    for (const [currency, amount] of [...byCurrency].sort(([a], [b]) =>
+      a === "PLN" ? -1 : b === "PLN" ? 1 : a.localeCompare(b),
+    )) {
       const rate = fxOn(currency);
       const value = rate ? round2(amount * rate.mid) : null;
       cash += value ?? 0;
@@ -208,5 +225,12 @@ export function valuePortfolio(ctx: ValuationContext): Omit<SnapshotItem, "PK" |
     };
     cashTotal += cash;
   }
-  return { date, holdings, totals: { ...totals, cash: round2(cashTotal) }, accounts, byType, computedAt: new Date().toISOString() };
+  return {
+    date,
+    holdings,
+    totals: { ...totals, cash: round2(cashTotal) },
+    accounts,
+    byType,
+    computedAt: new Date().toISOString(),
+  };
 }

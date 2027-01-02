@@ -1,5 +1,5 @@
-import { fmtNum, fmtPln } from "./format.ts";
 import type { AssetClass } from "@portfolio/core/valuation/history";
+import { fmtNum, fmtPln } from "./format.ts";
 import type { Snapshot } from "./types.ts";
 
 interface Slice {
@@ -16,7 +16,12 @@ function Bars({ title, slices, testId }: { title: string; slices: Slice[]; testI
       {slices.map((s) => {
         const share = total ? s.value / total : 0;
         return (
-          <div className="alloc-row" key={s.key} data-testid={`${testId}-${s.key}`} title={`${s.label}: ${fmtPln(s.value)}`}>
+          <div
+            className="alloc-row"
+            key={s.key}
+            data-testid={`${testId}-${s.key}`}
+            title={`${s.label}: ${fmtPln(s.value)}`}
+          >
             <span className="alloc-label">{s.label}</span>
             <span className="alloc-bar" aria-hidden>
               <span style={{ width: `${(share * 100).toFixed(2)}%` }} />
@@ -55,6 +60,16 @@ export function CurrencyAllocation({ snapshot }: { snapshot: Snapshot }) {
   );
 }
 
-export const CLASS_LABELS: Record<AssetClass, string> = { SHARES: "Shares", BONDS: "Bonds", CASH: "Cash", OTHER: "Other" };
+export const CLASS_LABELS: Record<AssetClass, string> = {
+  SHARES: "Shares",
+  BONDS: "Bonds",
+  CASH: "Cash",
+  OTHER: "Other",
+};
 /** The classes' colours, as in the asset mix (`.mix-*` in styles.css). */
-export const CLASS_COLORS: Record<AssetClass, string> = { SHARES: "var(--mix-shares)", BONDS: "var(--mix-bonds)", CASH: "var(--mix-cash)", OTHER: "var(--mix-other)" };
+export const CLASS_COLORS: Record<AssetClass, string> = {
+  SHARES: "var(--mix-shares)",
+  BONDS: "var(--mix-bonds)",
+  CASH: "var(--mix-cash)",
+  OTHER: "var(--mix-other)",
+};

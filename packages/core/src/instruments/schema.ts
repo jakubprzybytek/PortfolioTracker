@@ -44,16 +44,24 @@ export const InstrumentInput = z.object({
   /** Corporate bonds (no terms): nominal per bond, e.g. 1000 or 100; prices are % of it. */
   nominal: z.number().positive().optional(),
   /** Foreign bonds without a price source: known prices (% of nominal), interpolated at a constant yield in between. */
-  pricePath: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), price: z.number().positive() })).optional(),
+  pricePath: z
+    .array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), price: z.number().positive() }))
+    .optional(),
   /** Share splits (ETFs): from `date` on, one unit became `ratio` units. */
   splits: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), ratio: z.number().positive() })).optional(),
   /** Asset class, when it differs from the rule (by type; an ETF with "bond" in its name = bonds). */
   assetClass: z.enum(ASSET_CLASSES).optional(),
   /** Equity funds: the split across world regions (% adding up to 100) and the day it was typed. */
   regions: RegionWeightsInput.optional(),
-  regionsAsOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  regionsAsOf: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   /** The issuer's country (ISO alpha-2) when the ISIN's prefix doesn't give it (Eurobonds: XS). */
-  country: z.string().regex(/^[A-Z]{2}$/).optional(),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .optional(),
   /** Bonds and bond funds: the issuer, when it differs from the rule (by type; a fund by its name). */
   issuer: z.enum(ISSUERS).optional(),
 });

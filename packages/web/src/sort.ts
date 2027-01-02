@@ -18,7 +18,8 @@ export function parseSort(param: string | undefined, keys: readonly string[]): S
 }
 
 /** The URL value of a sort (undefined: the view's own order). */
-export const sortParam = (sort: Sort | null): string | undefined => (sort ? `${sort.desc ? "-" : ""}${sort.key}` : undefined);
+export const sortParam = (sort: Sort | null): string | undefined =>
+  sort ? `${sort.desc ? "-" : ""}${sort.key}` : undefined;
 
 /**
  * The sort after a click on `key`'s header: a new column starts ascending (descending with `firstDesc`, e.g. for
@@ -31,7 +32,8 @@ export function nextSort(current: Sort | null, key: string, firstDesc = false): 
 
 const collator = new Intl.Collator("pl", { numeric: true, sensitivity: "base" });
 
-const isEmpty = (v: SortValue) => v === null || v === undefined || v === "" || (typeof v === "number" && Number.isNaN(v));
+const isEmpty = (v: SortValue) =>
+  v === null || v === undefined || v === "" || (typeof v === "number" && Number.isNaN(v));
 
 /** Ascending order of two values, empty ones last. */
 export function compareValues(a: SortValue, b: SortValue): number {

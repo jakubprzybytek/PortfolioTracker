@@ -1,17 +1,20 @@
 // Corporate bonds' coupon periods.
 
+import { CouponPeriodInput, couponChecks, type InstrumentItem, type InterestPeriod } from "@portfolio/core";
 import type { APIGatewayProxyResultV2 } from "aws-lambda";
-import { couponChecks, CouponPeriodInput, type InstrumentItem, type InterestPeriod } from "@portfolio/core";
 import { queueValuation, repo } from "../../lib/context.ts";
 import { periodOf, withoutKeys } from "../data.ts";
-import { bodyOf, ISIN, issuesOf, json, type Routes, type RouteContext } from "../http.ts";
+import { bodyOf, ISIN, issuesOf, json, type RouteContext, type Routes } from "../http.ts";
 
 /** A corporate bond by ISIN, or the error response. */
-async function corporateBond(isin: string | undefined): Promise<{ inst: InstrumentItem } | { error: APIGatewayProxyResultV2 }> {
+async function corporateBond(
+  isin: string | undefined,
+): Promise<{ inst: InstrumentItem } | { error: APIGatewayProxyResultV2 }> {
   if (!isin || !ISIN.test(isin)) return { error: json(400, { error: "Invalid ISIN" }) };
   const inst = await repo.getInstrument(isin);
   if (!inst) return { error: json(404, { error: "Unknown instrument" }) };
-  if (inst.type !== "BOND_CORPORATE" || !inst.nominal) return { error: json(400, { error: `${inst.code} isn't a corporate bond: no coupon periods` }) };
+  if (inst.type !== "BOND_CORPORATE" || !inst.nominal)
+    return { error: json(400, { error: `${inst.code} isn't a corporate bond: no coupon periods` }) };
   return { inst };
 }
 
@@ -20,18 +23,31 @@ async function corporateBond(isin: string | undefined): Promise<{ inst: Instrume
  * differ from what's stored become "manual" (`rateSource` may say "coupons" or "obligacje.pl" when you accept the rate
  * those gave); a rate set by you settles `otherRate`. Then revalues from the period's start.
  */
-async function savePeriod(inst: InstrumentItem, body: unknown, existing?: InterestPeriod): Promise<APIGatewayProxyResultV2> {
+async function savePeriod(
+  inst: InstrumentItem,
+  body: unknown,
+  existing?: InterestPeriod,
+): Promise<APIGatewayProxyResultV2> {
   const b = (body ?? {}) as Record<string, unknown>;
   const stored = await repo.listCouponPeriods(inst.isin);
   // A field left out keeps its value; null clears the record day or the rate.
-  const pick = <K extends "end" | "recordDate" | "paymentDate" | "rate">(k: K) => (b[k] === null ? undefined : b[k] !== undefined ? b[k] : existing?.[k]);
+  const pick = <K extends "end" | "recordDate" | "paymentDate" | "rate">(k: K) =>
+    b[k] === null ? undefined : b[k] !== undefined ? b[k] : existing?.[k];
   const end = pick("end");
   const recordDate = pick("recordDate");
   const paymentDate = pick("paymentDate");
   const rate = pick("rate");
-  const datesChanged = !existing || end !== existing.end || recordDate !== existing.recordDate || paymentDate !== existing.paymentDate;
+  const datesChanged =
+    !existing || end !== existing.end || recordDate !== existing.recordDate || paymentDate !== existing.paymentDate;
   const rateChanged = rate !== existing?.rate;
-  const rateSource = rate === undefined ? undefined : typeof b["rateSource"] === "string" ? b["rateSource"] : rateChanged ? "manual" : existing?.rateSource;
+  const rateSource =
+    rate === undefined
+      ? undefined
+      : typeof b["rateSource"] === "string"
+        ? b["rateSource"]
+        : rateChanged
+          ? "manual"
+          : existing?.rateSource;
   const candidate = {
     isin: inst.isin,
     start: existing?.start ?? b["start"],
@@ -48,7 +64,8 @@ async function savePeriod(inst: InstrumentItem, body: unknown, existing?: Intere
   const p = parsed.data;
   const clash = stored.find((o) => o.start !== p.start && o.start < p.end && p.start < o.end);
   if (clash) return json(400, { error: `Overlaps the period ${clash.start} – ${clash.end}` });
-  if (!existing && stored.some((o) => o.start === p.start)) return json(409, { error: `A period starting ${p.start} exists` });
+  if (!existing && stored.some((o) => o.start === p.start))
+    return json(409, { error: `A period starting ${p.start} exists` });
   await repo.putCouponPeriods([p]);
   await queueValuation({ reason: existing ? "coupon period edited" : "coupon period added", from: p.start });
   return json(existing ? 200 : 201, p);
@@ -78,7 +95,14 @@ export const couponsRoutes = {
     const [periods, txs] = await Promise.all([repo.listCouponPeriods(inst.isin), repo.listTransactions()]);
     const own = txs.filter((t) => t.isin === inst.isin);
     const checks = couponChecks(periods, inst.nominal!, own, inst.isin);
-    return json(200, { isin: inst.isin, code: inst.code, nominal: inst.nominal, periods: periods.map(periodOf), coupons: checks.periods, unmatched: checks.unmatched.map(withoutKeys) });
+    return json(200, {
+      isin: inst.isin,
+      code: inst.code,
+      nominal: inst.nominal,
+      periods: periods.map(periodOf),
+      coupons: checks.periods,
+      unmatched: checks.unmatched.map(withoutKeys),
+    });
   },
   "POST /instruments/{isin}/coupons": async ({ event, isin }) => {
     const found = await corporateBond(isin);

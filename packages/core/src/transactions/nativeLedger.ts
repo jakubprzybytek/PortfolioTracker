@@ -43,8 +43,19 @@ export function nativeLedger(txs: TransactionInput[], currencyIsins: Map<string,
     // 1. Trades, redemptions and fees paid or received in a currency.
     for (const t of rows.filter((x) => !isCcy(x))) {
       const flow = plnFlow(t);
-      const paidFrom = (t.type === "BUY" || t.type === "FEE" || t.type === "TAX") && flow < 0 ? take((c) => c.type === "SELL" && Math.abs(plnFlow(c) + flow) < TOLERANCE) : undefined;
-      const paidTo = (t.type === "SELL" || t.type === "REDEMPTION" || t.type === "COUPON" || t.type === "DIVIDEND" || t.type === "INTEREST") && flow > 0 ? take((c) => c.type === "BUY" && Math.abs(plnFlow(c) + flow) < TOLERANCE) : undefined;
+      const paidFrom =
+        (t.type === "BUY" || t.type === "FEE" || t.type === "TAX") && flow < 0
+          ? take((c) => c.type === "SELL" && Math.abs(plnFlow(c) + flow) < TOLERANCE)
+          : undefined;
+      const paidTo =
+        (t.type === "SELL" ||
+          t.type === "REDEMPTION" ||
+          t.type === "COUPON" ||
+          t.type === "DIVIDEND" ||
+          t.type === "INTEREST") &&
+        flow > 0
+          ? take((c) => c.type === "BUY" && Math.abs(plnFlow(c) + flow) < TOLERANCE)
+          : undefined;
       const c = paidFrom ?? paidTo;
       if (!c) {
         out.push(t);
@@ -65,10 +76,22 @@ export function nativeLedger(txs: TransactionInput[], currencyIsins: Map<string,
     for (const buy of ccy.filter((c) => c.type === "BUY")) {
       if (used.has(buy)) continue;
       const to = currencyIsins.get(buy.isin!)!;
-      const sell = take((c) => c.type === "SELL" && currencyIsins.get(c.isin!) !== to && Math.abs(plnFlow(c) + plnFlow(buy)) < TOLERANCE);
+      const sell = take(
+        (c) =>
+          c.type === "SELL" && currencyIsins.get(c.isin!) !== to && Math.abs(plnFlow(c) + plnFlow(buy)) < TOLERANCE,
+      );
       if (!sell) continue;
       used.add(buy);
-      out.push({ date: day, account: buy.account, type: "EXCHANGE", amount: -units6(sell.quantity!), currency: currencyIsins.get(sell.isin!)!, toAmount: units6(buy.quantity!), toCurrency: to, ...(buy.note ? { note: buy.note } : {}) });
+      out.push({
+        date: day,
+        account: buy.account,
+        type: "EXCHANGE",
+        amount: -units6(sell.quantity!),
+        currency: currencyIsins.get(sell.isin!)!,
+        toAmount: units6(buy.quantity!),
+        toCurrency: to,
+        ...(buy.note ? { note: buy.note } : {}),
+      });
     }
 
     // 3. The rest with PLN: bought with PLN sent in, or sold for PLN.
@@ -76,8 +99,28 @@ export function nativeLedger(txs: TransactionInput[], currencyIsins: Map<string,
       if (used.has(c)) continue;
       const currency = currencyIsins.get(c.isin!)!;
       if (c.type === "BUY")
-        out.push({ date: day, account: c.account, type: "EXCHANGE", amount: c.amount, ...(c.fee ? { fee: round(c.fee) } : {}), currency: "PLN", toAmount: units6(c.quantity!), toCurrency: currency, ...(c.note ? { note: c.note } : {}) });
-      else out.push({ date: day, account: c.account, type: "EXCHANGE", amount: -units6(c.quantity!), currency, toAmount: round(c.amount), toCurrency: "PLN", ...(c.note ? { note: c.note } : {}) });
+        out.push({
+          date: day,
+          account: c.account,
+          type: "EXCHANGE",
+          amount: c.amount,
+          ...(c.fee ? { fee: round(c.fee) } : {}),
+          currency: "PLN",
+          toAmount: units6(c.quantity!),
+          toCurrency: currency,
+          ...(c.note ? { note: c.note } : {}),
+        });
+      else
+        out.push({
+          date: day,
+          account: c.account,
+          type: "EXCHANGE",
+          amount: -units6(c.quantity!),
+          currency,
+          toAmount: round(c.amount),
+          toCurrency: "PLN",
+          ...(c.note ? { note: c.note } : {}),
+        });
     }
   }
   // Drop undefined fields left by the rewrites.

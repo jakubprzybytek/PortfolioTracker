@@ -62,25 +62,36 @@ export function FeedPanel({ year, feed, onChange }: { year: string; feed: Feed |
     <section className="panel cf-feed" data-testid="cf-feed">
       <h3>Spreadsheet link</h3>
       <p className="muted">
-        The table above as CSV, for a spreadsheet: paste the formula into a cell and the summary (a header, the total, one row per account) fills in from there. Anyone
-        with the link can read these figures, so share the spreadsheet with care.
+        The table above as CSV, for a spreadsheet: paste the formula into a cell and the summary (a header, the total,
+        one row per account) fills in from there. Anyone with the link can read these figures, so share the spreadsheet
+        with care.
       </p>
       {feed === undefined && <p className="muted">Loading…</p>}
       {feed === null && !made && <p data-testid="cf-feed-state">No link.</p>}
       {feed && (
         <p data-testid="cf-feed-state">
-          Link created {fmtTime(feed.createdAt)}, {feed.lastUsedAt ? `last used ${fmtTime(feed.lastUsedAt)}` : "not used yet"}.
+          Link created {fmtTime(feed.createdAt)},{" "}
+          {feed.lastUsedAt ? `last used ${fmtTime(feed.lastUsedAt)}` : "not used yet"}.
         </p>
       )}
       {made && (
         <div className="cf-made">
           <div className="cf-formula">
-            <input readOnly value={formula} onFocus={(e) => e.target.select()} aria-label="IMPORTDATA formula" data-testid="cf-formula" />
+            <input
+              readOnly
+              value={formula}
+              onFocus={(e) => e.target.select()}
+              aria-label="IMPORTDATA formula"
+              data-testid="cf-formula"
+            />
             <button type="button" className="primary" onClick={() => void copy()} data-testid="cf-copy">
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <p className="muted">Shown only now: the app keeps only a fingerprint of it. For {year}; change the year in the formula for another.</p>
+          <p className="muted">
+            Shown only now: the app keeps only a fingerprint of it. For {year}; change the year in the formula for
+            another.
+          </p>
         </div>
       )}
       {error && <p className="error">{error}</p>}
@@ -88,7 +99,13 @@ export function FeedPanel({ year, feed, onChange }: { year: string; feed: Feed |
         {confirm ? (
           <>
             <span>The spreadsheet using the current link stops getting figures.</span>
-            <button type="button" className="danger" onClick={() => void (confirm === "replace" ? create() : revoke())} disabled={busy} data-testid="cf-confirm">
+            <button
+              type="button"
+              className="danger"
+              onClick={() => void (confirm === "replace" ? create() : revoke())}
+              disabled={busy}
+              data-testid="cf-confirm"
+            >
               {confirm === "replace" ? "Replace" : "Revoke"}
             </button>
             <button type="button" className="link" onClick={() => setConfirm(null)} disabled={busy}>
@@ -97,17 +114,35 @@ export function FeedPanel({ year, feed, onChange }: { year: string; feed: Feed |
           </>
         ) : feed ? (
           <>
-            <button type="button" className="primary" onClick={() => setConfirm("replace")} disabled={busy} data-testid="cf-replace">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setConfirm("replace")}
+              disabled={busy}
+              data-testid="cf-replace"
+            >
               Create new link
             </button>
-            <button type="button" className="danger-link" onClick={() => setConfirm("revoke")} disabled={busy} data-testid="cf-revoke">
+            <button
+              type="button"
+              className="danger-link"
+              onClick={() => setConfirm("revoke")}
+              disabled={busy}
+              data-testid="cf-revoke"
+            >
               Revoke
             </button>
           </>
         ) : (
           feed === null &&
           !made && (
-            <button type="button" className="primary" onClick={() => void create()} disabled={busy} data-testid="cf-create">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => void create()}
+              disabled={busy}
+              data-testid="cf-create"
+            >
               Create link
             </button>
           )

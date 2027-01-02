@@ -2,7 +2,8 @@ import type { BuyMoreRow } from "@portfolio/core";
 import { fmtNum, signClass } from "./format.ts";
 
 const fmtRate = (r: number | null | undefined) => (r === null || r === undefined ? "–" : `${fmtNum(r * 100, 2)}%`);
-const fmtSpread = (r: number | null | undefined) => (r === null || r === undefined ? "–" : `${r >= 0 ? "+" : "−"}${fmtNum(Math.abs(r) * 100, 2)} pp`);
+const fmtSpread = (r: number | null | undefined) =>
+  r === null || r === undefined ? "–" : `${r >= 0 ? "+" : "−"}${fmtNum(Math.abs(r) * 100, 2)} pp`;
 
 /**
  * The "bought today" half of a row's breakdown in Buy, hold or sell: one more bond at its last price (price, accrued
@@ -50,7 +51,9 @@ export function BoughtToday({ b, spread }: { b: BuyMoreRow; spread: number | nul
             <td>{money(received)}</td>
           </tr>
           <tr>
-            <td className="left">A year, after tax{b.grossYield !== null ? ` (before: ${fmtRate(b.grossYield)})` : ""}</td>
+            <td className="left">
+              A year, after tax{b.grossYield !== null ? ` (before: ${fmtRate(b.grossYield)})` : ""}
+            </td>
             <td>
               <strong>{fmtRate(b.netYield)}</strong>
             </td>

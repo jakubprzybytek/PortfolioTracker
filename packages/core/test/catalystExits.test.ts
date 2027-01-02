@@ -1,6 +1,17 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bondHistory, codePrefix, exitSignal, issuerKey, onCatalyst, parseCatalystMarkings, parseGpwExits, planExits, trackRecord, type TrackBond } from "../src/catalyst/index.ts";
+import {
+  bondHistory,
+  codePrefix,
+  exitSignal,
+  issuerKey,
+  onCatalyst,
+  parseCatalystMarkings,
+  parseGpwExits,
+  planExits,
+  type TrackBond,
+  trackRecord,
+} from "../src/catalyst/index.ts";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/catalyst/${name}`, import.meta.url), "utf8");
 
@@ -57,7 +68,9 @@ describe("GPW's suspensions and exclusions", () => {
 
 describe("Catalyst's special markings", () => {
   it("reads issuer and marking", () => {
-    expect(parseCatalystMarkings(fixture("catalyst-markings.html"))).toEqual([{ issuer: "KANCELARIA MEDIUS S.A. W RESTRUKTURYZACJI", marking: "/8" }]);
+    expect(parseCatalystMarkings(fixture("catalyst-markings.html"))).toEqual([
+      { issuer: "KANCELARIA MEDIUS S.A. W RESTRUKTURYZACJI", marking: "/8" },
+    ]);
   });
 
   it("matches names across sources without legal forms", () => {
@@ -77,22 +90,59 @@ describe("planExits", () => {
   it("stores the measures on known bonds, what's suspended now, and the markings' history", () => {
     const previous = [
       { issuer: "OLD S.A.", marking: "/1", firstSeen: "2026-01-02", lastSeen: "2026-11-06", current: true },
-      { issuer: "KANCELARIA MEDIUS S.A. W RESTRUKTURYZACJI", marking: "/8", firstSeen: "2026-10-01", lastSeen: "2026-11-06", current: true },
+      {
+        issuer: "KANCELARIA MEDIUS S.A. W RESTRUKTURYZACJI",
+        marking: "/8",
+        firstSeen: "2026-10-01",
+        lastSeen: "2026-11-06",
+        current: true,
+      },
     ];
-    const plan = planExits({ current, archive }, [{ issuer: "KANCELARIA MEDIUS S.A. W RESTRUKTURYZACJI", marking: "/8" }], bonds, previous, "2026-11-07", "2026-11-07T09:00:00Z");
-    expect(plan.events.map((e) => `${e.code} ${e.action}`).sort()).toEqual(["PDG1128 suspension", "VAN0727 exclusion", "VAN0727 suspension"]);
-    expect(plan.events.find((e) => e.code === "VAN0727" && e.action === "exclusion")).toMatchObject({ action: "exclusion", reason: "na wniosek emitenta", lei: "259400EV3V1EI11FS544" });
+    const plan = planExits(
+      { current, archive },
+      [{ issuer: "KANCELARIA MEDIUS S.A. W RESTRUKTURYZACJI", marking: "/8" }],
+      bonds,
+      previous,
+      "2026-11-07",
+      "2026-11-07T09:00:00Z",
+    );
+    expect(plan.events.map((e) => `${e.code} ${e.action}`).sort()).toEqual([
+      "PDG1128 suspension",
+      "VAN0727 exclusion",
+      "VAN0727 suspension",
+    ]);
+    expect(plan.events.find((e) => e.code === "VAN0727" && e.action === "exclusion")).toMatchObject({
+      action: "exclusion",
+      reason: "na wniosek emitenta",
+      lei: "259400EV3V1EI11FS544",
+    });
     expect(Object.keys(plan.now.suspended)).toEqual(["PLO276900035"]);
     expect(plan.unknownIsins).toBeGreaterThan(10);
     expect(plan.markings).toEqual([
-      { issuer: "KANCELARIA MEDIUS S.A. W RESTRUKTURYZACJI", marking: "/8", firstSeen: "2026-10-01", lastSeen: "2026-11-07", current: true },
+      {
+        issuer: "KANCELARIA MEDIUS S.A. W RESTRUKTURYZACJI",
+        marking: "/8",
+        firstSeen: "2026-10-01",
+        lastSeen: "2026-11-07",
+        current: true,
+      },
       { issuer: "OLD S.A.", marking: "/1", firstSeen: "2026-01-02", lastSeen: "2026-11-06", current: false },
     ]);
   });
 });
 
 describe("track record", () => {
-  const bond = (b: Partial<TrackBond>): TrackBond => ({ isin: "PLX", code: "ABC0126", maturity: "2026-01-20", status: "ended", firstSeen: "2020-01-02", lastSeen: "2026-01-12", lastClose: 100, events: [], ...b });
+  const bond = (b: Partial<TrackBond>): TrackBond => ({
+    isin: "PLX",
+    code: "ABC0126",
+    maturity: "2026-01-20",
+    status: "ended",
+    firstSeen: "2020-01-02",
+    lastSeen: "2026-01-12",
+    lastClose: 100,
+    events: [],
+    ...b,
+  });
   const asOf = "2026-11-07";
 
   it("reads an end at maturity near par as repaid, inferred", () => {
@@ -101,25 +151,71 @@ describe("track record", () => {
 
   it("reads an end long before maturity as early, and a GPW exclusion as stated", () => {
     expect(bondHistory(bond({ lastSeen: "2025-06-02" }), asOf)).toMatchObject({ outcome: "early", inferred: true });
-    const excluded = bond({ lastSeen: "2025-06-02", events: [{ published: "2025-06-03T17:00:00", action: "exclusion", reason: "przedterminowy wykup obligacji", signal: "early-redemption" }] });
+    const excluded = bond({
+      lastSeen: "2025-06-02",
+      events: [
+        {
+          published: "2025-06-03T17:00:00",
+          action: "exclusion",
+          reason: "przedterminowy wykup obligacji",
+          signal: "early-redemption",
+        },
+      ],
+    });
     expect(bondHistory(excluded, asOf)).toMatchObject({ outcome: "early", inferred: false });
   });
 
   it("flags an end below par, a bond past its maturity and distress measures", () => {
-    expect(bondHistory(bond({ lastClose: 42.5, lastSeen: "2024-03-01" }), asOf)).toMatchObject({ outcome: "below-par", flags: ["ended below par (42.50 on 2024-03-01)"] });
-    expect(bondHistory(bond({ status: "suspended", maturity: "2026-06-30" }), asOf)).toMatchObject({ outcome: "past-maturity" });
-    const knf = bond({ status: "listed", maturity: "2028-01-01", events: [{ published: "2026-05-04T08:30:00", action: "suspension", reason: "na żądanie KNF", signal: "distress" }] });
-    expect(bondHistory(knf, asOf)).toMatchObject({ outcome: "listed", flags: ["2026-05-04: suspension, na żądanie KNF"] });
+    expect(bondHistory(bond({ lastClose: 42.5, lastSeen: "2024-03-01" }), asOf)).toMatchObject({
+      outcome: "below-par",
+      flags: ["ended below par (42.50 on 2024-03-01)"],
+    });
+    expect(bondHistory(bond({ status: "suspended", maturity: "2026-06-30" }), asOf)).toMatchObject({
+      outcome: "past-maturity",
+    });
+    const knf = bond({
+      status: "listed",
+      maturity: "2028-01-01",
+      events: [
+        { published: "2026-05-04T08:30:00", action: "suspension", reason: "na żądanie KNF", signal: "distress" },
+      ],
+    });
+    expect(bondHistory(knf, asOf)).toMatchObject({
+      outcome: "listed",
+      flags: ["2026-05-04: suspension, na żądanie KNF"],
+    });
   });
 
   it("keeps the participants'-interest suspensions apart from the red flags", () => {
-    const b = bond({ status: "listed", maturity: "2028-01-01", events: [{ published: "2025-06-16T17:00:00", action: "suspension", reason: "ze względu na interes i bezpieczeństwo uczestników obrotu", signal: "attention" }] });
-    expect(bondHistory(b, asOf)).toMatchObject({ flags: [], attention: ["2025-06-16: suspension, ze względu na interes i bezpieczeństwo uczestników obrotu"] });
+    const b = bond({
+      status: "listed",
+      maturity: "2028-01-01",
+      events: [
+        {
+          published: "2025-06-16T17:00:00",
+          action: "suspension",
+          reason: "ze względu na interes i bezpieczeństwo uczestników obrotu",
+          signal: "attention",
+        },
+      ],
+    });
+    expect(bondHistory(b, asOf)).toMatchObject({
+      flags: [],
+      attention: ["2025-06-16: suspension, ze względu na interes i bezpieczeństwo uczestników obrotu"],
+    });
     expect(trackRecord([b], asOf).attention).toHaveLength(1);
   });
 
   it("sums an issuer's bonds, newest maturity first, with the markings among the flags", () => {
-    const r = trackRecord([bond({ code: "ABC0126" }), bond({ code: "ABC0128", status: "listed", maturity: "2028-01-01" }), bond({ code: "ABC0124", maturity: "2024-05-01", lastSeen: "2023-01-02" })], asOf, ["/8"]);
+    const r = trackRecord(
+      [
+        bond({ code: "ABC0126" }),
+        bond({ code: "ABC0128", status: "listed", maturity: "2028-01-01" }),
+        bond({ code: "ABC0124", maturity: "2024-05-01", lastSeen: "2023-01-02" }),
+      ],
+      asOf,
+      ["/8"],
+    );
     expect(r.counts).toMatchObject({ repaid: 1, listed: 1, early: 1 });
     expect(r.bonds.map((b) => b.code)).toEqual(["ABC0128", "ABC0126", "ABC0124"]);
     expect(r.since).toBe("2020-01-02");

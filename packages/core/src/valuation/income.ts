@@ -2,7 +2,7 @@
 // NBP rate of the business day before each (as the Dashboard's income and Polish tax). Every account counts.
 
 import type { TransactionItem } from "../db/items.ts";
-import { toPlnD1, type FxHistory } from "./fx.ts";
+import { type FxHistory, toPlnD1 } from "./fx.ts";
 
 export interface YearIncome {
   year: number;
@@ -31,5 +31,11 @@ export function incomeByYear(transactions: TransactionItem[], fx: FxHistory): Ye
   }
   return [...years.values()]
     .sort((a, b) => a.year - b.year)
-    .map((y) => ({ year: y.year, coupons: round2(y.coupons), dividends: round2(y.dividends), interest: round2(y.interest), total: round2(y.total) }));
+    .map((y) => ({
+      year: y.year,
+      coupons: round2(y.coupons),
+      dividends: round2(y.dividends),
+      interest: round2(y.interest),
+      total: round2(y.total),
+    }));
 }

@@ -4,7 +4,21 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { TransactionItem } from "../db/items.ts";
 
-export const transactionTypes = ["BUY", "SELL", "COUPON", "REDEMPTION", "DEPOSIT", "WITHDRAWAL", "FEE", "TAX", "INTEREST", "DIVIDEND", "SPLIT", "EXCHANGE", "WRITE_OFF"] as const;
+export const transactionTypes = [
+  "BUY",
+  "SELL",
+  "COUPON",
+  "REDEMPTION",
+  "DEPOSIT",
+  "WITHDRAWAL",
+  "FEE",
+  "TAX",
+  "INTEREST",
+  "DIVIDEND",
+  "SPLIT",
+  "EXCHANGE",
+  "WRITE_OFF",
+] as const;
 
 /** An account name: up to 100 characters, no "#" (it separates the parts of the table keys). */
 export const ACCOUNT_NAME = /^[^#]{1,100}$/;
@@ -14,7 +28,10 @@ export const TransactionInput = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   account: z.string().regex(ACCOUNT_NAME, "1–100 characters, no #"),
   type: z.enum(transactionTypes),
-  isin: z.string().regex(/^[A-Z]{2}[A-Z0-9]{9}\d$/).optional(),
+  isin: z
+    .string()
+    .regex(/^[A-Z]{2}[A-Z0-9]{9}\d$/)
+    .optional(),
   quantity: z.number().positive().optional(),
   /** Bonds: clean price in % of nominal; ETFs: in the instrument's currency. */
   price: z.number().optional(),
@@ -32,9 +49,15 @@ export const TransactionInput = z.object({
   /** Withheld at source (money in only: coupons, dividends, interest …), in `currency`; `amount` is net of it. */
   tax: z.number().nonnegative().optional(),
   /** Retail bonds: when interest starts (the purchase date), if not the transaction date. */
-  valueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  valueDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   /** BUY/SELL: the settlement day, when the broker reports it (tax counts from it; not part of the id). */
-  settleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  settleDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   currency: z.string().length(3).default("PLN"),
   note: z.string().optional(),
   /** DEPOSIT/WITHDRAWAL of an IKE or IKZE: a transfer from or to another IKE or IKZE, not counted towards the yearly limit. */
@@ -68,7 +91,10 @@ export function transactionId(t: z.output<typeof TransactionInput>): string {
   return h.digest("hex").slice(0, 16);
 }
 
-export function parseTransactionFile(json: string, source: string): Omit<TransactionItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">[] {
+export function parseTransactionFile(
+  json: string,
+  source: string,
+): Omit<TransactionItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">[] {
   const parsed = TransactionFile.parse(JSON.parse(json));
   return parsed.map((t) => {
     const { id: _ignored, ...rest } = t;

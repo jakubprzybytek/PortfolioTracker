@@ -3,11 +3,11 @@
 //   net deposits + income + costs = net bought (shares, bonds, other) + change in cash.
 // Foreign currency held as an "instrument" (type CURRENCY) is cash, so buying it moves nothing out of cash.
 
-import type { TransactionItem } from "../db/items.ts";
 import { round2 } from "../bonds/izIndex.ts";
+import type { TransactionItem } from "../db/items.ts";
 import { cashEffects } from "../valuation/cash.ts";
-import { toPlnD1, type FxHistory } from "../valuation/fx.ts";
-import { assetClassOf, type AssetClass } from "../valuation/history.ts";
+import { type FxHistory, toPlnD1 } from "../valuation/fx.ts";
+import { type AssetClass, assetClassOf } from "../valuation/history.ts";
 import type { Months } from "./cashFlows.ts";
 
 /** The classes money is invested in; cash is what's left. */
@@ -67,7 +67,13 @@ const rowOf = (net: Months): MoneyRow => ({ net, total: round2(net.reduce((s, v)
 const INCOME = new Set(["COUPON", "DIVIDEND", "INTEREST"]);
 const DISPOSAL = new Set(["SELL", "REDEMPTION", "WRITE_OFF"]);
 
-export function moneyFlow(transactions: TransactionItem[], instruments: Instrument[], year: number, fx?: FxHistory, account: string | null = null): MoneyFlow {
+export function moneyFlow(
+  transactions: TransactionItem[],
+  instruments: Instrument[],
+  year: number,
+  fx?: FxHistory,
+  account: string | null = null,
+): MoneyFlow {
   const byIsin = new Map(instruments.map((i) => [i.isin, i]));
   const accounts = [...new Set(transactions.map((t) => t.account))].sort((a, b) => a.localeCompare(b, "pl"));
   const years = new Map<number, Map<Bucket, Months>>();
@@ -118,7 +124,9 @@ export function moneyFlow(transactions: TransactionItem[], instruments: Instrume
       const sold = of(`${assetClass}:sold`);
       return { assetClass, bought, sold, ...rowOf(bought.map((v, i) => round2(v - sold[i]!))) };
     });
-    const cash = zeros().map((_, i) => round2(deposits[i]! + income[i]! + costs[i]! - classes.reduce((s, c) => s + c.net[i]!, 0)));
+    const cash = zeros().map((_, i) =>
+      round2(deposits[i]! + income[i]! + costs[i]! - classes.reduce((s, c) => s + c.net[i]!, 0)),
+    );
     return { deposits: rowOf(deposits), income: rowOf(income), costs: rowOf(costs), classes, cash: rowOf(cash) };
   };
 
@@ -133,14 +141,28 @@ export function moneyFlow(transactions: TransactionItem[], instruments: Instrume
       instruments: [...perInstrument]
         .filter(([, p]) => p.cls === c.assetClass && p.turnover > 0)
         .sort(([, a], [, b]) => b.turnover - a.turnover)
-        .map(([isin, p]) => ({ isin, code: byIsin.get(isin)?.code ?? isin, name: byIsin.get(isin)?.name ?? isin, ...rowOf(p.net.map(round2)) })),
+        .map(([isin, p]) => ({
+          isin,
+          code: byIsin.get(isin)?.code ?? isin,
+          name: byIsin.get(isin)?.name ?? isin,
+          ...rowOf(p.net.map(round2)),
+        })),
     })),
     byYear: [...years.keys()]
       .sort((a, b) => a - b)
       .map((y) => {
         const r = yearOf(y);
         const [SHARES, BONDS, OTHER] = r.classes.map((c) => c.total) as [number, number, number];
-        return { year: y, deposits: r.deposits.total, income: r.income.total, costs: r.costs.total, SHARES, BONDS, OTHER, CASH: r.cash.total };
+        return {
+          year: y,
+          deposits: r.deposits.total,
+          income: r.income.total,
+          costs: r.costs.total,
+          SHARES,
+          BONDS,
+          OTHER,
+          CASH: r.cash.total,
+        };
       }),
     ...(missing.length ? { missingRates: missing } : {}),
   };

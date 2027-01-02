@@ -31,7 +31,8 @@ export const targetsRoutes = {
     // The equity funds' regions (by ISIN, from the instruments) and the target per region (null until set); the app
     // sums them over the latest snapshot's holdings (core/regions).
     const funds: Record<string, FundRegions> = {};
-    for (const i of await repo.listInstruments()) if (i.regions) funds[i.isin] = { regions: i.regions, regionsAsOf: i.regionsAsOf ?? "" };
+    for (const i of await repo.listInstruments())
+      if (i.regions) funds[i.isin] = { regions: i.regions, regionsAsOf: i.regionsAsOf ?? "" };
     return json(200, { funds, targets: (await repo.getSetting<RegionTargets>(REGION_TARGETS_SETTING)) ?? null });
   },
   "PUT /regions/targets": async ({ event }) => {

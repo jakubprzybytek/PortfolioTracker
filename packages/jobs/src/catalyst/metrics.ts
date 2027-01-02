@@ -2,22 +2,22 @@
 // a screen row per listed bond (core/catalyst/screen.ts) from its last 90 sessions, 30 quotes, terms and interest
 // periods. Run by the worker when the daily job, a backfill or a change of assumptions asks for it.
 
+import { addDays, Repository, type RetailTerms, retailOffers } from "@portfolio/core";
+import type { IssuerSignals } from "@portfolio/core/catalyst/index";
 import {
-  catalystAssumptions,
-  issuerKey,
-  fixedCurve,
-  recentSessions,
-  screenRow,
-  wzCurve,
   type CatalystAssumptions,
   type CatalystSessionItem,
+  catalystAssumptions,
+  fixedCurve,
+  issuerKey,
+  recentSessions,
+  screenRow,
   type TreasuryQuote,
+  wzCurve,
 } from "@portfolio/core/catalyst/index";
-import { Repository, addDays, retailOffers, type RetailTerms } from "@portfolio/core";
-import { catalystRepo } from "./context.ts";
 import { analysisInputs, analysisOf } from "./analysis.ts";
+import { catalystRepo } from "./context.ts";
 import { buildIndex } from "./premiums.ts";
-import type { IssuerSignals } from "@portfolio/core/catalyst/index";
 
 /** Bonds read at once (each two or three queries). */
 const AT_ONCE = 16;
@@ -53,7 +53,12 @@ export async function computeMetrics(): Promise<{ itemsWritten: number; note: st
   const from = window.at(-1)!;
   const quotesFrom = window[Math.min(29, window.length - 1)]!;
 
-  const [bonds, terms, saved, exitsNow] = await Promise.all([catalystRepo.listBonds(), catalystRepo.listTerms(), catalystRepo.getSetting<Partial<CatalystAssumptions>>(ASSUMPTIONS_SETTING), catalystRepo.getExitsNow()]);
+  const [bonds, terms, saved, exitsNow] = await Promise.all([
+    catalystRepo.listBonds(),
+    catalystRepo.listTerms(),
+    catalystRepo.getSetting<Partial<CatalystAssumptions>>(ASSUMPTIONS_SETTING),
+    catalystRepo.getExitsNow(),
+  ]);
   const offers = await offersOn(date);
   const { assumptions } = catalystAssumptions(saved, offers);
   const termsBy = new Map(terms.map((t) => [t.isin, t]));
@@ -73,14 +78,35 @@ export async function computeMetrics(): Promise<{ itemsWritten: number; note: st
   const treasury: TreasuryQuote[] = data.flatMap(({ bond, sessions }) => {
     if (bond.segment !== "treasury" || bond.currency !== "PLN" || !bond.maturity) return [];
     const s = sessions.find((x: CatalystSessionItem) => x.date === date && x.market.startsWith("GPW"));
-    return s && s.close !== null && s.nominal ? [{ code: bond.code, maturity: bond.maturity, close: s.close, rate: s.rate, accruedInterest: s.accruedInterest ?? 0, nominal: s.nominal }] : [];
+    return s && s.close !== null && s.nominal
+      ? [
+          {
+            code: bond.code,
+            maturity: bond.maturity,
+            close: s.close,
+            rate: s.rate,
+            accruedInterest: s.accruedInterest ?? 0,
+            nominal: s.nominal,
+          },
+        ]
+      : [];
   });
   const fixed = fixedCurve(treasury, date);
   const wz = wzCurve(treasury, date);
   await catalystRepo.putCurve({ date, fixed, wz, computedAt: new Date().toISOString() });
 
   const rows = data.map(({ bond, sessions, quotes, coupons }) =>
-    screenRow({ bond, terms: termsBy.get(bond.isin), coupons, sessions, quotes, fixedCurve: fixed, wzCurve: wz, offers, assumptions }),
+    screenRow({
+      bond,
+      terms: termsBy.get(bond.isin),
+      coupons,
+      sessions,
+      quotes,
+      fixedCurve: fixed,
+      wzCurve: wz,
+      offers,
+      assumptions,
+    }),
   );
   // GPW's measures in force (the exits job): a suspended bond, an issuer marked (bankruptcy, restructuring …).
   const marked = new Set((exitsNow?.marked ?? []).map((m) => issuerKey(m.issuer)));
@@ -100,10 +126,16 @@ export async function computeMetrics(): Promise<{ itemsWritten: number; note: st
     signals.set(e.entityId, {
       state: a.state,
       ruleSet: a.ruleSet,
-      dimensions: (a.scorecard?.dimensions ?? []).map((d) => ({ name: d.name, signal: d.signal, ...(d.trend ? { arrow: d.trend.arrow } : {}) })),
+      dimensions: (a.scorecard?.dimensions ?? []).map((d) => ({
+        name: d.name,
+        signal: d.signal,
+        ...(d.trend ? { arrow: d.trend.arrow } : {}),
+      })),
       ...(a.scorecard?.confidence ? { confidence: a.scorecard.confidence.level } : {}),
       ...(a.source ? { latestPeriodEnd: a.source.latestPeriodEnd } : {}),
-      ...(a.source?.interim ? { interim: { label: a.source.interim.label, ttm: a.source.interim.ttm.length > 0 } } : {}),
+      ...(a.source?.interim
+        ? { interim: { label: a.source.interim.label, ttm: a.source.interim.ttm.length > 0 } }
+        : {}),
     });
   }
   for (const row of rows) {
@@ -118,10 +150,21 @@ export async function computeMetrics(): Promise<{ itemsWritten: number; note: st
   // day (the screen's is the history's own), then the day's market index. Not for the State's bonds (their premium is
   // the curve).
   const bondBy = new Map(listed.map((b) => [b.isin, b]));
-  const traded = rows.filter((r) => r.premium !== null && r.premiumBasis !== null && r.lastTraded === date && bondBy.get(r.isin)?.segment !== "treasury");
+  const traded = rows.filter(
+    (r) =>
+      r.premium !== null &&
+      r.premiumBasis !== null &&
+      r.lastTraded === date &&
+      bondBy.get(r.isin)?.segment !== "treasury",
+  );
   for (let i = 0; i < traded.length; i += AT_ONCE)
-    await Promise.all(traded.slice(i, i + AT_ONCE).map((r) => catalystRepo.addPremium(r.isin, r.premiumBasis!, date, r.premium!)));
-  const index = await buildIndex(bonds, (await catalystRepo.listDays(addDays(date, -30), date)).map((d) => d.date));
+    await Promise.all(
+      traded.slice(i, i + AT_ONCE).map((r) => catalystRepo.addPremium(r.isin, r.premiumBasis!, date, r.premium!)),
+    );
+  const index = await buildIndex(
+    bonds,
+    (await catalystRepo.listDays(addDays(date, -30), date)).map((d) => d.date),
+  );
   return {
     itemsWritten: written + 1 + traded.length + index.written,
     note: `${date}: ${rows.length} bonds, ${withYield} with a yield, ${withPremium} with a premium (${traded.length} traded today, added to their histories); curve of ${fixed.length} fixed and ${wz.length} WZ series; ${offers.length} retail offers; ${index.note}`,

@@ -17,7 +17,9 @@ interface TokenView {
 /** The stage this page belongs to, for the login command (prod at the root domain). */
 const stage = () => {
   const host = window.location.hostname;
-  return host.startsWith("localhost") || host.startsWith("127.") ? "dev" : (/^([a-z0-9-]+)\.portfoliotracker\./.exec(host)?.[1] ?? "prod");
+  return host.startsWith("localhost") || host.startsWith("127.")
+    ? "dev"
+    : (/^([a-z0-9-]+)\.portfoliotracker\./.exec(host)?.[1] ?? "prod");
 };
 
 export function AgentTokenPanel() {
@@ -44,7 +46,9 @@ export function AgentTokenPanel() {
   };
   const create = () =>
     act(async () => {
-      const res = await apiSend<{ id: string; name: string; token: string }>("POST", "/catalyst/agent-tokens", { name: name.trim() });
+      const res = await apiSend<{ id: string; name: string; token: string }>("POST", "/catalyst/agent-tokens", {
+        name: name.trim(),
+      });
       setMade({ id: res.id, name: res.name, token: res.token });
       setName("");
       setCopied(false);
@@ -67,8 +71,10 @@ export function AgentTokenPanel() {
     <section className="panel cat-agent-token" data-testid="agent-token">
       <h3>AI agent's tokens</h3>
       <p className="muted">
-        What the agent uses through the <code>catalyst</code> CLI: reading the module, and writing names, company descriptions (a lender's kind included), reports, collected figures, judgements and checklist entries. Not market data, settings, rule-set overrides, the AI analysis switches,
-        year reviews, or anything of the portfolio. One token per machine or routine: its name is recorded with what the agent writes.
+        What the agent uses through the <code>catalyst</code> CLI: reading the module, and writing names, company
+        descriptions (a lender's kind included), reports, collected figures, judgements and checklist entries. Not
+        market data, settings, rule-set overrides, the AI analysis switches, year reviews, or anything of the portfolio.
+        One token per machine or routine: its name is recorded with what the agent writes.
       </p>
       {state.loading && !state.data && <p className="muted">Loading…</p>}
       {state.data && tokens.length === 0 && <p data-testid="agent-token-state">No token.</p>}
@@ -79,13 +85,19 @@ export function AgentTokenPanel() {
               <span>
                 <strong>{t.name}</strong>{" "}
                 <span className="muted">
-                  made {fmtDateTime(t.createdAt)}, {t.lastUsedAt ? `last used ${fmtDateTime(t.lastUsedAt)}` : "not used yet"}
+                  made {fmtDateTime(t.createdAt)},{" "}
+                  {t.lastUsedAt ? `last used ${fmtDateTime(t.lastUsedAt)}` : "not used yet"}
                 </span>
               </span>
               {confirm === t.id ? (
                 <span className="confirm">
                   "{t.name}" stops working.
-                  <button type="button" disabled={busy} onClick={() => void revoke(t.id)} data-testid="agent-token-confirm">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void revoke(t.id)}
+                    data-testid="agent-token-confirm"
+                  >
                     Revoke
                   </button>
                   <button type="button" disabled={busy} onClick={() => setConfirm(null)}>
@@ -104,10 +116,19 @@ export function AgentTokenPanel() {
       {made && (
         <div className="cat-token-made" data-testid="agent-token-made">
           <p>
-            "{made.name}", shown only now. Click Copy, then on that machine type <code>! npx catalyst login --stage {stage()} --from-clipboard</code> in Claude Code (or, in a terminal, <code>npx catalyst login --stage {stage()}</code> and paste it at the prompt). The CLI keeps it in your profile and shows only its last four characters; the agent never sees it.
+            "{made.name}", shown only now. Click Copy, then on that machine type{" "}
+            <code>! npx catalyst login --stage {stage()} --from-clipboard</code> in Claude Code (or, in a terminal,{" "}
+            <code>npx catalyst login --stage {stage()}</code> and paste it at the prompt). The CLI keeps it in your
+            profile and shows only its last four characters; the agent never sees it.
           </p>
           <div className="cf-formula">
-            <input readOnly value={made.token} onFocus={(e) => e.target.select()} aria-label="Agent token" data-testid="agent-token-value" />
+            <input
+              readOnly
+              value={made.token}
+              onFocus={(e) => e.target.select()}
+              aria-label="Agent token"
+              data-testid="agent-token-value"
+            />
             <button type="button" className="primary" onClick={() => void copy()} data-testid="agent-token-copy">
               {copied ? "Copied" : "Copy"}
             </button>
@@ -121,7 +142,14 @@ export function AgentTokenPanel() {
           if (name.trim()) void create();
         }}
       >
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Name, e.g. Laptop" aria-label="New token's name" data-testid="agent-token-name" />
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={40}
+          placeholder="Name, e.g. Laptop"
+          aria-label="New token's name"
+          data-testid="agent-token-name"
+        />
         <button type="submit" className="primary" disabled={busy || !name.trim()} data-testid="agent-token-create">
           Make a token
         </button>

@@ -39,7 +39,11 @@ export function squarify<T extends { value: number }>(items: T[], { x, y, w, h }
     // Add to the row as long as its worst box gets no more stretched.
     while (queue.length) {
       const total = area + queue[0]!.area;
-      const worst = Math.max(...[...row, queue[0]!].map((r) => Math.max((side * side * r.area) / (total * total), (total * total) / (side * side * r.area))));
+      const worst = Math.max(
+        ...[...row, queue[0]!].map((r) =>
+          Math.max((side * side * r.area) / (total * total), (total * total) / (side * side * r.area)),
+        ),
+      );
       if (row.length && worst > best) break;
       best = worst;
       area = total;
@@ -83,7 +87,14 @@ export function treemap(root: AllocationNode, width: number, height: number): Tr
     }
     const group = node.children.length > 0 && box.w >= 26 && box.h >= HEADING + 16;
     out.push({ ...box, node, names, group, depth });
-    if (group) for (const [child, b] of squarify(node.children, { x: box.x + INSET, y: box.y + HEADING + 1, w: box.w - 2 * INSET, h: box.h - HEADING - 1 - INSET })) place(child, b, depth + 1);
+    if (group)
+      for (const [child, b] of squarify(node.children, {
+        x: box.x + INSET,
+        y: box.y + HEADING + 1,
+        w: box.w - 2 * INSET,
+        h: box.h - HEADING - 1 - INSET,
+      }))
+        place(child, b, depth + 1);
   };
   for (const [child, b] of squarify(root.children, { x: 0, y: 0, w: width, h: height })) place(child, b, 0);
   return out;

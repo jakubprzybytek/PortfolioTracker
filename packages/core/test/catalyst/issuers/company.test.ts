@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { FinancialYear } from "../../../src/catalyst/financials.ts";
 import { companyAnalysis, companyRuleSet, DIMENSIONS, sixDimensions } from "../../../src/catalyst/issuers/company.ts";
 import type { DimensionResult } from "../../../src/catalyst/issuers/scorecard.ts";
-import type { FinancialYear } from "../../../src/catalyst/financials.ts";
 
-const dim = (name: string, signal: DimensionResult["signal"], metrics: [string, DimensionResult["signal"]][] = []): DimensionResult => ({
+const dim = (
+  name: string,
+  signal: DimensionResult["signal"],
+  metrics: [string, DimensionResult["signal"]][] = [],
+): DimensionResult => ({
   name,
   signal,
   metrics: metrics.map(([n, s]) => ({ name: n, value: 1, formattedValue: "1", signal: s })),
@@ -31,16 +35,32 @@ describe("six dimensions", () => {
   });
 
   it("gives no arrow under three years (trend metrics n/a), a flat one for yellow", () => {
-    expect(sixDimensions([dim("Debt Burden", "green"), dim("Financial Trend", "na", [["Net Debt/EBITDA Trend", "na"]])])[0]!.trend).toBeUndefined();
-    expect(sixDimensions([dim("Profitability", "green"), dim("Financial Trend", "yellow", [["Revenue CAGR", "green"], ["EBITDA Margin Trend", "yellow"]])])[0]!.trend!.arrow).toBe("flat");
+    expect(
+      sixDimensions([dim("Debt Burden", "green"), dim("Financial Trend", "na", [["Net Debt/EBITDA Trend", "na"]])])[0]!
+        .trend,
+    ).toBeUndefined();
+    expect(
+      sixDimensions([
+        dim("Profitability", "green"),
+        dim("Financial Trend", "yellow", [
+          ["Revenue CAGR", "green"],
+          ["EBITDA Margin Trend", "yellow"],
+        ]),
+      ])[0]!.trend!.arrow,
+    ).toBe("flat");
   });
 });
 
 describe("rule sets", () => {
   it("takes a lender's kind, then an override, then the industry's rules", () => {
-    expect(companyRuleSet({ industry: "Finance", financeRuleSet: "leasing" }, [])).toEqual({ ruleSet: "leasing", lender: true });
+    expect(companyRuleSet({ industry: "Finance", financeRuleSet: "leasing" }, [])).toEqual({
+      ruleSet: "leasing",
+      lender: true,
+    });
     expect(companyRuleSet({ industry: "Finance" }, ["Kruk S.A."])).toEqual({ ruleSet: "collector", lender: true });
-    expect(companyRuleSet({ industry: "Retail", ruleSetOverride: { ruleSet: "general", reason: "distributor" } }, [])).toEqual({ ruleSet: "general", lender: false });
+    expect(
+      companyRuleSet({ industry: "Retail", ruleSetOverride: { ruleSet: "general", reason: "distributor" } }, []),
+    ).toEqual({ ruleSet: "general", lender: false });
     expect(companyRuleSet({ industry: "Developer" }, [])).toEqual({ ruleSet: "developer", lender: false });
     expect(companyRuleSet({}, [])).toEqual({ ruleSet: "general", lender: false });
   });
@@ -70,10 +90,26 @@ describe("a company's analysis", () => {
       enteredBy: "t",
       importedAt: "2026-01-01T00:00:00Z",
     }) as FinancialYear;
-  const figures = { revenue: 500, ebit: 60, depreciation: 20, interestExpense: 10, netProfit: 40, totalAssets: 800, equity: 400, financialDebt: 200, cash: 50, currentAssets: 300, currentLiabilities: 150 };
+  const figures = {
+    revenue: 500,
+    ebit: 60,
+    depreciation: 20,
+    interestExpense: 10,
+    netProfit: 40,
+    totalAssets: 800,
+    equity: 400,
+    financialDebt: 200,
+    cash: 50,
+    currentAssets: 300,
+    currentLiabilities: 150,
+  };
 
   it("scores a company with reports: six dimensions with refinancing, arrows from three years, confidence", () => {
-    const years = [year("2025-12-31", figures), year("2024-12-31", { ...figures, revenue: 450 }), year("2023-12-31", { ...figures, revenue: 400 })];
+    const years = [
+      year("2025-12-31", figures),
+      year("2024-12-31", { ...figures, revenue: 450 }),
+      year("2023-12-31", { ...figures, revenue: 400 }),
+    ];
     const bonds = [{ isin: "PL1", name: "ABC0127", currency: "PLN", issueValue: 50e6, maturityDay: "2027-01-15" }];
     const a = companyAnalysis({ industry: "Manufacturing" }, [], years, bonds, {}, "2026-11-08");
     expect(a.state).toBe("scored");
@@ -86,7 +122,10 @@ describe("a company's analysis", () => {
 
   it("says when there's no report, and leaves banks and a Finance company without its kind unscored", () => {
     expect(companyAnalysis({ industry: "Developer" }, [], [], [], {}, "2026-11-08").state).toBe("no-report");
-    expect(companyAnalysis({ industry: "Finance" }, ["Some Bank S.A."], [year("2025-12-31", figures)], [], {}, "2026-11-08").state).toBe("out-of-scope");
+    expect(
+      companyAnalysis({ industry: "Finance" }, ["Some Bank S.A."], [year("2025-12-31", figures)], [], {}, "2026-11-08")
+        .state,
+    ).toBe("out-of-scope");
     expect(companyAnalysis({ industry: "Municipal" }, [], [], [], {}, "2026-11-08").state).toBe("out-of-scope");
   });
 });

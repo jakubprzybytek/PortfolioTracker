@@ -4,8 +4,14 @@
 // checks what it's sent again before storing (the parsers aren't in its functions): the balance sheet adds up, its
 // lines add up to their totals. Types only from filings/: no parser code here.
 
-import type { FilingExtraction, FilingField, FilingScope, ParsedFiling, SourcedFigure } from "./filings/filingParser.ts";
-import { itemTotals, lineChecks, type ItemTotals, type StatementLine } from "./filings/statementLines.ts";
+import type {
+  FilingExtraction,
+  FilingField,
+  FilingScope,
+  ParsedFiling,
+  SourcedFigure,
+} from "./filings/filingParser.ts";
+import { type ItemTotals, itemTotals, lineChecks, type StatementLine } from "./filings/statementLines.ts";
 
 export type ReviewStatus = "parsed" | "hand-checked" | "flagged";
 
@@ -51,7 +57,11 @@ export const filingKey = (entityId: string, periodEnd: string, scope: FilingScop
   `catalyst/filings/${entityId.replace(":", "-")}/${periodEnd}-${scope}-${sha256.slice(0, 12)}.${extension}`;
 
 /** The rows a filing gives, one per year it shows. */
-export function filingRows(entityId: string, filing: ParsedFiling, meta: { key: string; sha256: string; enteredBy: string; importedAt: string }): FinancialYear[] {
+export function filingRows(
+  entityId: string,
+  filing: ParsedFiling,
+  meta: { key: string; sha256: string; enteredBy: string; importedAt: string },
+): FinancialYear[] {
   const reportPeriodEnd = filing.periods[0]?.periodEnd ?? "";
   return filing.periods.map((p) => ({
     entityId,
@@ -121,27 +131,41 @@ export function rowChecks(row: Pick<FinancialYear, "period" | "lines" | "present
   const assets = total("totalAssets");
   const equityAndLiabilities = total("totalEquityAndLiabilities");
   if (assets !== undefined && equityAndLiabilities !== undefined && Math.abs(assets - equityAndLiabilities) > tolerance)
-    checks.push(`${row.period}: total assets ${assets.toLocaleString("en-US")} ≠ total equity and liabilities ${equityAndLiabilities.toLocaleString("en-US")}`);
+    checks.push(
+      `${row.period}: total assets ${assets.toLocaleString("en-US")} ≠ total equity and liabilities ${equityAndLiabilities.toLocaleString("en-US")}`,
+    );
   return checks;
 }
 
 /** Differences between hand-read figures (thousands, as printed) and a year's figures: "revenue 1,234 ≠ 1,240". */
-export function knownDifferences(thousands: Record<string, number>, figures: Partial<Record<FilingField, SourcedFigure>> | undefined): string[] {
+export function knownDifferences(
+  thousands: Record<string, number>,
+  figures: Partial<Record<FilingField, SourcedFigure>> | undefined,
+): string[] {
   if (!figures) return ["no figures"];
   return Object.entries(thousands).flatMap(([field, want]) => {
     const got = figures[field as FilingField]?.value;
     const gotThousands = got === undefined ? undefined : Math.round(got / 1000);
-    return gotThousands === want ? [] : [`${field} ${gotThousands?.toLocaleString("en-US") ?? "missing"} ≠ ${want.toLocaleString("en-US")}`];
+    return gotThousands === want
+      ? []
+      : [`${field} ${gotThousands?.toLocaleString("en-US") ?? "missing"} ≠ ${want.toLocaleString("en-US")}`];
   });
 }
 
 /** Problems with a year's statement lines: a statement missing, or the total assets line not the figure. */
-export function lineProblems(lines: StatementLine[] | undefined, figures: Partial<Record<FilingField, SourcedFigure>> | undefined): string[] {
+export function lineProblems(
+  lines: StatementLine[] | undefined,
+  figures: Partial<Record<FilingField, SourcedFigure>> | undefined,
+): string[] {
   if (!lines?.length) return ["no statement lines"];
-  const problems = (["balance", "income", "cashFlow"] as const).filter((s) => !lines.some((l) => l.statement === s)).map((s) => `no ${s} lines`);
+  const problems = (["balance", "income", "cashFlow"] as const)
+    .filter((s) => !lines.some((l) => l.statement === s))
+    .map((s) => `no ${s} lines`);
   const assets = lines.find((l) => l.statement === "balance" && l.item === "totalAssets");
   if (!assets) problems.push("no total assets line");
   else if (figures?.totalAssets && Math.round(assets.value) !== Math.round(figures.totalAssets.value))
-    problems.push(`total assets line ${assets.value.toLocaleString("en-US")} ≠ figure ${figures.totalAssets.value.toLocaleString("en-US")}`);
+    problems.push(
+      `total assets line ${assets.value.toLocaleString("en-US")} ≠ figure ${figures.totalAssets.value.toLocaleString("en-US")}`,
+    );
   return problems;
 }

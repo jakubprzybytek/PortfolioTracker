@@ -9,7 +9,12 @@ export function api<T>(path: string, params: Record<string, string | undefined> 
 }
 
 /** A write (the "Add transaction" form): JSON body, the API's error message on failure. */
-export function apiSend<T>(method: "POST" | "PUT" | "DELETE", path: string, body?: unknown, params: Record<string, string | undefined> = {}): Promise<T> {
+export function apiSend<T>(
+  method: "POST" | "PUT" | "DELETE",
+  path: string,
+  body?: unknown,
+  params: Record<string, string | undefined> = {},
+): Promise<T> {
   return request<T>(method, path, params, body);
 }
 
@@ -21,7 +26,12 @@ export function apiSend<T>(method: "POST" | "PUT" | "DELETE", path: string, body
 const answers = new Map<string, { etag: string; body: unknown }>();
 export const clearAnswers = () => answers.clear();
 
-async function request<T>(method: string, path: string, params: Record<string, string | undefined>, body?: unknown): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  params: Record<string, string | undefined>,
+  body?: unknown,
+): Promise<T> {
   const url = new URL(API_URL + path, window.location.origin);
   for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, v);
   const token = await accessToken();
@@ -29,7 +39,12 @@ async function request<T>(method: string, path: string, params: Record<string, s
   if (body !== undefined) headers["content-type"] = "application/json";
   const known = method === "GET" ? answers.get(url.href) : undefined;
   if (known) headers["x-if-none-match"] = known.etag;
-  const res = await fetch(url, { method, headers, cache: "no-store", ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const res = await fetch(url, {
+    method,
+    headers,
+    cache: "no-store",
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
   if (res.status === 304 && known) return known.body as T;
   if (res.status === 401) {
     // Token missing, expired or revoked: back to the login form (the view stays in the URL).

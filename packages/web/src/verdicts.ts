@@ -1,6 +1,6 @@
-import { useMemo } from "react";
 import type { ReviewRow } from "@portfolio/core";
-import { riskRulesOf, withRisk, type IssuerRisk } from "@portfolio/core/holdsell/risk";
+import { type IssuerRisk, riskRulesOf, withRisk } from "@portfolio/core/holdsell/risk";
+import { useMemo } from "react";
 import type { HoldSellResponse } from "./HoldSellView.tsx";
 import { useApi } from "./useApi.ts";
 
@@ -11,11 +11,25 @@ import { useApi } from "./useApi.ts";
  */
 export function useVerdicts(wanted = true) {
   const base = useApi<Omit<HoldSellResponse, "rows"> & { rows: ReviewRow[] }>(wanted ? "/hold-sell" : null);
-  const isins = [...new Set((base.data?.rows ?? []).filter((r) => r.type === "BOND_CORPORATE").map((r) => r.isin))].sort().slice(0, 60);
-  const issuers = useApi<{ signals: IssuerRisk[] }>(isins.length ? "/catalyst/signals" : null, { isins: isins.join(",") });
+  const isins = [...new Set((base.data?.rows ?? []).filter((r) => r.type === "BOND_CORPORATE").map((r) => r.isin))]
+    .sort()
+    .slice(0, 60);
+  const issuers = useApi<{ signals: IssuerRisk[] }>(isins.length ? "/catalyst/signals" : null, {
+    isins: isins.join(","),
+  });
   const waiting = isins.length > 0 && !issuers.data && !issuers.error;
   const data = useMemo(
-    (): HoldSellResponse | undefined => (base.data && !waiting ? { ...base.data, rows: withRisk(base.data.rows, isins.length ? issuers.data?.signals : [], riskRulesOf(base.data.assumptions)) } : undefined),
+    (): HoldSellResponse | undefined =>
+      base.data && !waiting
+        ? {
+            ...base.data,
+            rows: withRisk(
+              base.data.rows,
+              isins.length ? issuers.data?.signals : [],
+              riskRulesOf(base.data.assumptions),
+            ),
+          }
+        : undefined,
     [base.data, issuers.data, waiting, isins.length],
   );
   return { data, error: base.error, loading: base.loading || waiting };

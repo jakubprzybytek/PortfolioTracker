@@ -1,7 +1,7 @@
 // Labels, formats and sort values of the Catalyst view.
 import { fmtMoney, fmtNum, fmtPct } from "../format.ts";
-import { signalsScore } from "./issuer.tsx";
 import type { SortValue } from "../sort.ts";
+import { signalsScore } from "./issuer.tsx";
 import type { BondRow, CurrentPeriod, Level, Liquidity } from "./types.ts";
 
 export const SEGMENTS: Record<string, string> = {
@@ -34,7 +34,8 @@ export const FLAG_TITLE: Record<string, string> = {
   "new-listing": "Listed under 10 sessions ago: its liquidity rests on a few days",
   "no-terms": "obligacje.pl not read yet (new bonds: within a week) or no page for it: no yield",
   "no-periods": "obligacje.pl's interest periods don't add up: no yield",
-  "periods-extended": "obligacje.pl lists the periods only up to the current one: the rest repeat its length to maturity (projected)",
+  "periods-extended":
+    "obligacje.pl lists the periods only up to the current one: the rest repeat its length to maturity (projected)",
   amortising: "Part of the nominal has been repaid (instalments)",
   "matures-soon": "Under 90 days to maturity: an annualised yield says nothing",
   indexed: "Inflation-indexed (IZ): not computed here",
@@ -42,28 +43,66 @@ export const FLAG_TITLE: Record<string, string> = {
   marked: "GPW marks the issuer's instruments (bankruptcy, restructuring, liquidation …): see the panel's Track record",
 };
 
-export const pct = (v: number | null | undefined, d = 2) => (v === null || v === undefined ? "–" : `${fmtNum(v * 100, d)}%`);
+export const pct = (v: number | null | undefined, d = 2) =>
+  v === null || v === undefined ? "–" : `${fmtNum(v * 100, d)}%`;
 export const pp = (v: number | null | undefined) => (v === null || v === undefined ? "–" : fmtPct(v * 100));
 export const couponLabel = (r: BondRow) => {
   const c = r.coupon;
-  if (!c) return r.segment === "treasury" && /^(DS|PS|WS)\d/.test(r.code) ? "fixed" : r.segment === "treasury" && /^OK\d/.test(r.code) ? "zero" : "–";
+  if (!c)
+    return r.segment === "treasury" && /^(DS|PS|WS)\d/.test(r.code)
+      ? "fixed"
+      : r.segment === "treasury" && /^OK\d/.test(r.code)
+        ? "zero"
+        : "–";
   if (c.kind === "FIXED") return c.rate !== undefined ? `${fmtNum(c.rate * 100)}%` : "fixed";
   if (c.kind === "FLOATING") return `${(c.base ?? "").replace("WIBOR ", "W")}+${fmtNum((c.margin ?? 0) * 100)}`;
   if (c.kind === "ZERO") return "zero";
   return "–";
 };
-export const baseOf = (r: BondRow) => (r.coupon?.kind === "FLOATING" ? (r.coupon.base ?? "other") : r.coupon?.kind === "FIXED" || /^(DS|PS|WS)\d/.test(r.code) ? "fixed" : r.coupon?.kind === "ZERO" || /^OK\d/.test(r.code) ? "zero" : "");
+export const baseOf = (r: BondRow) =>
+  r.coupon?.kind === "FLOATING"
+    ? (r.coupon.base ?? "other")
+    : r.coupon?.kind === "FIXED" || /^(DS|PS|WS)\d/.test(r.code)
+      ? "fixed"
+      : r.coupon?.kind === "ZERO" || /^OK\d/.test(r.code)
+        ? "zero"
+        : "";
 
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 /** Where a purchase settles in its interest period: the share of it gone, and whether it's past the record day. */
-export function periodPosition(p: CurrentPeriod): { share: number; record: number | null; afterRecord: boolean; day: number; days: number } {
+export function periodPosition(p: CurrentPeriod): {
+  share: number;
+  record: number | null;
+  afterRecord: boolean;
+  day: number;
+  days: number;
+} {
   const days = Math.max(1, dayDiff(p.start, p.end));
   const day = Math.min(days, Math.max(0, dayDiff(p.start, p.settle)));
-  return { share: day / days, record: p.recordDate ? Math.min(1, Math.max(0, dayDiff(p.start, p.recordDate) / days)) : null, afterRecord: !!p.recordDate && p.settle > p.recordDate, day, days };
+  return {
+    share: day / days,
+    record: p.recordDate ? Math.min(1, Math.max(0, dayDiff(p.start, p.recordDate) / days)) : null,
+    afterRecord: !!p.recordDate && p.settle > p.recordDate,
+    day,
+    days,
+  };
 }
 
-export const SORT_KEYS = ["bond", "issuer", "type", "coupon", "maturity", "price", "period", "yield", "vsalt", "premium", "liquidity", "scorecard"] as const;
+export const SORT_KEYS = [
+  "bond",
+  "issuer",
+  "type",
+  "coupon",
+  "maturity",
+  "price",
+  "period",
+  "yield",
+  "vsalt",
+  "premium",
+  "liquidity",
+  "scorecard",
+] as const;
 export function sortValue(r: BondRow, key: string): SortValue {
   switch (key) {
     case "bond":
@@ -98,10 +137,14 @@ export function sortValue(r: BondRow, key: string): SortValue {
 export function liquidityTitle(l: Liquidity, currency: string): string {
   const parts = [
     `traded on ${Math.round(l.traded30 * 100)}% of the last 30 sessions (${Math.round(l.traded90 * 100)}% of 90)`,
-    l.medianTurnover30 !== null ? `median turnover ${fmtMoney(Math.round(l.medianTurnover30), currency).replace(",00", "")}` : "",
+    l.medianTurnover30 !== null
+      ? `median turnover ${fmtMoney(Math.round(l.medianTurnover30), currency).replace(",00", "")}`
+      : "",
     l.medianSpread30 !== null ? `bid–ask spread ${fmtNum(l.medianSpread30)} pp` : "",
     // Sessions to buy or sell bonds worth 10 000 when taking at most a fifth of an average session's turnover.
-    l.daysToSell10k !== null ? `trading 10 000 ${currency === "PLN" ? "zł" : currency} ≈ ${l.daysToSell10k} sessions` : "",
+    l.daysToSell10k !== null
+      ? `trading 10 000 ${currency === "PLN" ? "zł" : currency} ≈ ${l.daysToSell10k} sessions`
+      : "",
   ];
   return `${LEVEL_LABEL[l.level]}: ${parts.filter(Boolean).join(" • ")}`;
 }

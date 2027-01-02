@@ -5,7 +5,7 @@
 import type { IsoDate } from "../dates.ts";
 import type { InstrumentItem, PriceItem } from "../db/items.ts";
 import { splitFactorAfter } from "../prices/splits.ts";
-import { assetClassOf, type AssetClass } from "./history.ts";
+import { type AssetClass, assetClassOf } from "./history.ts";
 
 export interface PriceRow {
   isin: string;
@@ -50,7 +50,20 @@ export function priceRows(
       const cls = { assetClass: assetClassOf(i), ...(i.assetClass ? { assetClassSet: true as const } : {}) };
       if (i.type === "BOND_RETAIL") {
         const rate = rates.get(i.isin);
-        return { isin: i.isin, code: i.code, name: i.name, type: i.type, currency: i.currency, price: null, priceDate: null, stale: false, yearAgo: null, change1y: null, ...(rate ? { rate } : {}), ...cls };
+        return {
+          isin: i.isin,
+          code: i.code,
+          name: i.name,
+          type: i.type,
+          currency: i.currency,
+          price: null,
+          priceDate: null,
+          stale: false,
+          yearAgo: null,
+          change1y: null,
+          ...(rate ? { rate } : {}),
+          ...cls,
+        };
       }
       const now = latest.get(i.isin);
       const raw = yearAgo.get(i.isin);

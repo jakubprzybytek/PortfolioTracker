@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addDays, daysBetween, daysInMonth, eachDay, excelSerialToIsoDate, isWeekend, shiftMonth } from "../src/dates.ts";
+import {
+  addDays,
+  daysBetween,
+  daysInMonth,
+  eachDay,
+  excelSerialToIsoDate,
+  isWeekend,
+  shiftMonth,
+} from "../src/dates.ts";
 
 describe("dates", () => {
   it("adds days across month and DST boundaries", () => {

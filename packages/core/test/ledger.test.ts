@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { InstrumentItem, TransactionItem } from "../src/db/items.ts";
 import { addDays, type IsoDate } from "../src/dates.ts";
+import type { InstrumentItem, TransactionItem } from "../src/db/items.ts";
 import { cashByAccount } from "../src/valuation/cash.ts";
 import type { FxHistory } from "../src/valuation/fx.ts";
 import { Ledger } from "../src/valuation/ledger.ts";
@@ -11,9 +11,27 @@ import { valuePortfolio } from "../src/valuation/valuePortfolio.ts";
 // Walking forward must give, for every day, exactly what replaying all transactions up to that day gives.
 
 const tx = (t: Partial<TransactionItem> & Pick<TransactionItem, "date" | "type" | "amount">): TransactionItem =>
-  ({ PK: "ACCT#", SK: "TX#", GSI1PK: "TX", GSI1SK: "", id: `${t.date}-${t.type}-${t.isin ?? ""}`, account: "A", currency: "PLN", source: "t", ...t }) as TransactionItem;
+  ({
+    PK: "ACCT#",
+    SK: "TX#",
+    GSI1PK: "TX",
+    GSI1SK: "",
+    id: `${t.date}-${t.type}-${t.isin ?? ""}`,
+    account: "A",
+    currency: "PLN",
+    source: "t",
+    ...t,
+  }) as TransactionItem;
 
-const fx: FxHistory = new Map([["EUR", [{ date: "2026-01-01", mid: 4.3 }, { date: "2026-01-08", mid: 4.25 }]]]);
+const fx: FxHistory = new Map([
+  [
+    "EUR",
+    [
+      { date: "2026-01-01", mid: 4.3 },
+      { date: "2026-01-08", mid: 4.25 },
+    ],
+  ],
+]);
 
 // Given out of date order, as a table query can return them.
 const txs = [
@@ -27,8 +45,25 @@ const txs = [
   tx({ date: "2026-01-07", type: "BUY", isin: "PL0000000002", quantity: 20, amount: -2000, valueDate: "2026-01-07" }),
   tx({ date: "2026-01-10", type: "REDEMPTION", isin: "PL0000000002", quantity: 60, amount: 6100 }),
   tx({ date: "2026-01-04", type: "EXCHANGE", amount: -4300, toAmount: 1000, toCurrency: "EUR" }),
-  tx({ date: "2026-01-08", type: "BUY", account: "B", isin: "DE0000000003", quantity: 2, amount: -500, fee: 1.5, currency: "EUR" }),
-  tx({ date: "2026-01-08", type: "SELL", account: "B", isin: "DE0000000003", quantity: 1, amount: 260, currency: "EUR" }),
+  tx({
+    date: "2026-01-08",
+    type: "BUY",
+    account: "B",
+    isin: "DE0000000003",
+    quantity: 2,
+    amount: -500,
+    fee: 1.5,
+    currency: "EUR",
+  }),
+  tx({
+    date: "2026-01-08",
+    type: "SELL",
+    account: "B",
+    isin: "DE0000000003",
+    quantity: 1,
+    amount: 260,
+    currency: "EUR",
+  }),
   tx({ date: "2026-01-11", type: "WRITE_OFF", account: "B", isin: "DE0000000003", quantity: 1, amount: 0 }),
   tx({ date: "2026-01-11", type: "FEE", amount: -5 }),
 ];
@@ -46,8 +81,16 @@ describe("Ledger", () => {
       ledger.advanceTo(date);
       expect(ledger.positions(), date).toEqual(positionsAt(txs, date, fx));
       expect(ledger.cashByAccount(), date).toEqual(cashByAccount(txs, date));
-      for (const [account, isin] of [["A", "PL0000000002"], ["B", "DE0000000003"]] as const)
-        expect(ledger.retailLots(account, isin), date).toEqual(retailLotsAt(txs.filter((t) => t.account === account && t.isin === isin), date));
+      for (const [account, isin] of [
+        ["A", "PL0000000002"],
+        ["B", "DE0000000003"],
+      ] as const)
+        expect(ledger.retailLots(account, isin), date).toEqual(
+          retailLotsAt(
+            txs.filter((t) => t.account === account && t.isin === isin),
+            date,
+          ),
+        );
     }
   });
 
@@ -65,7 +108,14 @@ describe("Ledger", () => {
       { isin: "PL0000000001", code: "AAA", name: "A", type: "SHARE", currency: "PLN", venue: "GPW", sourceIds: {} },
       { isin: "DE0000000003", code: "BBB", name: "B", type: "ETF", currency: "EUR", venue: "XETRA", sourceIds: {} },
     ] as unknown as InstrumentItem[];
-    const base = { instruments, transactions: txs, prices: new Map(), referenceIndex: new Map(), couponPeriods: new Map(), fxHistory: fx };
+    const base = {
+      instruments,
+      transactions: txs,
+      prices: new Map(),
+      referenceIndex: new Map(),
+      couponPeriods: new Map(),
+      fxHistory: fx,
+    };
     const ledger = new Ledger(txs, fx);
     for (const date of days("2026-01-01", "2026-01-12")) {
       const { computedAt: _a, ...walked } = valuePortfolio({ ...base, date, ledger });

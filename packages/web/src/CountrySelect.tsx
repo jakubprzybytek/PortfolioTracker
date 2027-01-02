@@ -1,10 +1,52 @@
-import { useState } from "react";
 import { countryFromIsin, countryName } from "@portfolio/core/tax/country";
+import { useState } from "react";
 import { apiSend } from "./api.ts";
 import { useTxForm } from "./txForm.ts";
 
 /** Issuers' countries offered in the list; the current one is added when it isn't among them. */
-const COMMON = ["US", "DE", "FR", "GB", "IT", "ES", "NL", "AT", "BE", "IE", "LU", "FI", "PT", "GR", "SE", "DK", "NO", "CH", "PL", "CZ", "HU", "RO", "SK", "SI", "HR", "LT", "LV", "EE", "CA", "MX", "BR", "CL", "JP", "KR", "CN", "AU", "NZ", "SG", "IL", "TR", "ZA"];
+const COMMON = [
+  "US",
+  "DE",
+  "FR",
+  "GB",
+  "IT",
+  "ES",
+  "NL",
+  "AT",
+  "BE",
+  "IE",
+  "LU",
+  "FI",
+  "PT",
+  "GR",
+  "SE",
+  "DK",
+  "NO",
+  "CH",
+  "PL",
+  "CZ",
+  "HU",
+  "RO",
+  "SK",
+  "SI",
+  "HR",
+  "LT",
+  "LV",
+  "EE",
+  "CA",
+  "MX",
+  "BR",
+  "CL",
+  "JP",
+  "KR",
+  "CN",
+  "AU",
+  "NZ",
+  "SG",
+  "IL",
+  "TR",
+  "ZA",
+];
 
 /**
  * The issuer's country on the instrument page, for tax (PIT/ZG per country, foreign tax): the ISIN's first two
@@ -16,7 +58,9 @@ export function CountrySelect({ isin, code, value }: { isin: string; code: strin
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const current = value ?? rule ?? "";
-  const options = [...new Set([...(rule ? [rule] : []), ...(value ? [value] : []), ...COMMON])].sort((a, b) => countryName(a).localeCompare(countryName(b)));
+  const options = [...new Set([...(rule ? [rule] : []), ...(value ? [value] : []), ...COMMON])].sort((a, b) =>
+    countryName(a).localeCompare(countryName(b)),
+  );
   const change = async (next: string) => {
     setPending(next);
     setError(null);
@@ -32,7 +76,12 @@ export function CountrySelect({ isin, code, value }: { isin: string; code: strin
   return (
     <label className="asset-class" title="The issuer's country, for tax">
       <span className="muted">Country</span>
-      <select value={pending ?? current} disabled={pending !== null} onChange={(e) => void change(e.target.value)} data-testid="country-select">
+      <select
+        value={pending ?? current}
+        disabled={pending !== null}
+        onChange={(e) => void change(e.target.value)}
+        data-testid="country-select"
+      >
         {!rule && <option value="">— not set —</option>}
         {options.map((c) => (
           <option key={c} value={c}>

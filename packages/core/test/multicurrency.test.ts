@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { InstrumentItem, PriceItem, TransactionItem } from "../src/db/items.ts";
 import { accountSummaries, netDepositsByDate } from "../src/valuation/accounts.ts";
-import { rateD1, rateOn, type FxHistory } from "../src/valuation/fx.ts";
+import { type FxHistory, rateD1, rateOn } from "../src/valuation/fx.ts";
 import { positionKey, positionsAt } from "../src/valuation/positions.ts";
 import { valuePortfolio } from "../src/valuation/valuePortfolio.ts";
 
@@ -10,7 +10,17 @@ import { valuePortfolio } from "../src/valuation/valuePortfolio.ts";
 
 const BUND = "DE0001102523";
 const tx = (t: Partial<TransactionItem> & Pick<TransactionItem, "date" | "type" | "amount">): TransactionItem =>
-  ({ PK: "ACCT#IBKR", SK: "TX#", GSI1PK: "TX", GSI1SK: "", id: t.date + t.type, account: "IBKR", currency: "PLN", source: "t", ...t }) as TransactionItem;
+  ({
+    PK: "ACCT#IBKR",
+    SK: "TX#",
+    GSI1PK: "TX",
+    GSI1SK: "",
+    id: t.date + t.type,
+    account: "IBKR",
+    currency: "PLN",
+    source: "t",
+    ...t,
+  }) as TransactionItem;
 
 const fx: FxHistory = new Map([
   [
@@ -37,8 +47,25 @@ const txs = [
   // IBKR's rate 4.32 (NBP was 4.30): 8640 PLN for 2000 EUR
   tx({ date: "2026-01-02", type: "EXCHANGE", amount: -8640, toAmount: 2000, toCurrency: "EUR" }),
   // Monday: D-1 is Friday's 4.30 (the weekend has no rate)
-  tx({ date: "2026-01-05", type: "BUY", isin: BUND, quantity: 1, price: 96.5, amount: -965, fee: 1.25, currency: "EUR" }),
-  tx({ date: "2026-01-06", type: "EXCHANGE", amount: -300, fee: 1, currency: "EUR", toAmount: 345.5, toCurrency: "USD" }),
+  tx({
+    date: "2026-01-05",
+    type: "BUY",
+    isin: BUND,
+    quantity: 1,
+    price: 96.5,
+    amount: -965,
+    fee: 1.25,
+    currency: "EUR",
+  }),
+  tx({
+    date: "2026-01-06",
+    type: "EXCHANGE",
+    amount: -300,
+    fee: 1,
+    currency: "EUR",
+    toAmount: 345.5,
+    toCurrency: "USD",
+  }),
   tx({ date: "2026-01-07", type: "DEPOSIT", amount: 500, currency: "EUR" }),
 ];
 
@@ -64,7 +91,19 @@ describe("a bond bought in EUR", () => {
     const px = { isin: BUND, venue: "CALC", date: "2026-10-12", close: 98 } as PriceItem;
     const snap = valuePortfolio({
       date: "2026-10-12",
-      instruments: [{ isin: BUND, code: BUND, name: "Bund", type: "BOND_IBKR", currency: "EUR", venue: "CALC", sourceIds: {}, active: true, nominal: 1000 } as unknown as InstrumentItem],
+      instruments: [
+        {
+          isin: BUND,
+          code: BUND,
+          name: "Bund",
+          type: "BOND_IBKR",
+          currency: "EUR",
+          venue: "CALC",
+          sourceIds: {},
+          active: true,
+          nominal: 1000,
+        } as unknown as InstrumentItem,
+      ],
       transactions: txs,
       prices: new Map([[BUND, px]]),
       referenceIndex: new Map(),
@@ -73,7 +112,11 @@ describe("a bond bought in EUR", () => {
       fxHistory: fx,
     });
     expect(snap.holdings[0]!.cost).toBeCloseTo(4154.88, 1);
-    expect(snap.holdings[0]).toMatchObject({ value: 4312, costNative: { amount: 966.25, currency: "EUR" }, fx: { rate: 4.4 } }); // 980 EUR × 4.40
+    expect(snap.holdings[0]).toMatchObject({
+      value: 4312,
+      costNative: { amount: 966.25, currency: "EUR" },
+      fx: { rate: 4.4 },
+    }); // 980 EUR × 4.40
     expect(snap.accounts!["IBKR"]).toEqual({
       cash: round2(1360 + 1232.75 * 4.4 + 345.5 * 3.9),
       currencies: {
@@ -102,7 +145,11 @@ describe("the account summary", () => {
     expect(ibkr.total).toBe(12443.55);
     expect(ibkr.costs).toBe(round2(1.25 * 4.3 + 1 * 4.25));
     // In EUR: 10000 PLN at D-1 4.32, the 500 EUR as made; the total at today's 4.40
-    expect(ibkr.base).toMatchObject({ currency: "EUR", netDeposits: round2(10000 / 4.32 + 500), total: round2(12443.55 / 4.4) });
+    expect(ibkr.base).toMatchObject({
+      currency: "EUR",
+      netDeposits: round2(10000 / 4.32 + 500),
+      total: round2(12443.55 / 4.4),
+    });
     expect(ibkr.base!.profit).toBeCloseTo(ibkr.base!.total - ibkr.base!.netDeposits, 2);
     expect(ibkr.base!.xirr).not.toBeNull();
   });
@@ -110,7 +157,11 @@ describe("the account summary", () => {
 
 describe("net deposits per day (the portfolio chart's dashed line)", () => {
   it("adds deposits and withdrawals up to each day; another currency at NBP D-1; every account counts", () => {
-    const more = [...txs, tx({ date: "2026-02-01", type: "WITHDRAWAL", amount: -1000 }), tx({ date: "2026-01-03", account: "other", type: "DEPOSIT", amount: 5000 })];
+    const more = [
+      ...txs,
+      tx({ date: "2026-02-01", type: "WITHDRAWAL", amount: -1000 }),
+      tx({ date: "2026-01-03", account: "other", type: "DEPOSIT", amount: 5000 }),
+    ];
     const by = netDepositsByDate(more, ["2026-01-01", "2026-01-02", "2026-01-07", "2026-03-01"], fx);
     expect(Object.fromEntries(by)).toEqual({
       "2026-01-01": 0,

@@ -6,7 +6,9 @@ import { ARTICLES, FILE_TEXTS, SECTIONS } from "../src/wiki/articles.ts";
 
 const SRC = join(import.meta.dirname, "../src");
 const sources = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []));
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? sources(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : [],
+  );
 const slugs = new Set(ARTICLES.map((a) => a.slug));
 
 describe("wiki", () => {
@@ -21,11 +23,15 @@ describe("wiki", () => {
   });
 
   it("links between articles to articles that exist", () => {
-    for (const a of ARTICLES) for (const [, slug] of a.body.matchAll(/#\/wiki\?page=([\w-]+)/g)) expect(slugs, `${a.slug} → ${slug}`).toContain(slug);
+    for (const a of ARTICLES)
+      for (const [, slug] of a.body.matchAll(/#\/wiki\?page=([\w-]+)/g))
+        expect(slugs, `${a.slug} → ${slug}`).toContain(slug);
   });
 
   it('links from the app ("More →") to articles that exist', () => {
-    const more = sources(SRC).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/\bmore="([\w-]+)"/g)].map((m) => m[1]!));
+    const more = sources(SRC).flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(/\bmore="([\w-]+)"/g)].map((m) => m[1]!),
+    );
     expect(more.length).toBeGreaterThan(0);
     for (const slug of more) expect(slugs).toContain(slug);
   });

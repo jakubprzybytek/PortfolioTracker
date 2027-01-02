@@ -40,7 +40,12 @@ export interface ObligacjeBond {
   periodsProblem?: string;
 }
 
-const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+const text = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 function cell(html: string, label: string): string | undefined {
   const m = new RegExp(`<th>\\s*${label}\\s*</th>\\s*<td>([\\s\\S]*?)</td>`).exec(html);
@@ -76,12 +81,15 @@ export function parseBondPage(html: string, { lenient = false }: { lenient?: boo
   let periodsProblem: string | undefined;
   try {
     if (starts.length !== records.length || starts.length !== payments.length)
-      throw new Error(`obligacje.pl ${isin}: ${starts.length} period starts, ${records.length} record days, ${payments.length} payment days`);
+      throw new Error(
+        `obligacje.pl ${isin}: ${starts.length} period starts, ${records.length} record days, ${payments.length} payment days`,
+      );
     periods = starts.map((start, i): ObligacjePeriod => {
       const end = starts[i + 1] ?? payments[i]!;
       const paymentDate = payments[i]!;
       const record = records[i]!;
-      if (!(start < end && end <= paymentDate)) throw new Error(`obligacje.pl ${isin}: period from ${start} doesn't add up`);
+      if (!(start < end && end <= paymentDate))
+        throw new Error(`obligacje.pl ${isin}: period from ${start} doesn't add up`);
       // A record day lies a few days before the payment, inside the period.
       const fits = record > start && record <= paymentDate && daysBetween(record, paymentDate) <= 31;
       return { start, end, ...(fits ? { recordDate: record } : {}), paymentDate };

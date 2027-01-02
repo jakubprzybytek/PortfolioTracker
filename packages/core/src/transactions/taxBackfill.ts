@@ -17,7 +17,9 @@ export interface TaxBackfill {
  * The tax to move out of a transaction's note, or undefined: not money in, `tax` set already, no such line, or a
  * line in another currency than the transaction's.
  */
-export function taxFromNoteLine(t: Pick<TransactionItem, "type" | "note" | "currency" | "tax">): TaxBackfill | undefined {
+export function taxFromNoteLine(
+  t: Pick<TransactionItem, "type" | "note" | "currency" | "tax">,
+): TaxBackfill | undefined {
   if (!TAXED_TYPES.has(t.type) || t.tax !== undefined || !t.note) return undefined;
   const m = LINE.exec(t.note);
   if (!m) return undefined;

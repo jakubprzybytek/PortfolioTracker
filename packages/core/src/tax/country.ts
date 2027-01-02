@@ -12,9 +12,11 @@ export function countryFromIsin(isin: string): string | undefined {
 }
 
 /** The instrument's country: set by hand, else from the ISIN; undefined when neither gives one. */
-export const countryOf = (i: { isin: string; country?: string }): string | undefined => i.country ?? countryFromIsin(i.isin);
+export const countryOf = (i: { isin: string; country?: string }): string | undefined =>
+  i.country ?? countryFromIsin(i.isin);
 
-const names = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : undefined;
+const names =
+  typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : undefined;
 
 /** "US" → "United States"; the code itself when unknown. */
 export function countryName(code: string | undefined): string {

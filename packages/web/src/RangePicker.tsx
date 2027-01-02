@@ -20,7 +20,14 @@ export function RangePicker<K extends string = RangeKey>({
   return (
     <div className="range" data-testid={testId} aria-busy={busy}>
       {options.map((key) => (
-        <button key={key} type="button" className={key === value ? "active" : ""} onClick={() => onChange(key)} aria-pressed={key === value} disabled={busy}>
+        <button
+          key={key}
+          type="button"
+          className={key === value ? "active" : ""}
+          onClick={() => onChange(key)}
+          aria-pressed={key === value}
+          disabled={busy}
+        >
           {key === value && busy && <span className="spinner" aria-hidden />}
           {key}
         </button>

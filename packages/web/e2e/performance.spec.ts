@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { fetchFresh } from "./fresh.ts";
 
 type Bench = { id: string; label: string; short?: string; note: string; points: { date: string; value: number }[] };
@@ -15,7 +15,12 @@ async function withBenchmarks(page: Page, make: (first: string) => Bench[]) {
 /** A value per day from `from` to today, growing `perDay` a day. */
 function series(from: string, start: number, perDay: number) {
   const points: { date: string; value: number }[] = [];
-  for (let d = new Date(`${from}T00:00:00Z`), v = start; d <= new Date(); d.setUTCDate(d.getUTCDate() + 1), v *= 1 + perDay) points.push({ date: d.toISOString().slice(0, 10), value: v });
+  for (
+    let d = new Date(`${from}T00:00:00Z`), v = start;
+    d <= new Date();
+    d.setUTCDate(d.getUTCDate() + 1), v *= 1 + perDay
+  )
+    points.push({ date: d.toISOString().slice(0, 10), value: v });
   return points;
 }
 
@@ -28,14 +33,19 @@ test.describe("performance", () => {
 
   test("is in the menu after the Dashboard; the range is in the URL", async ({ page }) => {
     await expect(page.getByTestId("nav-performance")).toHaveAttribute("aria-current", "page");
-    const items = await page.locator("#nav-menu ul a").evaluateAll((as) => as.map((a) => a.getAttribute("data-testid")));
+    const items = await page
+      .locator("#nav-menu ul a")
+      .evaluateAll((as) => as.map((a) => a.getAttribute("data-testid")));
     expect(items.slice(0, 2)).toEqual(["nav-dashboard", "nav-performance"]);
     const range = page.getByTestId("performance-range");
     await expect(range.getByRole("button", { name: "1Y" })).toHaveAttribute("aria-pressed", "true");
     await range.getByRole("button", { name: "ALL" }).click();
     await expect(page).toHaveURL(/#\/performance\?range=ALL$/);
     await page.reload();
-    await expect(page.getByTestId("performance-range").getByRole("button", { name: "ALL" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("performance-range").getByRole("button", { name: "ALL" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   test("renders the drawdown and the allocation over time, following the range", async ({ page }) => {
@@ -67,12 +77,15 @@ test.describe("performance", () => {
     await expect(byYear.getByTestId("performance-range")).toHaveCount(0);
     await expect(overTime.getByTestId("performance-range")).toBeVisible();
     await expect(byYear.getByTestId("income-chart")).toBeVisible();
-    for (const id of ["growth-chart", "drawdown-chart", "allocation-chart"]) await expect(overTime.getByTestId(id)).toBeVisible();
+    for (const id of ["growth-chart", "drawdown-chart", "allocation-chart"])
+      await expect(overTime.getByTestId(id)).toBeVisible();
     // By year comes first
     expect((await byYear.boundingBox())!.y).toBeLessThan((await overTime.boundingBox())!.y);
   });
 
-  test("income by year: coupons, dividends and interest stacked per year, next to return and inflation", async ({ page }) => {
+  test("income by year: coupons, dividends and interest stacked per year, next to return and inflation", async ({
+    page,
+  }) => {
     const chart = page.getByTestId("income-chart");
     await expect(chart.locator(".recharts-bar-rectangle").first()).toBeVisible();
     await expect(page.getByTestId("years-pair").locator(".chart-key").last()).toContainText("Coupons");
@@ -86,11 +99,19 @@ test.describe("performance", () => {
   test("returns by year: Return right before the tinted benchmarks, under their own heading", async ({ page }) => {
     const table = page.getByTestId("years-table");
     await expect(page.getByTestId("years-row").first()).toBeVisible();
-    const heads = await table.locator("thead tr:last-child th").evaluateAll((ths) => ths.filter((th) => (th as HTMLElement).offsetParent !== null).map((th) => th.textContent?.trim()));
+    const heads = await table
+      .locator("thead tr:last-child th")
+      .evaluateAll((ths) =>
+        ths.filter((th) => (th as HTMLElement).offsetParent !== null).map((th) => th.textContent?.trim()),
+      );
     const i = heads.indexOf("Return");
     expect(heads.slice(i, i + 4)).toEqual(["Return", "WIG", "World", "40/60"]);
     await expect(table.locator("thead th.group-label")).toContainText("Benchmarks");
-    const bg = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    const bg = (sel: string) =>
+      page
+        .locator(sel)
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(await bg("[data-testid=years-row] td.bench")).not.toBe(await bg("[data-testid=years-row] td.ret"));
   });
 
@@ -105,7 +126,8 @@ test.describe("performance", () => {
     // … except on 31 December (in Warsaw), when the year so far is a whole one.
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date());
     if (!day.endsWith("-12-31")) await expect(rows.first()).toHaveClass(/partial/);
-    for (const id of ["years-twr", "years-inflation", "years-real", "years-xirr"]) await expect(rows.last().getByTestId(id)).toHaveText(/\d%/);
+    for (const id of ["years-twr", "years-inflation", "years-real", "years-xirr"])
+      await expect(rows.last().getByTestId(id)).toHaveText(/\d%/);
     await expect(page.getByTestId("years-total")).toContainText("a year, since 2025-02");
     // One pair of bars per year, the real return as a dot. A bar at exactly 0% isn't drawn: early in January the year
     // so far has no inflation yet, maybe no return either, so that year may lack one or both.
@@ -129,7 +151,12 @@ test.describe("performance", () => {
     await withBenchmarks(page, (first) => {
       const late = new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10);
       return [
-        { id: "WIG", label: "WIG", note: "test WIG", points: series(new Date(Date.parse(first) - 14 * 86_400_000).toISOString().slice(0, 10), 1000, 0.0005) },
+        {
+          id: "WIG",
+          label: "WIG",
+          note: "test WIG",
+          points: series(new Date(Date.parse(first) - 14 * 86_400_000).toISOString().slice(0, 10), 1000, 0.0005),
+        },
         { id: "MSCI_WORLD", label: "MSCI World", short: "World", note: "test world", points: series(late, 50, 0) },
         { id: "MIX_40_60", label: "40/60 World/EDO", short: "40/60", note: "test mix", points: series(late, 100, 0) },
       ];
@@ -177,10 +204,19 @@ test.describe("performance", () => {
     await expect(page.getByTestId("chart-skeleton")).toHaveCount(5); // return and inflation, income, growth of 100 zł, drawdown, allocation over time
     // The table's header while loading is the loaded one (the benchmarks come from the fixed list), placeholders under each column
     const heads = page.getByTestId("years-table").locator("thead th");
-    const visibleTexts = () => heads.evaluateAll((ths) => ths.filter((th) => (th as HTMLElement).offsetParent !== null).map((th) => th.textContent));
+    const visibleTexts = () =>
+      heads.evaluateAll((ths) =>
+        ths.filter((th) => (th as HTMLElement).offsetParent !== null).map((th) => th.textContent),
+      );
     const loadingHeads = await visibleTexts();
-    const visibleCells = (sel: string) => page.locator(sel).first().evaluate((tr) => [...tr.children].filter((td) => (td as HTMLElement).offsetParent !== null).length);
-    expect(await visibleCells("[data-testid=years-table] tbody tr.skeleton-row")).toBe(await visibleCells("[data-testid=years-table] thead tr:last-child"));
+    const visibleCells = (sel: string) =>
+      page
+        .locator(sel)
+        .first()
+        .evaluate((tr) => [...tr.children].filter((td) => (td as HTMLElement).offsetParent !== null).length);
+    expect(await visibleCells("[data-testid=years-table] tbody tr.skeleton-row")).toBe(
+      await visibleCells("[data-testid=years-table] thead tr:last-child"),
+    );
     release();
     await expect(page.getByTestId("years-row").first()).toBeVisible();
     expect(await visibleTexts()).toEqual(loadingHeads);
@@ -199,7 +235,9 @@ test.describe("performance", () => {
 test.describe("performance on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("returns by year: four columns that fit the screen (XIRR among them), inflation under the return; the header fits too", async ({ page }) => {
+  test("returns by year: four columns that fit the screen (XIRR among them), inflation under the return; the header fits too", async ({
+    page,
+  }) => {
     await page.goto("/#/performance");
     const table = page.getByTestId("years-table");
     await expect(page.getByTestId("years-row").first()).toBeVisible();
@@ -211,7 +249,9 @@ test.describe("performance on a phone", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
-  test("returns by year: a tap on a row opens what the wide table shows (money, inflation, benchmarks), a second tap closes it", async ({ page }) => {
+  test("returns by year: a tap on a row opens what the wide table shows (money, inflation, benchmarks), a second tap closes it", async ({
+    page,
+  }) => {
     await page.goto("/#/performance");
     const row = page.getByTestId("years-row").first();
     await expect(row).toBeVisible();
@@ -220,7 +260,8 @@ test.describe("performance on a phone", () => {
     const detail = page.getByTestId("years-detail");
     await expect(detail).toHaveCount(1);
     await expect(row).toHaveAttribute("aria-expanded", "true");
-    for (const label of ["Days", "Start", "Put in", "End", "Profit", "Inflation"]) await expect(detail.locator("dt", { hasText: new RegExp(`^${label}$`) })).toBeVisible();
+    for (const label of ["Days", "Start", "Put in", "End", "Profit", "Inflation"])
+      await expect(detail.locator("dt", { hasText: new RegExp(`^${label}$`) })).toBeVisible();
     await expect(detail.getByTestId("years-detail-benchmarks").locator("dt")).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     // The whole history: its rates a year, and in all.
@@ -237,7 +278,10 @@ test.describe("status", () => {
     await page.route("**/status", (route) =>
       route.fulfill({
         contentType: "application/json",
-        body: JSON.stringify({ now: new Date().toISOString(), jobs: { valuation: { status: "failed", finishedAt: "2026-10-21T06:00:00Z", note: "test failure" } } }),
+        body: JSON.stringify({
+          now: new Date().toISOString(),
+          jobs: { valuation: { status: "failed", finishedAt: "2026-10-21T06:00:00Z", note: "test failure" } },
+        }),
       }),
     );
     await page.goto("/");

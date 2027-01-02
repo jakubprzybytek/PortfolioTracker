@@ -1,18 +1,10 @@
-import { Icon } from "./Icons.tsx";
 import { fmtMoney, fmtNum, signClass, TX_TYPE_LABELS } from "./format.ts";
+import { Icon } from "./Icons.tsx";
 import type { Transaction } from "./types.ts";
 import { useApi } from "./useApi.ts";
 
 /** "Transactions": shows or hides the position's transactions next to its chart (an icon on the smallest screens). */
-export function TransactionsButton({
-  open,
-  onToggle,
-  count,
-}: {
-  open: boolean;
-  onToggle: () => void;
-  count?: number;
-}) {
+export function TransactionsButton({ open, onToggle, count }: { open: boolean; onToggle: () => void; count?: number }) {
   return (
     <button
       type="button"
@@ -38,13 +30,8 @@ export function TransactionsButton({
 const fmtUnits = (q: number) => fmtNum(q, Number.isInteger(q) ? 0 : 4);
 
 /** The instrument's transactions in one account (or in all, with an account column), newest first. */
-export function usePositionTransactions(
-  isin: string | undefined,
-  account: string | undefined,
-) {
-  const txs = useApi<Transaction[]>(
-    isin ? `/instruments/${isin}/transactions` : null,
-  );
+export function usePositionTransactions(isin: string | undefined, account: string | undefined) {
+  const txs = useApi<Transaction[]>(isin ? `/instruments/${isin}/transactions` : null);
   const rows = (txs.data ?? [])
     .filter((t) => !account || t.account === account)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
@@ -93,12 +80,8 @@ export function PositionTransactions({
             {showAccount && <td className="left">{t.account}</td>}
             <td className="left">{TX_TYPE_LABELS[t.type] ?? t.type}</td>
             <td>{t.quantity === undefined ? "–" : fmtUnits(t.quantity)}</td>
-            <td className="tx-price">
-              {t.price === undefined ? "–" : fmtNum(t.price)}
-            </td>
-            <td className={signClass(t.amount)}>
-              {fmtMoney(t.amount, t.currency)}
-            </td>
+            <td className="tx-price">{t.price === undefined ? "–" : fmtNum(t.price)}</td>
+            <td className={signClass(t.amount)}>{fmtMoney(t.amount, t.currency)}</td>
           </tr>
         ))}
         {!loading && rows.length === 0 && (

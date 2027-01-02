@@ -49,7 +49,10 @@ export function snapshotFingerprint(snapshot: Snapshot): string {
 }
 
 /** Whether the day's chart point differs from the stored one (none stored: it does). */
-export function historyPointChanged(stored: HistoryPointItem | undefined, next: Omit<HistoryPointItem, "PK" | "SK">): boolean {
+export function historyPointChanged(
+  stored: HistoryPointItem | undefined,
+  next: Omit<HistoryPointItem, "PK" | "SK">,
+): boolean {
   if (!stored) return true;
   const { PK: _pk, SK: _sk, ...was } = stored;
   return canonicalJson(was) !== canonicalJson(next);

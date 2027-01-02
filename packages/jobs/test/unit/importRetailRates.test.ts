@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RetailTerms } from "@portfolio/core";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const terms: RetailTerms = {
   series: "EDO0935",
@@ -16,9 +16,14 @@ const terms: RetailTerms = {
   saleEnd: "2025-09-30",
 };
 /** The same terms with their keys sorted, as DynamoDB returns a stored map. */
-const asStored = (t: RetailTerms) => Object.fromEntries(Object.entries(t).sort(([a], [b]) => (a < b ? -1 : 1))) as unknown as RetailTerms;
+const asStored = (t: RetailTerms) =>
+  Object.fromEntries(Object.entries(t).sort(([a], [b]) => (a < b ? -1 : 1))) as unknown as RetailTerms;
 
-const repo = { putRetailSeries: vi.fn(async (s: unknown[]) => s.length), listInstruments: vi.fn(), putInstrument: vi.fn() };
+const repo = {
+  putRetailSeries: vi.fn(async (s: unknown[]) => s.length),
+  listInstruments: vi.fn(),
+  putInstrument: vi.fn(),
+};
 vi.mock("sst", () => ({ Resource: {} }));
 vi.mock("../../src/lib/context.ts", () => ({ repo, invokeAsync: vi.fn(), queueValuation: vi.fn(), runJob: vi.fn() }));
 vi.mock("@portfolio/core", async (original) => ({
@@ -40,7 +45,9 @@ describe("importRetailRates", () => {
   });
 
   it("refreshes an instrument whose terms changed (a new year's rate)", async () => {
-    repo.listInstruments.mockResolvedValue([instrument(asStored({ ...terms, rates: [0.06, null, ...terms.rates.slice(2)] }))]);
+    repo.listInstruments.mockResolvedValue([
+      instrument(asStored({ ...terms, rates: [0.06, null, ...terms.rates.slice(2)] })),
+    ]);
     const r = await importRetailRates(new Uint8Array(), "test");
     expect(r.refreshedIsins).toEqual([terms.isin]);
     expect(repo.putInstrument).toHaveBeenCalledWith(expect.objectContaining({ retail: terms }));

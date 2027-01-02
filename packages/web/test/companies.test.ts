@@ -1,8 +1,49 @@
 import { describe, expect, it } from "vitest";
-import { companiesOf, companyLabel, companyList, companyParam, inList, matches, toggleCompany } from "../src/catalyst/filters.ts";
+import {
+  companiesOf,
+  companyLabel,
+  companyList,
+  companyParam,
+  inList,
+  matches,
+  toggleCompany,
+} from "../src/catalyst/filters.ts";
 import type { BondRow } from "../src/catalyst/types.ts";
 
-const row = (over: Partial<BondRow>): BondRow => ({ isin: "PL1", code: "X", segment: "corporate", currency: "PLN", markets: [], maturity: null, nominal: 1000, date: "2026-11-05", market: "GPW", price: 100, lastTraded: null, accruedInterest: null, years: 2, yieldGross: null, yieldNet: null, projected: false, alternative: null, vsAlternative: null, premium: null, premiumBasis: null, liquidity: { level: "high", traded30: 1, traded90: 1, medianTurnover30: null, trades30: 1, medianSpread30: null, bid: null, daysToSell10k: null }, flags: [], ...over });
+const row = (over: Partial<BondRow>): BondRow => ({
+  isin: "PL1",
+  code: "X",
+  segment: "corporate",
+  currency: "PLN",
+  markets: [],
+  maturity: null,
+  nominal: 1000,
+  date: "2026-11-05",
+  market: "GPW",
+  price: 100,
+  lastTraded: null,
+  accruedInterest: null,
+  years: 2,
+  yieldGross: null,
+  yieldNet: null,
+  projected: false,
+  alternative: null,
+  vsAlternative: null,
+  premium: null,
+  premiumBasis: null,
+  liquidity: {
+    level: "high",
+    traded30: 1,
+    traded90: 1,
+    medianTurnover30: null,
+    trades30: 1,
+    medianSpread30: null,
+    bid: null,
+    daysToSell10k: null,
+  },
+  flags: [],
+  ...over,
+});
 const kruk = row({ entityId: "0000533217", issuerShort: "Kruk" });
 const vehicle = row({ entityId: "0000000009", issuerShort: "PEU FIN", groupId: "0000000008", groupShort: "Pepco" });
 const unlinked = row({ issuer: "Abc, S.A." });
@@ -40,9 +81,17 @@ describe("the view's companies", () => {
       row({ entityId: "4", issuerShort: "Orlen", issuer: "PKN Orlen S.A." }),
     ];
     const [best, granbero, orlen] = companiesOf(rows);
-    expect(granbero).toMatchObject({ key: "LEI:G", name: "Granbero", bonds: 3, also: ["Ghelamco Invest", "Kemberton"] });
+    expect(granbero).toMatchObject({
+      key: "LEI:G",
+      name: "Granbero",
+      bonds: 3,
+      also: ["Ghelamco Invest", "Kemberton"],
+    });
     expect(granbero!.search).toContain("Ghelamco Invest");
-    expect(granbero!.members).toEqual([["1", "Ghelamco Invest"], ["2", "Kemberton"]]);
+    expect(granbero!.members).toEqual([
+      ["1", "Ghelamco Invest"],
+      ["2", "Kemberton"],
+    ]);
     expect(companyLabel(granbero!)).toBe("Granbero (Ghelamco Invest, Kemberton)");
     expect(best!.also).toEqual(["Kredyt Inkaso S.A."]);
     expect(orlen!.also).toEqual([]);

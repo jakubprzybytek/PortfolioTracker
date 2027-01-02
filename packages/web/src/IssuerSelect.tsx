@@ -1,5 +1,5 @@
+import { defaultIssuer, ISSUERS, type Issuer } from "@portfolio/core/allocation/tree";
 import { useState } from "react";
-import { defaultIssuer, type Issuer, ISSUERS } from "@portfolio/core/allocation/tree";
 import { apiSend } from "./api.ts";
 import { useTxForm } from "./txForm.ts";
 
@@ -9,7 +9,19 @@ const LABELS: Record<Issuer, string> = { GOVERNMENT: "Government", CORPORATE: "C
  * A bond's or bond fund's issuer on the instrument page: the rule's (by type; a fund by its name) is marked "(rule)";
  * another choice sets it by hand, choosing the rule's again clears it. A fund whose name doesn't say needs it chosen.
  */
-export function IssuerSelect({ isin, code, type, name, value }: { isin: string; code: string; type: string; name: string; value: Issuer | undefined }) {
+export function IssuerSelect({
+  isin,
+  code,
+  type,
+  name,
+  value,
+}: {
+  isin: string;
+  code: string;
+  type: string;
+  name: string;
+  value: Issuer | undefined;
+}) {
   const { saved } = useTxForm();
   const rule = defaultIssuer({ type, name });
   const [pending, setPending] = useState<string | null>(null);
@@ -29,7 +41,12 @@ export function IssuerSelect({ isin, code, type, name, value }: { isin: string; 
   return (
     <label className="asset-class" title="The issuer in the Dashboard's allocation">
       <span className="muted">Issuer</span>
-      <select value={pending ?? value ?? rule ?? ""} disabled={pending !== null} onChange={(e) => void change(e.target.value)} data-testid="issuer-select">
+      <select
+        value={pending ?? value ?? rule ?? ""}
+        disabled={pending !== null}
+        onChange={(e) => void change(e.target.value)}
+        data-testid="issuer-select"
+      >
         {!rule && <option value="">Not set</option>}
         {ISSUERS.map((i) => (
           <option key={i} value={i}>

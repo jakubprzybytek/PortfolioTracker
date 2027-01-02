@@ -17,7 +17,10 @@ export function targetsInput<K extends string>(keys: readonly [K, ...K[]]) {
   const perKey = (field: z.ZodNumber) => z.record(z.enum(keys), field);
   return z
     .object({ targets: perKey(z.number().min(0).max(100)), bands: perKey(z.number().min(0).max(50)) })
-    .refine((t) => Math.abs(keys.reduce((s, k) => s + t.targets[k], 0) - 100) < 0.005, { message: "The targets must add up to 100%", path: ["targets"] });
+    .refine((t) => Math.abs(keys.reduce((s, k) => s + t.targets[k], 0) - 100) < 0.005, {
+      message: "The targets must add up to 100%",
+      path: ["targets"],
+    });
 }
 /** The targets as sent by the app (PUT /targets). */
 export const TargetsInput = targetsInput(ASSET_CLASSES);
@@ -49,7 +52,12 @@ export type RebalanceMode = "SELL_AND_BUY" | "NEW_MONEY";
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Target vs actual per asset class and the trades (`rebalanceBy` over the four classes). */
-export function rebalance(byClass: Record<AssetClass, number>, t: Targets, mode: RebalanceMode, newMoney = 0): TargetRow[] {
+export function rebalance(
+  byClass: Record<AssetClass, number>,
+  t: Targets,
+  mode: RebalanceMode,
+  newMoney = 0,
+): TargetRow[] {
   return rebalanceBy(ASSET_CLASSES, byClass, t, mode, newMoney).map(({ key, ...r }) => ({ assetClass: key, ...r }));
 }
 
@@ -59,7 +67,13 @@ export function rebalance(byClass: Record<AssetClass, number>, t: Targets, mode:
  * target first, each filled up to the same fraction of its target share of the new total, so it lands where the gap
  * is biggest, and once every key is at its target the rest is split by the targets.
  */
-export function rebalanceBy<K extends string>(keys: readonly K[], values: Record<K, number>, t: KeyTargets<K>, mode: RebalanceMode, newMoney = 0): KeyRow<K>[] {
+export function rebalanceBy<K extends string>(
+  keys: readonly K[],
+  values: Record<K, number>,
+  t: KeyTargets<K>,
+  mode: RebalanceMode,
+  newMoney = 0,
+): KeyRow<K>[] {
   const total = keys.reduce((s, k) => s + values[k], 0);
   const add = mode === "NEW_MONEY" ? Math.max(0, newMoney) : 0;
   const after = total + add;

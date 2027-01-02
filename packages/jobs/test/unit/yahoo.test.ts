@@ -4,7 +4,22 @@ import { parseYahooChart } from "../../src/lib/yahoo.ts";
 describe("parseYahooChart", () => {
   // Shape of /v8/finance/chart/VWRL.AS?interval=1d (trimmed). Timestamps are the session open in UTC.
   const chart = (currency: string, gmtoffset: number, timestamp: number[], close: (number | null)[]) => ({
-    chart: { result: [{ meta: { symbol: "VWRL.AS", currency, exchangeName: "AMS", exchangeTimezoneName: "Europe/Amsterdam", gmtoffset }, timestamp, indicators: { quote: [{ close }] } }], error: null },
+    chart: {
+      result: [
+        {
+          meta: {
+            symbol: "VWRL.AS",
+            currency,
+            exchangeName: "AMS",
+            exchangeTimezoneName: "Europe/Amsterdam",
+            gmtoffset,
+          },
+          timestamp,
+          indicators: { quote: [{ close }] },
+        },
+      ],
+      error: null,
+    },
   });
 
   it("gives daily closes in the exchange's time zone, skipping days without a close", () => {
@@ -31,6 +46,13 @@ describe("parseYahooChart", () => {
   });
 
   it("throws on an error response", () => {
-    expect(() => parseYahooChart({ chart: { result: undefined, error: { code: "Not Found", description: "No data found, symbol may be delisted" } } })).toThrow(/delisted/);
+    expect(() =>
+      parseYahooChart({
+        chart: {
+          result: undefined,
+          error: { code: "Not Found", description: "No data found, symbol may be delisted" },
+        },
+      }),
+    ).toThrow(/delisted/);
   });
 });

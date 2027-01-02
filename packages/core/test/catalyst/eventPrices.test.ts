@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { markedEvents, reactionTo, type PricedBond } from "../../src/catalyst/eventPrices.ts";
+import { markedEvents, type PricedBond, reactionTo } from "../../src/catalyst/eventPrices.ts";
 import type { PaymentEvent } from "../../src/catalyst/paymentEvents.ts";
 
-const bond = (code: string, points: [string, number][]): PricedBond => ({ isin: `PL${code}`, code, maturity: null, status: "listed", points: points.map(([date, close]) => ({ date, close })) });
+const bond = (code: string, points: [string, number][]): PricedBond => ({
+  isin: `PL${code}`,
+  code,
+  maturity: null,
+  status: "listed",
+  points: points.map(([date, close]) => ({ date, close })),
+});
 
 describe("reactionTo", () => {
   const a = bond("A", [
@@ -35,7 +41,17 @@ describe("reactionTo", () => {
 });
 
 describe("markedEvents", () => {
-  const event = (e: Partial<PaymentEvent>): PaymentEvent => ({ id: "e", kind: "other", date: "2020-03-01", isins: [], text: "x", source: "ESPI 1/2020", by: "agent", at: "", ...e });
+  const event = (e: Partial<PaymentEvent>): PaymentEvent => ({
+    id: "e",
+    kind: "other",
+    date: "2020-03-01",
+    isins: [],
+    text: "x",
+    source: "ESPI 1/2020",
+    by: "agent",
+    at: "",
+    ...e,
+  });
 
   it("the issuer's events on their publication day, GPW's telling measures merged per day; notes, retracted and routine ones left out", () => {
     const out = markedEvents(
@@ -46,9 +62,30 @@ describe("markedEvents", () => {
         event({ id: "d", kind: "waiver", retracted: { at: "", by: "", reason: "wrong" } }),
       ],
       [
-        { isin: "PLA", code: "A", published: "2020-04-10T08:00:00", action: "suspension", reason: "KNF's demand", signal: "distress" },
-        { isin: "PLB", code: "B", published: "2020-04-10T08:00:00", action: "suspension", reason: "KNF's demand", signal: "distress" },
-        { isin: "PLA", code: "A", published: "2020-02-01T08:00:00", action: "suspension", reason: "before a redemption", signal: "routine" },
+        {
+          isin: "PLA",
+          code: "A",
+          published: "2020-04-10T08:00:00",
+          action: "suspension",
+          reason: "KNF's demand",
+          signal: "distress",
+        },
+        {
+          isin: "PLB",
+          code: "B",
+          published: "2020-04-10T08:00:00",
+          action: "suspension",
+          reason: "KNF's demand",
+          signal: "distress",
+        },
+        {
+          isin: "PLA",
+          code: "A",
+          published: "2020-02-01T08:00:00",
+          action: "suspension",
+          reason: "before a redemption",
+          signal: "routine",
+        },
       ],
       (isin) => isin.slice(2),
     );

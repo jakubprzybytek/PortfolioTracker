@@ -3,11 +3,13 @@
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
-import { keys, type JobRunItem } from "./items.ts";
+import { type JobRunItem, keys } from "./items.ts";
 
 /** What the store needs of a DynamoDB document client (the real one, or a fake in tests). */
 export interface DocumentSender {
-  send(command: PutCommand | QueryCommand): Promise<{ Items?: Record<string, unknown>[]; LastEvaluatedKey?: Record<string, unknown> }>;
+  send(
+    command: PutCommand | QueryCommand,
+  ): Promise<{ Items?: Record<string, unknown>[]; LastEvaluatedKey?: Record<string, unknown> }>;
 }
 
 /** Runs are kept 90 days (DynamoDB TTL). */
@@ -25,12 +27,17 @@ export class JobRunStore {
 
   /** A store with its own client, for a table whose other items this code doesn't touch. */
   static forTable(table: () => string): JobRunStore {
-    return new JobRunStore(DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } }), table);
+    return new JobRunStore(
+      DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } }),
+      table,
+    );
   }
 
   async put(item: Omit<JobRunItem, "PK" | "SK" | "ttl">, now = Date.now()): Promise<void> {
     const ttl = Math.floor(now / 1000) + JOB_RUN_TTL_DAYS * 86_400;
-    await this.doc.send(new PutCommand({ TableName: this.table(), Item: { ...keys.jobRun(item.job, item.startedAt), ...item, ttl } }));
+    await this.doc.send(
+      new PutCommand({ TableName: this.table(), Item: { ...keys.jobRun(item.job, item.startedAt), ...item, ttl } }),
+    );
   }
 
   /** The job's runs started at or after `since` (ISO), newest first. */
@@ -84,7 +91,9 @@ export class JobRunStore {
     if (typeof seen === "string") return seen;
     const seenAt = new Date(now).toISOString();
     const ttl = Math.floor(now / 1000) + JOB_RUN_TTL_DAYS * 86_400;
-    await this.doc.send(new PutCommand({ TableName: this.table(), Item: { PK: "JOB#watchdog", SK: `SEEN#${job}`, job, seenAt, ttl } }));
+    await this.doc.send(
+      new PutCommand({ TableName: this.table(), Item: { PK: "JOB#watchdog", SK: `SEEN#${job}`, job, seenAt, ttl } }),
+    );
     return seenAt;
   }
 }

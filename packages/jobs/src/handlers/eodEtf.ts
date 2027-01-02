@@ -1,6 +1,6 @@
 // Daily job for ETFs (Yahoo): the last two weeks of every tracked ETF, so a missed day fills itself in.
 
-import { today, type IsoDate } from "@portfolio/core";
+import { type IsoDate, today } from "@portfolio/core";
 import { repo, runJob } from "../lib/context.ts";
 import { ingestYahooRecent, yahooInstruments } from "../lib/etfJobs.ts";
 

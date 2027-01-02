@@ -10,7 +10,7 @@ import {
   type IsoDate,
   type PriceItem,
 } from "@portfolio/core";
-import { BOERSE_FRANKFURT_SOURCE_ID, fetchFrankfurtPrice, type FrankfurtPrice } from "./boerseFrankfurt.ts";
+import { BOERSE_FRANKFURT_SOURCE_ID, type FrankfurtPrice, fetchFrankfurtPrice } from "./boerseFrankfurt.ts";
 import { repo } from "./context.ts";
 
 export const FRANKFURT_VENUE = "XFRA";
@@ -26,7 +26,11 @@ export function frankfurtInstruments(instruments: InstrumentItem[]): InstrumentI
 }
 
 /** Börse Frankfurt's price as a price item of XFRA: final once the day's trading has ended. */
-export function frankfurtPriceItem(inst: Pick<InstrumentItem, "isin" | "currency">, p: FrankfurtPrice, fetchedAt: string): PriceItem {
+export function frankfurtPriceItem(
+  inst: Pick<InstrumentItem, "isin" | "currency">,
+  p: FrankfurtPrice,
+  fetchedAt: string,
+): PriceItem {
   return {
     PK: `INST#${inst.isin}`,
     SK: `PX#${FRANKFURT_VENUE}#${p.date}`,
@@ -54,11 +58,15 @@ export function frankfurtPriceItem(inst: Pick<InstrumentItem, "isin" | "currency
  * The bond's last price in Frankfurt, stored under XFRA (a provisional one never over a final close). Returns the
  * day it is for (undefined: no price) and the rows written.
  */
-export async function ingestFrankfurt(inst: InstrumentItem, now = new Date()): Promise<{ date?: IsoDate; rows: number }> {
+export async function ingestFrankfurt(
+  inst: InstrumentItem,
+  now = new Date(),
+): Promise<{ date?: IsoDate; rows: number }> {
   const mic = inst.sourceIds[BOERSE_FRANKFURT_SOURCE_ID]!;
   const price = await fetchFrankfurtPrice(inst.isin, mic, now);
   if (!price) throw new Error(`Börse Frankfurt has no price for ${inst.isin} on ${mic}`);
-  if (price.currency !== inst.currency) throw new Error(`Börse Frankfurt ${inst.isin}: quoted in ${price.currency}, the instrument in ${inst.currency}`);
+  if (price.currency !== inst.currency)
+    throw new Error(`Börse Frankfurt ${inst.isin}: quoted in ${price.currency}, the instrument in ${inst.currency}`);
   const item = frankfurtPriceItem(inst, price, now.toISOString());
   if (item.status === "provisional") {
     const stored = (await repo.queryPrices(inst.isin, FRANKFURT_VENUE, price.date, price.date))[0];

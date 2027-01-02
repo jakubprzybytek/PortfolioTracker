@@ -2,12 +2,30 @@
 // GLEIF's ISIN mapping, else the issuer LEI on GPW's measures; the LEI records; the KRS extracts of new Polish
 // companies. Run after the terms job (a few new bonds a day) and once for the backlog (scripts/catalyst-identity.ts).
 
-import { bestShortName, KRS_REGISTER, krsExtract, leiByIsin, leiRecords, planFallbackLinks, planIdentity, type CatalystBondItem, type Fetcher, type KrsExtract } from "@portfolio/core/catalyst/index";
+import {
+  bestShortName,
+  type CatalystBondItem,
+  type Fetcher,
+  KRS_REGISTER,
+  type KrsExtract,
+  krsExtract,
+  leiByIsin,
+  leiRecords,
+  planFallbackLinks,
+  planIdentity,
+} from "@portfolio/core/catalyst/index";
 import { fetchSource } from "../lib/http.ts";
 import { catalystRepo } from "./context.ts";
 
 /** Segments whose issuers are companies (not the State or municipalities). */
-const SEGMENTS: CatalystBondItem["segment"][] = ["corporate", "convertible", "cooperative", "bank", "mortgage-covered", "public-covered"];
+const SEGMENTS: CatalystBondItem["segment"][] = [
+  "corporate",
+  "convertible",
+  "cooperative",
+  "bank",
+  "mortgage-covered",
+  "public-covered",
+];
 /** A bond no source could link is asked again after this many days. */
 const RETRY_DAYS = 30;
 /** GLEIF allows 60 requests a minute; the KRS API asks for restraint too. */
@@ -27,19 +45,35 @@ const polite: Fetcher = async (url) => {
 };
 
 /** Links up to `limit` bonds (listed ones first, newest first), saving every chunk. Returns what was written. */
-export async function resolveIdentities(limit = Number.POSITIVE_INFINITY, fetcher: Fetcher = polite, { retryNow = false } = {}): Promise<{ itemsWritten: number; note: string }> {
-  const [bonds, links, terms, entities, names] = await Promise.all([catalystRepo.listBonds(), catalystRepo.listLinks(), catalystRepo.listTerms(), catalystRepo.listEntities(), catalystRepo.listNames()]);
+export async function resolveIdentities(
+  limit = Number.POSITIVE_INFINITY,
+  fetcher: Fetcher = polite,
+  { retryNow = false } = {},
+): Promise<{ itemsWritten: number; note: string }> {
+  const [bonds, links, terms, entities, names] = await Promise.all([
+    catalystRepo.listBonds(),
+    catalystRepo.listLinks(),
+    catalystRepo.listTerms(),
+    catalystRepo.listEntities(),
+    catalystRepo.listNames(),
+  ]);
   const retryBefore = new Date(Date.now() - RETRY_DAYS * 86_400_000).toISOString();
   // Bonds no source could link are asked again a month later, or now (`retryNow`: a new source, e.g. GPW's measures).
   const linked = new Set(links.filter((l) => l.entityId || (!retryNow && l.at > retryBefore)).map((l) => l.isin));
   const segmentOf = new Map(bonds.map((b) => [b.isin, b.segment]));
   const waiting = bonds
     .filter((b) => SEGMENTS.includes(b.segment) && !linked.has(b.isin))
-    .sort((a, b) => Number(a.status !== "listed") - Number(b.status !== "listed") || b.lastSeen.localeCompare(a.lastSeen));
+    .sort(
+      (a, b) => Number(a.status !== "listed") - Number(b.status !== "listed") || b.lastSeen.localeCompare(a.lastSeen),
+    );
   const todo = waiting.slice(0, limit);
   const listedName = new Map(terms.filter((t) => t.issuer).map((t) => [t.isin, t.issuer!]));
   const listedNow = new Set(bonds.filter((b) => b.status === "listed").map((b) => b.isin));
-  const listedNames = new Set(terms.filter((t) => t.issuer && listedNow.has(t.isin) && SEGMENTS.includes(segmentOf.get(t.isin) ?? "other")).map((t) => t.issuer!));
+  const listedNames = new Set(
+    terms
+      .filter((t) => t.issuer && listedNow.has(t.isin) && SEGMENTS.includes(segmentOf.get(t.isin) ?? "other"))
+      .map((t) => t.issuer!),
+  );
   const known = new Map(entities.map(({ PK: _p, SK: _s, GSI1PK: _g, GSI1SK: _gs, ...e }) => [e.entityId, e]));
   const knownNames = new Map(names.map(({ PK: _p, SK: _s, GSI1PK: _g, GSI1SK: _gs, ...n }) => [n.name, n]));
 
@@ -49,7 +83,10 @@ export async function resolveIdentities(limit = Number.POSITIVE_INFINITY, fetche
   const krsFailed: string[] = [];
   for (let i = 0; i < Math.max(todo.length, 1); i += CHUNK) {
     const chunk = todo.slice(i, i + CHUNK);
-    const byIsin = await leiByIsin(fetcher, chunk.map((b) => b.isin));
+    const byIsin = await leiByIsin(
+      fetcher,
+      chunk.map((b) => b.isin),
+    );
     // Bonds GLEIF doesn't map: the issuer LEI GPW gives on its measures (suspensions, exclusions).
     const exitsLei = new Map<string, string>();
     for (const b of chunk.filter((x) => !byIsin.has(x.isin))) {
@@ -60,7 +97,13 @@ export async function resolveIdentities(limit = Number.POSITIVE_INFINITY, fetche
     // KRS extracts of companies not seen before (or seen without one); one that fails is fetched again next time.
     const krsNumbers = new Set(
       [...byIsin.values(), ...records.values()]
-        .filter((r) => r.registeredAt === KRS_REGISTER && r.registeredAs && /^\d{10}$/.test(r.registeredAs) && !known.get(r.registeredAs)?.pkd)
+        .filter(
+          (r) =>
+            r.registeredAt === KRS_REGISTER &&
+            r.registeredAs &&
+            /^\d{10}$/.test(r.registeredAs) &&
+            !known.get(r.registeredAs)?.pkd,
+        )
         .map((r) => r.registeredAs!),
     );
     const krs = new Map<string, KrsExtract>();
@@ -72,8 +115,22 @@ export async function resolveIdentities(limit = Number.POSITIVE_INFINITY, fetche
         krsFailed.push(`${n} (${String((err as Error).message ?? err).slice(0, 60)})`);
       }
     }
-    const plan = planIdentity({ bonds: chunk, listedName, byIsin, exitsLei, records, krs, entities: known, names: knownNames, listedNames, now: new Date().toISOString() });
-    written += (await catalystRepo.putEntities(plan.entities)) + (await catalystRepo.putLinks(plan.links)) + (await catalystRepo.putNames(plan.names));
+    const plan = planIdentity({
+      bonds: chunk,
+      listedName,
+      byIsin,
+      exitsLei,
+      records,
+      krs,
+      entities: known,
+      names: knownNames,
+      listedNames,
+      now: new Date().toISOString(),
+    });
+    written +=
+      (await catalystRepo.putEntities(plan.entities)) +
+      (await catalystRepo.putLinks(plan.links)) +
+      (await catalystRepo.putNames(plan.names));
     for (const e of plan.entities) known.set(e.entityId, e);
     for (const n of plan.names) knownNames.set(n.name, n);
     linkedNow += plan.links.filter((l) => l.entityId).length;
@@ -93,7 +150,13 @@ export async function resolveIdentities(limit = Number.POSITIVE_INFINITY, fetche
   // Short names the code made, made again from what's known now (a short name you set is kept).
   const renamed = [...known.values()]
     .filter((e) => !e.shortNameSet)
-    .map((e) => ({ e, name: bestShortName(e.legalName, [...knownNames.values()].filter((n) => n.entityId === e.entityId).map((n) => n.name)) }))
+    .map((e) => ({
+      e,
+      name: bestShortName(
+        e.legalName,
+        [...knownNames.values()].filter((n) => n.entityId === e.entityId).map((n) => n.name),
+      ),
+    }))
     .filter(({ e, name }) => name !== e.shortName)
     .map(({ e, name }) => ({ ...e, shortName: name, updatedAt: new Date().toISOString() }));
   written += await catalystRepo.putEntities(renamed);

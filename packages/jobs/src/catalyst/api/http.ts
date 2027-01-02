@@ -5,7 +5,11 @@ import type { CatalystRouteKey } from "./routeKeys.ts";
 
 export const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
 
-export const json = (status: number, body: unknown): APIGatewayProxyResultV2 => ({ statusCode: status, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+export const json = (status: number, body: unknown): APIGatewayProxyResultV2 => ({
+  statusCode: status,
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
 
 export function parseBody(event: APIGatewayProxyEventV2WithJWTAuthorizer): unknown {
   try {
@@ -32,7 +36,8 @@ export function pathParam(event: APIGatewayProxyEventV2WithJWTAuthorizer, key: s
 }
 
 /** A request made through the agent token. */
-export const isAgent = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => event.requestContext.authorizer?.jwt?.claims?.["agent"] === "true";
+export const isAgent = (event: APIGatewayProxyEventV2WithJWTAuthorizer) =>
+  event.requestContext.authorizer?.jwt?.claims?.["agent"] === "true";
 
 export type Handler = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyResultV2>;
 

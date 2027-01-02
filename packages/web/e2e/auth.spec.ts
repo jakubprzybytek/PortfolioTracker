@@ -4,7 +4,10 @@ import { signIn, testUser } from "./global-setup.ts";
 // Starts logged out (no saved session).
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("shows the login form on the site's own domain, rejects a wrong password, keeps the view, logs out", async ({ page, baseURL }) => {
+test("shows the login form on the site's own domain, rejects a wrong password, keeps the view, logs out", async ({
+  page,
+  baseURL,
+}) => {
   await page.goto("/#/transactions");
   await expect(page.getByTestId("login-form")).toBeVisible();
   expect(new URL(page.url()).host).toBe(new URL(baseURL!).host); // no redirect to another domain

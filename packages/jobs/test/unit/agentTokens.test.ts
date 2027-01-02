@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { AgentTokenInput, LEGACY_ID, MAX_AGENT_TOKENS, addToken, allTokens, matchToken, removeToken, viewOf, type AgentToken } from "../../src/catalyst/agentTokens.ts";
+import {
+  type AgentToken,
+  AgentTokenInput,
+  addToken,
+  allTokens,
+  LEGACY_ID,
+  MAX_AGENT_TOKENS,
+  matchToken,
+  removeToken,
+  viewOf,
+} from "../../src/catalyst/agentTokens.ts";
 import { newFeedToken } from "../../src/lib/feedToken.ts";
 
 const ok = (r: ReturnType<typeof addToken>) => {
@@ -17,7 +27,12 @@ describe("agent tokens", () => {
     expect(matchToken("A".repeat(43), b.list)).toBeUndefined();
     expect(matchToken(undefined, b.list)).toBeUndefined();
     expect(JSON.stringify(b.list)).not.toContain(a.token);
-    expect(viewOf(b.made)).toEqual({ id: b.made.id, name: "Cloud routine", createdAt: b.made.createdAt, lastUsedAt: null });
+    expect(viewOf(b.made)).toEqual({
+      id: b.made.id,
+      name: "Cloud routine",
+      createdAt: b.made.createdAt,
+      lastUsedAt: null,
+    });
     expect(Object.keys(viewOf(b.made))).not.toContain("hash");
   });
 

@@ -3,9 +3,14 @@
 // the last two weeks, before the 22:30 valuation. IBKR's marks arrive the next morning (eod-ibkr) and fill the days
 // Frankfurt has no close for. A bond Frankfurt fails for fails the run only once its composite price is stale.
 
-import { addDays, daysBetween, FOREIGN_MIX_VENUE, today, type IsoDate } from "@portfolio/core";
+import { addDays, daysBetween, FOREIGN_MIX_VENUE, type IsoDate, today } from "@portfolio/core";
 import { queueValuation, repo, runJob } from "../lib/context.ts";
-import { foreignMixInstruments, frankfurtInstruments, ingestFrankfurt, rebuildForeignMix } from "../lib/foreignMixJobs.ts";
+import {
+  foreignMixInstruments,
+  frankfurtInstruments,
+  ingestFrankfurt,
+  rebuildForeignMix,
+} from "../lib/foreignMixJobs.ts";
 
 /**
  * Days a bond's latest price may lag the run's day while Frankfurt fails: IBKR's mark of the last US business day
@@ -54,10 +59,13 @@ export async function handler(event: { date?: IsoDate } = {}) {
     // Today is valued at 22:30; an earlier day that changed (a close arriving late) is revalued now.
     if (firstChanged && firstChanged < day) await queueValuation({ reason: "foreign bond prices", from: firstChanged });
     // A stale bond marks the run failed (Dashboard banner, alert); the other bonds' prices are written anyway.
-    if (failed.length) throw new Error(`${failed.length}/${frankfurt.size} bonds failed: ${[...failed, ...covered].join("; ")}`);
+    if (failed.length)
+      throw new Error(`${failed.length}/${frankfurt.size} bonds failed: ${[...failed, ...covered].join("; ")}`);
     const note = [
       `${mixed.length} bonds, ${frankfurt.size} from Börse Frankfurt; ${mixWritten} days of the composite series changed`,
-      ...(covered.length ? [`Börse Frankfurt failed for ${covered.length}, the latest prices are recent: ${covered.join("; ")}`] : []),
+      ...(covered.length
+        ? [`Börse Frankfurt failed for ${covered.length}, the latest prices are recent: ${covered.join("; ")}`]
+        : []),
       ...(disagreements.length ? [`venues disagree: ${disagreements.join("; ")}`] : []),
     ].join("; ");
     // No bond listed in Frankfurt (US T-bills only): nothing fetched, so the watchdog doesn't expect prices.

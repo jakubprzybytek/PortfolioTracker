@@ -104,7 +104,9 @@ export function parseGpwExits(html: string): GpwExitRow[] {
   const start = html.indexOf('<table class="table zawieszenia-i-wykluczenia"');
   if (start < 0) throw new Error("GPW exits: no table zawieszenia-i-wykluczenia (the layout changed?)");
   const table = html.slice(start, html.indexOf("</table>", start));
-  const rows = [...table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1]!.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => decode(c[1]!)));
+  const rows = [...table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) =>
+    [...r[1]!.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => decode(c[1]!)),
+  );
   const header = rows[0] ?? [];
   const col = (label: RegExp) => {
     const i = header.findIndex((h) => label.test(h));
@@ -162,12 +164,15 @@ export const onCatalyst = (row: GpwExitRow) => row.mics.some((m) => (CATALYST_MI
 export function parseCatalystMarkings(html: string): CatalystMarking[] {
   const out: CatalystMarking[] = [];
   for (const t of html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/g)) {
-    const rows = [...t[1]!.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1]!.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => decode(c[1]!)));
+    const rows = [...t[1]!.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) =>
+      [...r[1]!.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => decode(c[1]!)),
+    );
     const header = rows[0] ?? [];
     const issuer = header.findIndex((h) => /^Emitent$/i.test(h));
     const marking = header.findIndex((h) => /^Oznaczenie$/i.test(h));
     if (issuer < 0 || marking < 0) continue;
-    for (const r of rows.slice(1)) if (r[issuer] && /^\/\d+/.test(r[marking] ?? "")) out.push({ issuer: r[issuer]!, marking: r[marking]! });
+    for (const r of rows.slice(1))
+      if (r[issuer] && /^\/\d+/.test(r[marking] ?? "")) out.push({ issuer: r[issuer]!, marking: r[marking]! });
     return out;
   }
   throw new Error("Catalyst markings: no table with Emitent and Oznaczenie (the layout changed?)");
@@ -179,7 +184,10 @@ export function issuerKey(name: string): string {
     name
       .toLowerCase()
       .replace(/\b(w (restrukturyzacji|likwidacji|upadłości))\b/g, " ")
-      .replace(/\b(spółka akcyjna|spółka z ograniczoną odpowiedzialnością|spółka komandytowo-akcyjna|s\.a\.|sp\. z o\.o\.|s\.k\.a\.|sa|plc|n\.v\.|ab|se)(?=\s|$)/g, " ")
+      .replace(
+        /\b(spółka akcyjna|spółka z ograniczoną odpowiedzialnością|spółka komandytowo-akcyjna|s\.a\.|sp\. z o\.o\.|s\.k\.a\.|sa|plc|n\.v\.|ab|se)(?=\s|$)/g,
+        " ",
+      )
       // Without diacritics: "Żabka Group" and "Zabka Group" are one name.
       .normalize("NFD")
       .replace(/\p{M}/gu, "")
@@ -220,18 +228,45 @@ export function planExits(
         continue;
       }
       const { published, action, reason, signal, from, to, inForce, issuer, lei } = row;
-      events.set(`${isin}#${published}#${action}`, { isin, code, published, action, reason, signal, from, to, inForce, issuer, lei, source: "gpw-exits", fetchedAt });
+      events.set(`${isin}#${published}#${action}`, {
+        isin,
+        code,
+        published,
+        action,
+        reason,
+        signal,
+        from,
+        to,
+        inForce,
+        issuer,
+        lei,
+        source: "gpw-exits",
+        fetchedAt,
+      });
     }
   }
   // In force now: the current page's suspensions not lifted.
   const suspended: CatalystExitsNowItem["suspended"] = {};
   for (const row of rows.current.filter((r) => onCatalyst(r) && r.inForce && r.action === "suspension"))
-    for (const isin of row.isins) if (codeBy.has(isin)) suspended[isin] = { reason: row.reason, signal: row.signal, from: row.from };
+    for (const isin of row.isins)
+      if (codeBy.has(isin)) suspended[isin] = { reason: row.reason, signal: row.signal, from: row.from };
   const seen = new Set(markings.map((m) => `${m.issuer}#${m.marking}`));
   const before = new Map(previous.map((m) => [`${m.issuer}#${m.marking}`, m]));
   const marks = [
-    ...markings.map((m) => ({ ...m, firstSeen: before.get(`${m.issuer}#${m.marking}`)?.firstSeen ?? today, lastSeen: today, current: true })),
-    ...previous.filter((m) => m.current && !seen.has(`${m.issuer}#${m.marking}`)).map((m) => ({ ...m, current: false })),
+    ...markings.map((m) => ({
+      ...m,
+      firstSeen: before.get(`${m.issuer}#${m.marking}`)?.firstSeen ?? today,
+      lastSeen: today,
+      current: true,
+    })),
+    ...previous
+      .filter((m) => m.current && !seen.has(`${m.issuer}#${m.marking}`))
+      .map((m) => ({ ...m, current: false })),
   ];
-  return { events: [...events.values()], markings: marks, now: { suspended, marked: markings, fetchedAt }, unknownIsins: unknown.size };
+  return {
+    events: [...events.values()],
+    markings: marks,
+    now: { suspended, marked: markings, fetchedAt },
+    unknownIsins: unknown.size,
+  };
 }

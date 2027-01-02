@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TICKS, finite, stepTicks } from "../src/ticks.ts";
+import { finite, MAX_TICKS, stepTicks } from "../src/ticks.ts";
 import { amountAxis } from "../src/useNarrow.ts";
 
 describe("stepTicks", () => {

@@ -1,5 +1,5 @@
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
 // Libraries in chunks of their own: they change less often than the app, so a deploy doesn't make the browser fetch
 // them again, and the charts (Recharts, d3) only load with the first view that draws one.

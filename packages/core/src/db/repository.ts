@@ -7,33 +7,33 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
-  UpdateCommand,
   type QueryCommandInput,
+  UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
-import type { IsoDate } from "../dates.ts";
-import { JobRunStore } from "./jobRuns.ts";
 import type { ReferenceIndexMonth } from "../bonds/izIndex.ts";
+import type { IsoDate } from "../dates.ts";
 import {
-  keys,
   type AccountItem,
   type BackfillItem,
-  type CouponPeriodItem,
   type BenchmarkPriceItem,
-  type QualityReportItem,
+  type CouponPeriodItem,
   type FxRateItem,
+  type GusCpiItem,
+  type GusCpiSeries,
   type HistoryPointItem,
   type InstrumentItem,
+  keys,
   type NoteItem,
   type PositionDayItem,
   type PriceItem,
+  type QualityReportItem,
   type ReferenceIndexItem,
-  type GusCpiItem,
-  type GusCpiSeries,
   type RetailSeriesItem,
   type SnapshotItem,
   type TransactionItem,
   type TransactionLogItem,
 } from "./items.ts";
+import { JobRunStore } from "./jobRuns.ts";
 
 const GSI1 = "GSI1";
 /** BatchWrites in flight at once (each up to 25 items). */
@@ -78,17 +78,24 @@ export class Repository {
 
   /** Writes in batches of 25, a few at once, retrying unprocessed items. Returns the number of items written. */
   private batchPut(table: Table, items: object[]): Promise<number> {
-    return this.batchWrite(table, items.map((Item) => ({ PutRequest: { Item } })));
+    return this.batchWrite(
+      table,
+      items.map((Item) => ({ PutRequest: { Item } })),
+    );
   }
 
-  private async batchWrite(table: Table, items: ({ PutRequest: { Item: object } } | { DeleteRequest: { Key: object } })[]): Promise<number> {
+  private async batchWrite(
+    table: Table,
+    items: ({ PutRequest: { Item: object } } | { DeleteRequest: { Key: object } })[],
+  ): Promise<number> {
     const tableName = this.tables[table];
     const batches: (typeof items)[] = [];
     for (let i = 0; i < items.length; i += 25) batches.push(items.slice(i, i + 25));
     const send = async (batch: typeof items) => {
       let requests = batch;
       for (let attempt = 0; requests.length > 0; attempt++) {
-        if (attempt > 8) throw new Error(`BatchWrite: ${requests.length} items still unprocessed after ${attempt} attempts`);
+        if (attempt > 8)
+          throw new Error(`BatchWrite: ${requests.length} items still unprocessed after ${attempt} attempts`);
         if (attempt > 0) await new Promise((r) => setTimeout(r, 100 * 2 ** attempt));
         const res = await this.doc.send(new BatchWriteCommand({ RequestItems: { [tableName]: requests } }));
         requests = (res.UnprocessedItems?.[tableName] ?? []) as typeof requests;
@@ -109,7 +116,8 @@ export class Repository {
     for (let i = 0; i < all.length; i += 100) {
       let requested: Record<string, unknown>[] = all.slice(i, i + 100);
       for (let attempt = 0; requested.length > 0; attempt++) {
-        if (attempt > 8) throw new Error(`BatchGet: ${requested.length} keys still unprocessed after ${attempt} attempts`);
+        if (attempt > 8)
+          throw new Error(`BatchGet: ${requested.length} keys still unprocessed after ${attempt} attempts`);
         if (attempt > 0) await new Promise((r) => setTimeout(r, 100 * 2 ** attempt));
         const res = await this.doc.send(new BatchGetCommand({ RequestItems: { [tableName]: { Keys: requested } } }));
         out.push(...((res.Responses?.[tableName] ?? []) as T[]));
@@ -132,8 +140,16 @@ export class Repository {
 
   // --- instruments -----------------------------------------------------------------------------
 
-  async putInstrument(item: Omit<InstrumentItem, "PK" | "SK" | "GSI1PK" | "GSI1SK" | "updatedAt">): Promise<InstrumentItem> {
-    const full: InstrumentItem = { ...keys.instrument(item.isin), GSI1PK: "INSTRUMENT", GSI1SK: item.isin, ...item, updatedAt: new Date().toISOString() };
+  async putInstrument(
+    item: Omit<InstrumentItem, "PK" | "SK" | "GSI1PK" | "GSI1SK" | "updatedAt">,
+  ): Promise<InstrumentItem> {
+    const full: InstrumentItem = {
+      ...keys.instrument(item.isin),
+      GSI1PK: "INSTRUMENT",
+      GSI1SK: item.isin,
+      ...item,
+      updatedAt: new Date().toISOString(),
+    };
     await this.put("market", full);
     return full;
   }
@@ -198,7 +214,12 @@ export class Repository {
 
   putReferenceIndex(months: ReferenceIndexMonth[], source: string): Promise<number> {
     const updatedAt = new Date().toISOString();
-    const items: ReferenceIndexItem[] = months.map((m) => ({ ...keys.referenceIndex(m.month), ...m, source, updatedAt }));
+    const items: ReferenceIndexItem[] = months.map((m) => ({
+      ...keys.referenceIndex(m.month),
+      ...m,
+      source,
+      updatedAt,
+    }));
     return this.batchPut("market", items);
   }
 
@@ -218,7 +239,10 @@ export class Repository {
   }
 
   deleteGusCpi(series: GusCpiSeries, months: string[]): Promise<number> {
-    return this.batchWrite("market", months.map((m) => ({ DeleteRequest: { Key: keys.gusCpi(series, m) } })));
+    return this.batchWrite(
+      "market",
+      months.map((m) => ({ DeleteRequest: { Key: keys.gusCpi(series, m) } })),
+    );
   }
 
   listGusCpi(series: GusCpiSeries): Promise<GusCpiItem[]> {
@@ -231,7 +255,10 @@ export class Repository {
   // --- exchange rates (NBP table A) ------------------------------------------------------------
 
   putFxRates(items: Omit<FxRateItem, "PK" | "SK">[]): Promise<number> {
-    return this.batchPut("market", items.map((r) => ({ ...keys.fxRate(r.currency, r.date), ...r })));
+    return this.batchPut(
+      "market",
+      items.map((r) => ({ ...keys.fxRate(r.currency, r.date), ...r })),
+    );
   }
 
   /** Rates of one currency in [from, to], oldest first. */
@@ -269,7 +296,10 @@ export class Repository {
   // --- benchmarks (Performance view) ---------------------------------------------------------------
 
   putBenchmarkPrices(items: Omit<BenchmarkPriceItem, "PK" | "SK">[]): Promise<number> {
-    return this.batchPut("market", items.map((p) => ({ ...keys.benchmarkPrice(p.id, p.date), ...p })));
+    return this.batchPut(
+      "market",
+      items.map((p) => ({ ...keys.benchmarkPrice(p.id, p.date), ...p })),
+    );
   }
 
   /** Closes of one benchmark in [from, to], oldest first. */
@@ -296,9 +326,15 @@ export class Repository {
 
   // --- retail bond series (Ministry file) -------------------------------------------------------
 
-  putRetailSeries(series: Omit<RetailSeriesItem, "PK" | "SK" | "source" | "updatedAt">[], source: string): Promise<number> {
+  putRetailSeries(
+    series: Omit<RetailSeriesItem, "PK" | "SK" | "source" | "updatedAt">[],
+    source: string,
+  ): Promise<number> {
     const updatedAt = new Date().toISOString();
-    return this.batchPut("market", series.map((s) => ({ ...keys.retailSeries(s.series), ...s, source, updatedAt })));
+    return this.batchPut(
+      "market",
+      series.map((s) => ({ ...keys.retailSeries(s.series), ...s, source, updatedAt })),
+    );
   }
 
   getRetailSeries(series: string): Promise<RetailSeriesItem | undefined> {
@@ -309,7 +345,10 @@ export class Repository {
 
   putCouponPeriods(items: Omit<CouponPeriodItem, "PK" | "SK" | "updatedAt">[]): Promise<number> {
     const updatedAt = new Date().toISOString();
-    return this.batchPut("market", items.map((i) => ({ ...keys.couponPeriod(i.isin, i.start), ...i, updatedAt })));
+    return this.batchPut(
+      "market",
+      items.map((i) => ({ ...keys.couponPeriod(i.isin, i.start), ...i, updatedAt })),
+    );
   }
 
   /** A bond's periods, oldest first. */
@@ -329,7 +368,12 @@ export class Repository {
   putTransactions(items: Omit<TransactionItem, "PK" | "SK" | "GSI1PK" | "GSI1SK">[]): Promise<number> {
     return this.batchPut(
       "transactions",
-      items.map((t) => ({ ...keys.transaction(t.account, t.date, t.id), GSI1PK: "TX", GSI1SK: `${t.date}#${t.id}`, ...t })),
+      items.map((t) => ({
+        ...keys.transaction(t.account, t.date, t.id),
+        GSI1PK: "TX",
+        GSI1SK: `${t.date}#${t.id}`,
+        ...t,
+      })),
     );
   }
 
@@ -352,16 +396,28 @@ export class Repository {
 
   /** The latest changes to transactions, newest first. */
   async listTransactionLog(limit: number): Promise<TransactionLogItem[]> {
-    const res = await this.doc.send(new QueryCommand({ TableName: this.tables.transactions, KeyConditionExpression: "PK = :pk", ExpressionAttributeValues: { ":pk": "TXLOG" }, ScanIndexForward: false, Limit: limit }));
+    const res = await this.doc.send(
+      new QueryCommand({
+        TableName: this.tables.transactions,
+        KeyConditionExpression: "PK = :pk",
+        ExpressionAttributeValues: { ":pk": "TXLOG" },
+        ScanIndexForward: false,
+        Limit: limit,
+      }),
+    );
     return (res.Items ?? []) as TransactionLogItem[];
   }
 
   async deleteTransaction(t: Pick<TransactionItem, "account" | "date" | "id">): Promise<void> {
-    await this.doc.send(new DeleteCommand({ TableName: this.tables.transactions, Key: keys.transaction(t.account, t.date, t.id) }));
+    await this.doc.send(
+      new DeleteCommand({ TableName: this.tables.transactions, Key: keys.transaction(t.account, t.date, t.id) }),
+    );
   }
 
   /** Replaces the metadata of the given accounts (others are left alone). */
-  putAccounts(accounts: { account: string; baseCurrency?: string; taxMode?: AccountItem["taxMode"] }[]): Promise<number> {
+  putAccounts(
+    accounts: { account: string; baseCurrency?: string; taxMode?: AccountItem["taxMode"] }[],
+  ): Promise<number> {
     const updatedAt = new Date().toISOString();
     return this.batchPut(
       "transactions",
@@ -460,7 +516,10 @@ export class Repository {
 
   /** The stored snapshots of these days (batched reads); days without one are left out. */
   getSnapshots(dates: IsoDate[]): Promise<SnapshotItem[]> {
-    return this.batchGet<SnapshotItem>("holdings", dates.map((d) => keys.snapshot(d)));
+    return this.batchGet<SnapshotItem>(
+      "holdings",
+      dates.map((d) => keys.snapshot(d)),
+    );
   }
 
   // --- history (a chart point per day, one item per position per day) --------------------------
@@ -477,7 +536,17 @@ export class Repository {
     gone: { account: string; isin: string; date: IsoDate }[];
   }): Promise<number> {
     const positions = days.positionDays.flatMap(({ date, holdings }) =>
-      holdings.map((h): PositionDayItem => ({ ...keys.positionDay(h.account, h.isin, date), account: h.account, isin: h.isin, date, quantity: h.quantity, value: h.value, cost: h.cost })),
+      holdings.map(
+        (h): PositionDayItem => ({
+          ...keys.positionDay(h.account, h.isin, date),
+          account: h.account,
+          isin: h.isin,
+          date,
+          quantity: h.quantity,
+          value: h.value,
+          cost: h.cost,
+        }),
+      ),
     );
     return this.batchWrite("holdings", [
       ...days.snapshots.map((s) => ({ PutRequest: { Item: { ...keys.snapshot(s.date), ...s } } })),
@@ -489,7 +558,10 @@ export class Repository {
 
   /** Chart points (`HISTORY`), batched. */
   putHistoryPoints(points: Omit<HistoryPointItem, "PK" | "SK">[]): Promise<number> {
-    return this.batchPut("holdings", points.map((p) => ({ ...keys.historyPoint(p.date), ...p })));
+    return this.batchPut(
+      "holdings",
+      points.map((p) => ({ ...keys.historyPoint(p.date), ...p })),
+    );
   }
 
   queryHistoryPoints(from: IsoDate, to: IsoDate): Promise<HistoryPointItem[]> {
@@ -518,7 +590,10 @@ export class Repository {
 
   /** The backfill status of each of these instruments that has one, by ISIN (batched reads). */
   async listBackfillStatuses(isins: string[]): Promise<Map<string, BackfillItem>> {
-    const items = await this.batchGet<BackfillItem>("market", isins.map((isin) => keys.backfill(isin)));
+    const items = await this.batchGet<BackfillItem>(
+      "market",
+      isins.map((isin) => keys.backfill(isin)),
+    );
     return new Map(items.map((i) => [i.isin, i]));
   }
 

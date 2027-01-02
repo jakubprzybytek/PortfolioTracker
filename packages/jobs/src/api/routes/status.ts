@@ -11,7 +11,12 @@ const sqs = new SQSClient({});
 /** Revaluation requests waiting in the dead-letter queue (null when it can't be read). */
 async function deadLetterCount(): Promise<number | null> {
   try {
-    const res = await sqs.send(new GetQueueAttributesCommand({ QueueUrl: Resource.ValuationDeadLetter.url, AttributeNames: ["ApproximateNumberOfMessages"] }));
+    const res = await sqs.send(
+      new GetQueueAttributesCommand({
+        QueueUrl: Resource.ValuationDeadLetter.url,
+        AttributeNames: ["ApproximateNumberOfMessages"],
+      }),
+    );
     return Number(res.Attributes?.["ApproximateNumberOfMessages"] ?? 0);
   } catch (err) {
     console.error(JSON.stringify({ event: "dead-letter count failed", error: String(err) }));

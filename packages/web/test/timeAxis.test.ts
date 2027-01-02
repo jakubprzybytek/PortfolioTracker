@@ -14,8 +14,34 @@ function sessions(from: string, to: string): string[] {
 describe("timeAxis", () => {
   it("a year of sessions: a tick on each month's first session, the year's start as the year", () => {
     const a = timeAxis(sessions("2025-11-14", "2026-11-12"), 12);
-    expect(a.ticks).toEqual(["2025-12-01", "2026-01-01", "2026-02-02", "2026-03-02", "2026-04-01", "2026-05-01", "2026-06-01", "2026-07-01", "2026-08-03", "2026-09-01", "2026-10-01", "2026-11-02"]);
-    expect(a.ticks.map(a.format)).toEqual(["Dec", "2026", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"]);
+    expect(a.ticks).toEqual([
+      "2025-12-01",
+      "2026-01-01",
+      "2026-02-02",
+      "2026-03-02",
+      "2026-04-01",
+      "2026-05-01",
+      "2026-06-01",
+      "2026-07-01",
+      "2026-08-03",
+      "2026-09-01",
+      "2026-10-01",
+      "2026-11-02",
+    ]);
+    expect(a.ticks.map(a.format)).toEqual([
+      "Dec",
+      "2026",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+    ]);
     expect(a.yearStarts).toEqual(["2026-01-01"]);
     expect(a.isYearStart("2026-01-01")).toBe(true);
     expect(a.isYearStart("2026-02-02")).toBe(false);

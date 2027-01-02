@@ -52,7 +52,14 @@ export const GLEIF_BATCH = 25;
 interface GleifRecord {
   id: string;
   attributes: {
-    entity: { legalName: { name: string }; registeredAt?: { id?: string }; registeredAs?: string | null; legalAddress?: { country?: string }; legalForm?: { id?: string }; status?: string };
+    entity: {
+      legalName: { name: string };
+      registeredAt?: { id?: string };
+      registeredAs?: string | null;
+      legalAddress?: { country?: string };
+      legalForm?: { id?: string };
+      status?: string;
+    };
     registration?: { status?: string };
   };
 }
@@ -72,7 +79,9 @@ function leiRecord(r: GleifRecord): LeiRecord {
 }
 
 async function gleif(fetcher: Fetcher, filter: "isin" | "lei", values: string[]): Promise<GleifRecord[]> {
-  const res = await fetcher(`${GLEIF}?filter%5B${filter}%5D=${values.map(encodeURIComponent).join(",")}&page%5Bsize%5D=100`);
+  const res = await fetcher(
+    `${GLEIF}?filter%5B${filter}%5D=${values.map(encodeURIComponent).join(",")}&page%5Bsize%5D=100`,
+  );
   if (!res.ok) throw new Error(`GLEIF ${filter}: HTTP ${res.status}`);
   return ((await res.json()) as { data?: GleifRecord[] }).data ?? [];
 }
@@ -93,7 +102,8 @@ export async function leiByIsin(fetcher: Fetcher, isins: string[]): Promise<Map<
 /** LEI records by LEI. */
 export async function leiRecords(fetcher: Fetcher, leis: string[]): Promise<Map<string, LeiRecord>> {
   const out = new Map<string, LeiRecord>();
-  for (let i = 0; i < leis.length; i += GLEIF_BATCH) for (const r of await gleif(fetcher, "lei", leis.slice(i, i + GLEIF_BATCH))) out.set(r.id, leiRecord(r));
+  for (let i = 0; i < leis.length; i += GLEIF_BATCH)
+    for (const r of await gleif(fetcher, "lei", leis.slice(i, i + GLEIF_BATCH))) out.set(r.id, leiRecord(r));
   return out;
 }
 
@@ -105,22 +115,35 @@ export async function krsExtract(fetcher: Fetcher, krs: string): Promise<KrsExtr
   const odpis = ((await res.json()) as { odpis?: { dane?: Record<string, Record<string, unknown>> } }).odpis;
   const dane = odpis?.dane ?? {};
   const podmiot = (dane["dzial1"]?.["danePodmiotu"] ?? {}) as { nazwa?: string; formaPrawna?: string };
-  const pkd = ((dane["dzial3"]?.["przedmiotDzialalnosci"] as { przedmiotPrzewazajacejDzialalnosci?: { opis?: string }[] } | undefined)?.przedmiotPrzewazajacejDzialalnosci ?? [])[0]?.opis ?? null;
+  const pkd =
+    ((
+      dane["dzial3"]?.["przedmiotDzialalnosci"] as
+        | { przedmiotPrzewazajacejDzialalnosci?: { opis?: string }[] }
+        | undefined
+    )?.przedmiotPrzewazajacejDzialalnosci ?? [])[0]?.opis ?? null;
   const d6 = dane["dzial6"] ?? {};
-  const present = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && Object.keys(v as object).length > 0);
-  const liquidations = (Array.isArray(d6["likwidacja"]) ? d6["likwidacja"] : d6["likwidacja"] ? [d6["likwidacja"]] : []) as { otwarcieLikwidacji?: string; zakonczenieLikwidacji?: string }[];
+  const present = (v: unknown) =>
+    Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && Object.keys(v as object).length > 0;
+  const liquidations = (
+    Array.isArray(d6["likwidacja"]) ? d6["likwidacja"] : d6["likwidacja"] ? [d6["likwidacja"]] : []
+  ) as { otwarcieLikwidacji?: string; zakonczenieLikwidacji?: string }[];
   return {
     krs,
     name: podmiot.nazwa ?? "",
     legalForm: podmiot.formaPrawna ?? null,
     pkd,
-    register: { liquidationOpen: liquidations.some((l) => l.otwarcieLikwidacji && !l.zakonczenieLikwidacji), entries: Object.keys(d6).filter((k) => present(d6[k])) },
+    register: {
+      liquidationOpen: liquidations.some((l) => l.otwarcieLikwidacji && !l.zakonczenieLikwidacji),
+      entries: Object.keys(d6).filter((k) => present(d6[k])),
+    },
   };
 }
 
 /** The company id: the KRS number for a company in the Polish register, else `LEI:<lei>`. */
 export function entityIdOf(r: LeiRecord): string {
-  return r.registeredAt === KRS_REGISTER && r.registeredAs && /^\d{10}$/.test(r.registeredAs) ? r.registeredAs : `LEI:${r.lei}`;
+  return r.registeredAt === KRS_REGISTER && r.registeredAs && /^\d{10}$/.test(r.registeredAs)
+    ? r.registeredAs
+    : `LEI:${r.lei}`;
 }
 
 const LOWER = new Set(["i", "w", "z", "na", "do", "of", "and", "the", "de"]);
@@ -136,7 +159,10 @@ export function shortName(name: string): string {
   for (let before = ""; before !== stripped; ) {
     before = stripped;
     const next = stripped
-      .replace(/\s*(spółka akcyjna|spółka z ograniczoną odpowiedzialnością|spółka komandytowo-akcyjna|spółka komandytowa|s\.\s?a\.?|sp\. z o\.\s?o\.?|s\.k\.a\.?|sp\.\s?k\.?|\bska\b|\bsa\b|\bplc\b|\bn\.v\.|\bnv\b|\bse\b|\bab\b)\s*$/iu, "")
+      .replace(
+        /\s*(spółka akcyjna|spółka z ograniczoną odpowiedzialnością|spółka komandytowo-akcyjna|spółka komandytowa|s\.\s?a\.?|sp\. z o\.\s?o\.?|s\.k\.a\.?|sp\.\s?k\.?|\bska\b|\bsa\b|\bplc\b|\bn\.v\.|\bnv\b|\bse\b|\bab\b)\s*$/iu,
+        "",
+      )
       .replace(/[\s,.-]+$/, "")
       .trim();
     if (next) stripped = next;
@@ -145,7 +171,15 @@ export function shortName(name: string): string {
   // Names written in capitals get title case; mixed-case names are kept as written ("PragmaGO", "mBank").
   if (stripped !== stripped.toUpperCase()) return stripped;
   // Short words in capitals are acronyms (AB, PKO, 7R) and stay so; longer ones get title case.
-  return words.map((w, i) => (i > 0 && LOWER.has(w.toLowerCase()) ? w.toLowerCase() : w.length <= 3 && /^[A-Z0-9]+$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase())).join(" ");
+  return words
+    .map((w, i) =>
+      i > 0 && LOWER.has(w.toLowerCase())
+        ? w.toLowerCase()
+        : w.length <= 3 && /^[A-Z0-9]+$/.test(w)
+          ? w
+          : w.charAt(0) + w.slice(1).toLowerCase(),
+    )
+    .join(" ");
 }
 
 /**
@@ -208,7 +242,10 @@ export function planIdentity(input: IdentityInput): IdentityPlan {
       ...before,
       entityId: id,
       // The listed name reads better ("Kruk" from "Kruk S.A."): it replaces one made from the legal name, never one you set.
-      shortName: listed && sameName(listed, record.legalName) && (!before || before.shortName === shortName(record.legalName)) ? shortName(listed) : (before?.shortName ?? shortName(record.legalName)),
+      shortName:
+        listed && sameName(listed, record.legalName) && (!before || before.shortName === shortName(record.legalName))
+          ? shortName(listed)
+          : (before?.shortName ?? shortName(record.legalName)),
       legalName: record.legalName,
       country: record.country,
       krs,
@@ -234,7 +271,14 @@ export function planIdentity(input: IdentityInput): IdentityPlan {
       continue;
     }
     const entity = entityOf(record, listed);
-    links.push({ isin: bond.isin, code: bond.code, entityId: entity.entityId, lei: record.lei, via: viaIsin ? "gleif-isin" : "gpw-exits", at: now });
+    links.push({
+      isin: bond.isin,
+      code: bond.code,
+      entityId: entity.entityId,
+      lei: record.lei,
+      via: viaIsin ? "gleif-isin" : "gpw-exits",
+      at: now,
+    });
     if (!listed) continue;
     const before = names.get(listed) ?? input.names.get(listed);
     if (before?.entityId && before.entityId !== entity.entityId) continue; // linked elsewhere: left for review by hand
@@ -249,10 +293,18 @@ export function planIdentity(input: IdentityInput): IdentityPlan {
       updatedAt: now,
     });
     // A switch set on the name before it was linked passes to the company.
-    if (before?.aiAnalysis && !entity.aiAnalysis) entities.set(entity.entityId, { ...entity, aiAnalysis: before.aiAnalysis });
+    if (before?.aiAnalysis && !entity.aiAnalysis)
+      entities.set(entity.entityId, { ...entity, aiAnalysis: before.aiAnalysis });
   }
   for (const listed of input.listedNames)
-    if (!input.names.has(listed) && !names.has(listed)) names.set(listed, { name: listed, entityId: null, status: "unresolved", evidence: "no bond of this name is mapped to an LEI yet", updatedAt: now });
+    if (!input.names.has(listed) && !names.has(listed))
+      names.set(listed, {
+        name: listed,
+        entityId: null,
+        status: "unresolved",
+        evidence: "no bond of this name is mapped to an LEI yet",
+        updatedAt: now,
+      });
   return { links, entities: [...entities.values()], names: [...names.values()], unlinked };
 }
 
@@ -272,7 +324,8 @@ export function planFallbackLinks(
 ): Link[] {
   const prefix = (code: string) => /^[A-Z]+/.exec(code)?.[0] ?? code;
   const byPrefix = new Map<string, Set<string>>();
-  for (const l of linked) if (l.entityId) byPrefix.set(prefix(l.code), (byPrefix.get(prefix(l.code)) ?? new Set()).add(l.entityId));
+  for (const l of linked)
+    if (l.entityId) byPrefix.set(prefix(l.code), (byPrefix.get(prefix(l.code)) ?? new Set()).add(l.entityId));
   const out: Link[] = [];
   for (const b of bonds) {
     const name = listedName.get(b.isin);
@@ -282,7 +335,8 @@ export function planFallbackLinks(
       continue;
     }
     const companies = byPrefix.get(prefix(b.code));
-    if (b.status === "ended" && companies?.size === 1) out.push({ isin: b.isin, code: b.code, entityId: [...companies][0]!, lei: null, via: "code-prefix", at: now });
+    if (b.status === "ended" && companies?.size === 1)
+      out.push({ isin: b.isin, code: b.code, entityId: [...companies][0]!, lei: null, via: "code-prefix", at: now });
   }
   return out;
 }

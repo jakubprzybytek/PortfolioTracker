@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HeaderCopy } from "./SortTh.tsx";
 import { useNarrow } from "./useNarrow.ts";
 
@@ -30,11 +30,25 @@ export function useStickyToolbar(): [(el: HTMLDivElement | null) => void, CSSPro
  * sideways scroll. The real header stays under the copy and sizes the columns. Header cells must not span columns.
  * Sortable headers (SortTh) work in both: the copy takes the clicks, the real one the keyboard (HeaderCopy).
  */
-export function StickyTable({ head, className, testId, children }: { head: ReactNode; className?: string; testId?: string; children: ReactNode }) {
+export function StickyTable({
+  head,
+  className,
+  testId,
+  children,
+}: {
+  head: ReactNode;
+  className?: string;
+  testId?: string;
+  children: ReactNode;
+}) {
   const wrap = useRef<HTMLDivElement | null>(null);
   const table = useRef<HTMLTableElement | null>(null);
   const shell = useRef<HTMLDivElement | null>(null);
-  const [size, setSize] = useState<{ width: number; height: number; cols: number[] }>({ width: 0, height: 0, cols: [] });
+  const [size, setSize] = useState<{ width: number; height: number; cols: number[] }>({
+    width: 0,
+    height: 0,
+    cols: [],
+  });
 
   const measure = useCallback(() => {
     const t = table.current;
@@ -43,7 +57,11 @@ export function StickyTable({ head, className, testId, children }: { head: React
     const cols = Array.from(row.cells, (c) => c.getBoundingClientRect().width);
     const width = t.getBoundingClientRect().width;
     const height = t.tHead!.getBoundingClientRect().height;
-    setSize((s) => (s.width === width && s.height === height && s.cols.length === cols.length && s.cols.every((w, i) => w === cols[i]) ? s : { width, height, cols }));
+    setSize((s) =>
+      s.width === width && s.height === height && s.cols.length === cols.length && s.cols.every((w, i) => w === cols[i])
+        ? s
+        : { width, height, cols },
+    );
   }, []);
   useLayoutEffect(() => {
     measure();
@@ -62,8 +80,16 @@ export function StickyTable({ head, className, testId, children }: { head: React
 
   return (
     <div className="sticky-table">
-      <div className="table-wrap sticky-head" ref={shell} aria-hidden data-testid={testId ? `${testId}-head` : undefined}>
-        <table className={className} style={{ width: size.width || undefined, tableLayout: size.width ? "fixed" : undefined }}>
+      <div
+        className="table-wrap sticky-head"
+        ref={shell}
+        aria-hidden
+        data-testid={testId ? `${testId}-head` : undefined}
+      >
+        <table
+          className={className}
+          style={{ width: size.width || undefined, tableLayout: size.width ? "fixed" : undefined }}
+        >
           {size.cols.length > 0 && (
             <colgroup>
               {size.cols.map((w, i) => (

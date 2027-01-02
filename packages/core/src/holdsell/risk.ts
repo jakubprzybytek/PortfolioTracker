@@ -56,7 +56,11 @@ const pct = (x: number, d = 1) => `${(x * 100).toFixed(d).replace(".", ",")}%`;
 const pp = (x: number) => `${(x * 100).toFixed(2).replace(".", ",")} pp`;
 
 /** The verdicts with the risk counted. `issuers`: undefined when Catalyst couldn't be asked (no corporate "buy more" then). */
-export function withRisk(rows: ReviewRow[], issuers: IssuerRisk[] | undefined, rules: RiskRules = DEFAULT_RISK_RULES): RiskRow[] {
+export function withRisk(
+  rows: ReviewRow[],
+  issuers: IssuerRisk[] | undefined,
+  rules: RiskRules = DEFAULT_RISK_RULES,
+): RiskRow[] {
   const byIsin = new Map((issuers ?? []).map((i) => [i.isin, i]));
   // Catalyst codes start with the issuer's three letters: the issuer of a bond not linked to a company.
   const issuerKey = (r: ReviewRow) => byIsin.get(r.isin)?.issuerId ?? `code:${r.code.slice(0, 3)}`;
@@ -80,16 +84,36 @@ export function withRisk(rows: ReviewRow[], issuers: IssuerRisk[] | undefined, r
       const i = byIsin.get(r.isin);
       const name = i?.issuer ?? r.code.slice(0, 3);
       const reds = i?.dimensions?.filter((d) => d.signal === "red").map((d) => d.name.toLowerCase()) ?? [];
-      if (!i?.dimensions) add("not-scored", issuers ? `${name} has no scorecard in Catalyst: its risk isn't known` : "the issuer's scorecard couldn't be loaded");
+      if (!i?.dimensions)
+        add(
+          "not-scored",
+          issuers
+            ? `${name} has no scorecard in Catalyst: its risk isn't known`
+            : "the issuer's scorecard couldn't be loaded",
+        );
       else if (reds.length >= WEAK_REDS) add("weak-issuer", `${name} is a weak issuer: red in ${reds.join(", ")}`);
       const share = issuerShare.get(issuerKey(r)) ?? 0;
-      if (share > rules.maxIssuer) add("issuer-share", `${name} is ${pct(share)} of the portfolio, over the ${pct(rules.maxIssuer)} set for one issuer`);
+      if (share > rules.maxIssuer)
+        add(
+          "issuer-share",
+          `${name} is ${pct(share)} of the portfolio, over the ${pct(rules.maxIssuer)} set for one issuer`,
+        );
       if (r.boughtSpread !== null && r.boughtSpread > EVEN_BAND && r.boughtSpread < rules.corporateExtra)
-        add("low-extra", `pays ${pp(r.boughtSpread)} over the alternative; a corporate bond should pay ${pp(rules.corporateExtra)} for its risk`);
+        add(
+          "low-extra",
+          `pays ${pp(r.boughtSpread)} over the alternative; a corporate bond should pay ${pp(rules.corporateExtra)} for its risk`,
+        );
     }
     if (r.type === "BOND_IBKR" && r.bought && r.bought.price.currency !== "PLN")
-      add("currency", `in ${r.bought.price.currency}, against an alternative in PLN: a move of the exchange rate can outweigh the difference in yield`);
-    if (r.type !== "BOND_RETAIL" && (r.bought?.weight ?? 0) > rules.maxBond) add("bond-share", `${r.code} is ${pct(r.bought!.weight!)} of the portfolio, over the ${pct(rules.maxBond)} set for one bond`);
+      add(
+        "currency",
+        `in ${r.bought.price.currency}, against an alternative in PLN: a move of the exchange rate can outweigh the difference in yield`,
+      );
+    if (r.type !== "BOND_RETAIL" && (r.bought?.weight ?? 0) > rules.maxBond)
+      add(
+        "bond-share",
+        `${r.code} is ${pct(r.bought!.weight!)} of the portfolio, over the ${pct(rules.maxBond)} set for one bond`,
+      );
     const heldBack = r.decision === "BUY" && blocked;
     const decision: Decision = heldBack ? "HOLD" : r.decision;
     return { ...r, decision, cautions, heldBack };

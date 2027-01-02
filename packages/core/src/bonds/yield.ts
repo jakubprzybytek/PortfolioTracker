@@ -2,8 +2,8 @@
 // yearly coupons, and the nominal at maturity) and the annual rate that prices them. Used by Buy, hold or sell and by
 // the Catalyst module's screen.
 
-import { couponPerBond, type InterestPeriod } from "./couponPeriods.ts";
 import { daysBetween, type IsoDate } from "../dates.ts";
+import { couponPerBond, type InterestPeriod } from "./couponPeriods.ts";
 
 /** Years between two dates, as yields count them here (365.25 days a year). */
 export const yearsBetween = (a: IsoDate, b: IsoDate) => daysBetween(a, b) / 365.25;
@@ -63,7 +63,13 @@ export function periodFlows(
     const rate = p.rate ?? rateWhenUnset(p);
     if (rate === undefined) return `no rate for the period from ${p.start}`;
     const coupon = couponPerBond(nominal, { ...p, rate })!;
-    flows.push({ date: p.paymentDate, kind: "coupon", perBond: coupon, taxBase: coupon, ...(p.rate === undefined ? { projected: true } : {}) });
+    flows.push({
+      date: p.paymentDate,
+      kind: "coupon",
+      perBond: coupon,
+      taxBase: coupon,
+      ...(p.rate === undefined ? { projected: true } : {}),
+    });
   }
   const maturity = sorted.at(-1)!.paymentDate;
   flows.push({ date: maturity, kind: "redemption", perBond: nominal, taxBase: 0 });
@@ -80,7 +86,12 @@ const EX_COUPON_DAYS = 14;
  * `period`: the one whose coupon is still to be paid (none for the treasury's yearly coupons: then only a coupon at
  * most two weeks off counts, so that a new period's first day isn't mistaken for the old one's end).
  */
-export function buyersFlows(flows: BondFlow[], settle: IsoDate, accrued: number | null, period?: { recordDate?: IsoDate; paymentDate: IsoDate } | null): BondFlow[] {
+export function buyersFlows(
+  flows: BondFlow[],
+  settle: IsoDate,
+  accrued: number | null,
+  period?: { recordDate?: IsoDate; paymentDate: IsoDate } | null,
+): BondFlow[] {
   if (accrued) return flows;
   const next = flows.find((f) => f.kind === "coupon" && f.date > settle);
   if (!next || (period && period.paymentDate !== next.date)) return flows;

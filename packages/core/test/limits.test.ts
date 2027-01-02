@@ -4,8 +4,27 @@ import { contributionLimits, limitKindOf, parseLimitsFile, setYearLimits } from 
 import { checkManualTransaction } from "../src/transactions/manual.ts";
 
 let n = 0;
-const tx = (account: string, date: string, type: TransactionItem["type"], amount: number, extra: Partial<TransactionItem> = {}): TransactionItem =>
-  ({ PK: `ACCT#${account}`, SK: `TX#${date}#${++n}`, GSI1PK: "TX", GSI1SK: `${date}#${n}`, id: String(n), account, date, type, amount, currency: "PLN", source: "test", ...extra }) as TransactionItem;
+const tx = (
+  account: string,
+  date: string,
+  type: TransactionItem["type"],
+  amount: number,
+  extra: Partial<TransactionItem> = {},
+): TransactionItem =>
+  ({
+    PK: `ACCT#${account}`,
+    SK: `TX#${date}#${++n}`,
+    GSI1PK: "TX",
+    GSI1SK: `${date}#${n}`,
+    id: String(n),
+    account,
+    date,
+    type,
+    amount,
+    currency: "PLN",
+    source: "test",
+    ...extra,
+  }) as TransactionItem;
 
 describe("limitKindOf", () => {
   it("tells IKE from IKZE by the account's name, and nothing for other accounts", () => {
@@ -59,7 +78,11 @@ describe("contributionLimits", () => {
     expect(year(2026).IKZE).toEqual({ paidIn: 0, transfers: 0 });
   });
   it("over the limit: negative left", () => {
-    const over = contributionLimits([tx("IKE Bossa", "2026-01-05", "DEPOSIT", 30000)], [{ year: 2026, IKE: 28260 }], 2026);
+    const over = contributionLimits(
+      [tx("IKE Bossa", "2026-01-05", "DEPOSIT", 30000)],
+      [{ year: 2026, IKE: 28260 }],
+      2026,
+    );
     expect(over.years[0]!.IKE.left).toBe(-1740);
   });
 });
@@ -68,13 +91,19 @@ describe("limits setting", () => {
   it("sets, replaces and removes a year's limits", () => {
     let s = setYearLimits([], 2026, { IKE: 28260, IKZE: 16956 });
     s = setYearLimits(s, 2025, { IKE: 26019 });
-    expect(s).toEqual([{ year: 2025, IKE: 26019 }, { year: 2026, IKE: 28260, IKZE: 16956 }]);
+    expect(s).toEqual([
+      { year: 2025, IKE: 26019 },
+      { year: 2026, IKE: 28260, IKZE: 16956 },
+    ]);
     s = setYearLimits(s, 2026, { IKE: 28260, IKZE: null });
     expect(s[1]).toEqual({ year: 2026, IKE: 28260 });
     expect(setYearLimits(s, 2025, {})).toEqual([{ year: 2026, IKE: 28260 }]);
   });
   it("reads the backup file, one entry per year", () => {
-    expect(parseLimitsFile('[{"year":2026,"IKE":28260},{"year":2025,"IKZE":15611.4}]')).toEqual([{ year: 2025, IKZE: 15611.4 }, { year: 2026, IKE: 28260 }]);
+    expect(parseLimitsFile('[{"year":2026,"IKE":28260},{"year":2025,"IKZE":15611.4}]')).toEqual([
+      { year: 2025, IKZE: 15611.4 },
+      { year: 2026, IKE: 28260 },
+    ]);
     expect(() => parseLimitsFile('[{"year":2026,"IKE":1},{"year":2026,"IKZE":2}]')).toThrow();
     expect(() => parseLimitsFile('[{"year":2026,"IKE":-1}]')).toThrow();
   });
@@ -83,8 +112,14 @@ describe("limits setting", () => {
 describe("limitTransfer in the form", () => {
   const base = { date: "2026-01-05", currency: "PLN", amount: 1000 } as const;
   it("only on a deposit or withdrawal of an IKE or IKZE", () => {
-    expect(checkManualTransaction({ ...base, account: "IKE Bossa", type: "DEPOSIT", limitTransfer: true }, new Set())).toEqual([]);
-    expect(checkManualTransaction({ ...base, account: "Bossa", type: "DEPOSIT", limitTransfer: true }, new Set())).toHaveLength(1);
-    expect(checkManualTransaction({ ...base, account: "IKE Bossa", type: "INTEREST", limitTransfer: true }, new Set())).toHaveLength(1);
+    expect(
+      checkManualTransaction({ ...base, account: "IKE Bossa", type: "DEPOSIT", limitTransfer: true }, new Set()),
+    ).toEqual([]);
+    expect(
+      checkManualTransaction({ ...base, account: "Bossa", type: "DEPOSIT", limitTransfer: true }, new Set()),
+    ).toHaveLength(1);
+    expect(
+      checkManualTransaction({ ...base, account: "IKE Bossa", type: "INTEREST", limitTransfer: true }, new Set()),
+    ).toHaveLength(1);
   });
 });

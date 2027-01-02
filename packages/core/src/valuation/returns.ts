@@ -2,13 +2,8 @@
 // functions on the history points (`total`, `netDeposits` per day) and CPI; light on imports, so the web app can use
 // this file directly (`@portfolio/core/valuation/returns`).
 
-import {
-  daysBetween,
-  daysInMonth,
-  shiftMonth,
-  type IsoDate,
-} from "../dates.ts";
-import { benchmarkAt, CPI_MARGIN, type BenchmarkPoint } from "../benchmarks/benchmarks.ts";
+import { type BenchmarkPoint, benchmarkAt, CPI_MARGIN } from "../benchmarks/benchmarks.ts";
+import { daysBetween, daysInMonth, type IsoDate, shiftMonth } from "../dates.ts";
 import { dayFactor } from "./history.ts";
 import { xirr } from "./xirr.ts";
 
@@ -26,29 +21,22 @@ export interface CpiLevel {
  * drifts up to ~0.3 pp a year from GUS's y/y). Starts at 100 the month before the first month known (the December
  * before it when that month has GUS's figure since December); stops at a gap.
  */
-export function cpiLevels(
-  ytd: { month: string; value: number }[],
-  mom: { month: string; wr: number }[],
-): CpiLevel[] {
+export function cpiLevels(ytd: { month: string; value: number }[], mom: { month: string; wr: number }[]): CpiLevel[] {
   const byYtd = new Map(ytd.map((m) => [m.month, m.value]));
   const byMom = new Map(mom.map((m) => [m.month, m.wr]));
   const months = [...byYtd.keys(), ...byMom.keys()].sort();
   if (months.length === 0) return [];
   const last = months.at(-1)!;
   const levels = new Map<string, CpiLevel>();
-  const base = byYtd.has(months[0]!)
-    ? `${Number(months[0]!.slice(0, 4)) - 1}-12`
-    : shiftMonth(months[0]!, -1);
+  const base = byYtd.has(months[0]!) ? `${Number(months[0]!.slice(0, 4)) - 1}-12` : shiftMonth(months[0]!, -1);
   levels.set(base, { month: base, level: 100, gus: true });
   for (let m = months[0]!; m <= last; m = shiftMonth(m, 1)) {
     const december = levels.get(`${Number(m.slice(0, 4)) - 1}-12`);
     const prev = levels.get(shiftMonth(m, -1));
     const y = byYtd.get(m);
     const r = byMom.get(m);
-    if (y !== undefined && december)
-      levels.set(m, { month: m, level: (december.level * y) / 100, gus: true });
-    else if (r !== undefined && prev)
-      levels.set(m, { month: m, level: prev.level * (1 + r), gus: false });
+    if (y !== undefined && december) levels.set(m, { month: m, level: (december.level * y) / 100, gus: true });
+    else if (r !== undefined && prev) levels.set(m, { month: m, level: prev.level * (1 + r), gus: false });
     else break;
   }
   return [...levels.values()];
@@ -58,28 +46,17 @@ export function cpiLevels(
  * The price level on a day: a month's level counts at its last day, days in between geometrically. After the last
  * month published it stays flat (`through` says up to which month it's known); before the first, undefined.
  */
-export function cpiAt(
-  levels: CpiLevel[],
-  date: IsoDate,
-): { level: number; through: string } | undefined {
+export function cpiAt(levels: CpiLevel[], date: IsoDate): { level: number; through: string } | undefined {
   if (levels.length === 0) return undefined;
   const lastKnown = levels.at(-1)!;
   const month = date.slice(0, 7);
-  if (month > lastKnown.month)
-    return { level: lastKnown.level, through: lastKnown.month };
+  if (month > lastKnown.month) return { level: lastKnown.level, through: lastKnown.month };
   const i = levels.findIndex((l) => l.month === month);
-  if (i <= 0)
-    return month === levels[0]!.month
-      ? { level: levels[0]!.level, through: month }
-      : undefined;
+  if (i <= 0) return month === levels[0]!.month ? { level: levels[0]!.level, through: month } : undefined;
   const prev = levels[i - 1]!;
   const cur = levels[i]!;
-  const days = daysInMonth(
-    Number(month.slice(0, 4)),
-    Number(month.slice(5, 7)),
-  );
-  const level =
-    prev.level * (cur.level / prev.level) ** (Number(date.slice(8, 10)) / days);
+  const days = daysInMonth(Number(month.slice(0, 4)), Number(month.slice(5, 7)));
+  const level = prev.level * (cur.level / prev.level) ** (Number(date.slice(8, 10)) / days);
   return { level, through: month };
 }
 
@@ -88,9 +65,7 @@ export function cpiAt(
  * `to`'s, has GUS's figure since December: the change between them is GUS's own, not compounded from m/m.
  */
 const cpiExactBetween = (levels: CpiLevel[], from: IsoDate, to: IsoDate) => {
-  const lastDay =
-    Number(from.slice(8, 10)) ===
-    daysInMonth(Number(from.slice(0, 4)), Number(from.slice(5, 7)));
+  const lastDay = Number(from.slice(8, 10)) === daysInMonth(Number(from.slice(0, 4)), Number(from.slice(5, 7)));
   const a = lastDay ? from.slice(0, 7) : shiftMonth(from.slice(0, 7), -1);
   const b = to.slice(0, 7);
   return levels.filter((l) => l.month > a && l.month <= b).every((l) => l.gus);
@@ -172,12 +147,7 @@ function period(
   flows.push({ date: end.date, amount: end.total });
   const days = daysBetween(from, end.date);
   const annual = xirr(flows);
-  const x =
-    annual === null
-      ? null
-      : year !== null && partial
-        ? (1 + annual) ** (days / 365) - 1
-        : annual;
+  const x = annual === null ? null : year !== null && partial ? (1 + annual) ** (days / 365) - 1 : annual;
   const a = cpiAt(levels, from);
   const b = cpiAt(levels, end.date);
   const inflation = a && b && days > 0 ? b.level / a.level - 1 : null;
@@ -190,18 +160,13 @@ function period(
     startValue: roundPln(startValue),
     netDeposits: roundPln(end.netDeposits - startDeposits),
     endValue: roundPln(end.total),
-    profit: roundPln(
-      end.total - startValue - (end.netDeposits - startDeposits),
-    ),
+    profit: roundPln(end.total - startValue - (end.netDeposits - startDeposits)),
     twr: twr === null ? null : round(twr),
     xirr: x === null ? null : round(x),
     inflation: inflation === null ? null : round(inflation),
     cpiThrough: b?.through ?? null,
     cpiExact: inflation !== null && cpiExactBetween(levels, from, end.date),
-    real:
-      twr === null || inflation === null
-        ? null
-        : round((1 + twr) / (1 + inflation) - 1),
+    real: twr === null || inflation === null ? null : round((1 + twr) / (1 + inflation) - 1),
   };
 }
 
@@ -227,21 +192,12 @@ export function yearlyReturns(
   const lastYear = Number(sorted.at(-1)!.date.slice(0, 4));
   for (const [y, ps] of byYear) {
     // Partial: the first year (no point before it), or the year so far.
-    years.push(
-      period(
-        y,
-        ps,
-        base,
-        levels,
-        !base || (y === lastYear && ps.at(-1)!.date < `${y}-12-31`),
-      ),
-    );
+    years.push(period(y, ps, base, levels, !base || (y === lastYear && ps.at(-1)!.date < `${y}-12-31`)));
     base = ps.at(-1);
   }
   const all = period(null, sorted, undefined, levels, true);
   const span = daysBetween(all.from, all.to) / 365.25;
-  const perYear = (v: number | null) =>
-    v === null || span < 1 ? null : round((1 + v) ** (1 / span) - 1);
+  const perYear = (v: number | null) => (v === null || span < 1 ? null : round((1 + v) ** (1 / span) - 1));
   const total: TotalReturn = {
     ...all,
     years: round(span, 2),
@@ -272,7 +228,13 @@ export function growthOf100(
   levels: CpiLevel[],
   benchmarks: { id: string; points: BenchmarkPoint[] }[] = [],
   margin = CPI_MARGIN,
-): { date: IsoDate; portfolio: number; cpi: number | null; cpiPlus: number | null; bench: Record<string, number | null> }[] {
+): {
+  date: IsoDate;
+  portfolio: number;
+  cpi: number | null;
+  cpiPlus: number | null;
+  bench: Record<string, number | null>;
+}[] {
   const first = points[0]?.date;
   const start = first && cpiAt(levels, first);
   const bases = benchmarks.map((b) => ({ ...b, base: first ? benchmarkAt(b.points, first) : undefined }));

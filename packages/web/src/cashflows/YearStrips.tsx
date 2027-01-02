@@ -18,11 +18,29 @@ const LABEL = 17; // px for the values above or below the bars
  * years and the classes within a year compare. Up = money in, down = money out. A year's column is a button that
  * shows that year; hovering or focusing it lists its figures.
  */
-export function YearStrips({ strips, years, selected, thisYear, detail, onSelect }: { strips: Strip[]; years: number[]; selected: number; thisYear: number; detail: (year: number) => [string, number][]; onSelect: (year: number) => void }) {
+export function YearStrips({
+  strips,
+  years,
+  selected,
+  thisYear,
+  detail,
+  onSelect,
+}: {
+  strips: Strip[];
+  years: number[];
+  selected: number;
+  thisYear: number;
+  detail: (year: number) => [string, number][];
+  onSelect: (year: number) => void;
+}) {
   const narrow = useNarrow();
   const [tip, setTip] = useState<number | null>(null);
   const n = years.length;
-  const sized = strips.map((s) => ({ ...s, up: Math.max(0, ...s.values), down: Math.max(0, ...s.values.map((v) => -v)) }));
+  const sized = strips.map((s) => ({
+    ...s,
+    up: Math.max(0, ...s.values),
+    down: Math.max(0, ...s.values.map((v) => -v)),
+  }));
   const range = sized.reduce((s, x) => s + x.up + x.down, 0);
   const px = (v: number) => (range ? (v / range) * PLOT : 0);
   const labelled = n <= (narrow ? 9 : 20);
@@ -49,7 +67,12 @@ export function YearStrips({ strips, years, selected, thisYear, detail, onSelect
                 const h = v === 0 ? 0 : Math.max(2, px(Math.abs(v)));
                 return (
                   <div className="ys-cell" key={years[i]}>
-                    {v !== 0 && <i className={v < 0 ? "out" : ""} style={{ top: v > 0 ? above - h : above, height: h, background: s.color }} />}
+                    {v !== 0 && (
+                      <i
+                        className={v < 0 ? "out" : ""}
+                        style={{ top: v > 0 ? above - h : above, height: h, background: s.color }}
+                      />
+                    )}
                     {v !== 0 && (labelled || years[i] === selected) && (
                       <span style={{ top: v > 0 ? above - h - LABEL : above + h + 1 }} data-testid="cf-net-label">
                         {fmtCompact(v)}
@@ -70,7 +93,9 @@ export function YearStrips({ strips, years, selected, thisYear, detail, onSelect
             type="button"
             className={y === selected ? "active" : ""}
             aria-pressed={y === selected}
-            aria-label={`${y}: ${detail(y).map(([k, v]) => `${k} ${fmtPln(v)}`).join(", ")}`}
+            aria-label={`${y}: ${detail(y)
+              .map(([k, v]) => `${k} ${fmtPln(v)}`)
+              .join(", ")}`}
             onClick={() => onSelect(y)}
             onMouseEnter={() => setTip(i)}
             onMouseLeave={() => setTip(null)}
@@ -86,7 +111,11 @@ export function YearStrips({ strips, years, selected, thisYear, detail, onSelect
       </div>
       {tip !== null && tipYear !== undefined && (
         <div className="ys-over">
-          <div className="chart-tip ys-tip" style={tip < n / 2 ? { left: `${((tip + 1) / n) * 100}%` } : { right: `${((n - tip) / n) * 100}%` }} role="presentation">
+          <div
+            className="chart-tip ys-tip"
+            style={tip < n / 2 ? { left: `${((tip + 1) / n) * 100}%` } : { right: `${((n - tip) / n) * 100}%` }}
+            role="presentation"
+          >
             <strong>
               {tipYear}
               {tipYear === thisYear ? " so far" : ""}

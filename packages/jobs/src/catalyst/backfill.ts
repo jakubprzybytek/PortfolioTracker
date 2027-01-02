@@ -2,15 +2,19 @@
 // (so a bond seen first in an older file has ended: core/catalyst/daily.ts). Days already loaded are skipped, so a
 // range can be run again. When the function's time runs short, the rest of the range goes back on the queue.
 
-import { sessionsBetween } from "@portfolio/core/catalyst/index";
 import type { IsoDate } from "@portfolio/core";
+import { sessionsBetween } from "@portfolio/core/catalyst/index";
 import { catalystRepo, queueCatalyst } from "./context.ts";
 import { loadDay } from "./loadDay.ts";
 
 /** Time kept back for one more day (a file, its writes) before giving the rest of the range back to the queue. */
 const RESERVE_MS = 90_000;
 
-export async function backfillRange(from: IsoDate, to: IsoDate, remainingMs: () => number): Promise<{ itemsWritten: number; note: string }> {
+export async function backfillRange(
+  from: IsoDate,
+  to: IsoDate,
+  remainingMs: () => number,
+): Promise<{ itemsWritten: number; note: string }> {
   const sessions = sessionsBetween(from, to);
   const loaded = new Set((await catalystRepo.listDays(from, to)).map((d) => d.date));
   const todo = sessions.filter((d) => !loaded.has(d));
@@ -23,7 +27,10 @@ export async function backfillRange(from: IsoDate, to: IsoDate, remainingMs: () 
   for (const date of todo) {
     if (remainingMs() < RESERVE_MS) {
       await queueCatalyst({ kind: "backfill", from, to: date });
-      return { itemsWritten: written, note: `${from} – ${to}: ${days} sessions loaded, the rest from ${date} back queued again (time)${noFile.length ? `; no file: ${noFile.join(", ")}` : ""}` };
+      return {
+        itemsWritten: written,
+        note: `${from} – ${to}: ${days} sessions loaded, the rest from ${date} back queued again (time)${noFile.length ? `; no file: ${noFile.join(", ")}` : ""}`,
+      };
     }
     const latest = date >= newest;
     const got = await loadDay(date, stored, latest);

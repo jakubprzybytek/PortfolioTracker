@@ -3,9 +3,9 @@
 // The workbook's own calculation lives in VBA macros, which are never run.
 
 import * as XLSX from "xlsx";
-import { excelSerialToIsoDate } from "../dates.ts";
+import { buildReferenceIndex, type ReferenceIndexMonth, round5 } from "../bonds/izIndex.ts";
 import type { BondTerms, CouponPeriod } from "../bonds/terms.ts";
-import { buildReferenceIndex, round5, type ReferenceIndexMonth } from "../bonds/izIndex.ts";
+import { excelSerialToIsoDate } from "../dates.ts";
 
 export interface MfCalculatorData {
   referenceIndex: ReferenceIndexMonth[];
@@ -36,12 +36,17 @@ function parseCpi(rows: Cell[][]): ReferenceIndexMonth[] {
   }
   const monthly = rows
     .filter((r) => typeof r[0] === "number")
-    .map((r) => ({ month: excelSerialToIsoDate(r[0] as number).slice(0, 7), wr: num(r[1], "WRk"), wSheet: num(r[3], "Wn") }));
+    .map((r) => ({
+      month: excelSerialToIsoDate(r[0] as number).slice(0, 7),
+      wr: num(r[1], "WRk"),
+      wSheet: num(r[3], "Wn"),
+    }));
   const built = buildReferenceIndex(monthly);
   // The sheet carries its own chained values; they must agree with ours or the method has changed.
   for (const [i, m] of built.entries()) {
     const expected = round5(monthly[i]!.wSheet);
-    if (m.w !== expected) throw new Error(`Reference index mismatch for ${m.month}: computed ${m.w}, sheet ${expected}`);
+    if (m.w !== expected)
+      throw new Error(`Reference index mismatch for ${m.month}: computed ${m.w}, sheet ${expected}`);
   }
   return built;
 }
@@ -72,7 +77,8 @@ function parsePeriods(row: Cell[], firstCol: number): CouponPeriod[] {
 function parseFixed(rows: Cell[][]): BondTerms[] {
   // Header: Seria, Kod ISIN, Wykup, Kupon, then 5 columns per coupon
   const header = rows[0] ?? [];
-  if (String(header[3]) !== "Kupon") throw new Error(`Unexpected "${SHEETS.fixed}" header: ${JSON.stringify(header.slice(0, 5))}`);
+  if (String(header[3]) !== "Kupon")
+    throw new Error(`Unexpected "${SHEETS.fixed}" header: ${JSON.stringify(header.slice(0, 5))}`);
   return rows
     .filter((r) => typeof r[0] === "string" && typeof r[1] === "string" && /^PL/.test(r[1]))
     .map((r) => ({

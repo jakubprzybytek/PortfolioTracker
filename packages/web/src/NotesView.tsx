@@ -15,7 +15,14 @@ export function MarkdownText({ text }: { text: string }) {
   );
 }
 
-const fmtUpdated = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const fmtUpdated = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 /** The note open when you last left Notes (in memory, until the page reloads): coming back opens it again. */
 let lastNote: string | undefined;
@@ -25,7 +32,13 @@ let lastNote: string | undefined;
  * into a title and a text box with a live preview. On a phone the list and the note take turns. Coming to Notes
  * without a note in the URL opens the one open last time, or else the first (on a phone: the list).
  */
-export function NotesView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+export function NotesView({
+  params,
+  setParams,
+}: {
+  params: Record<string, string>;
+  setParams: (p: Record<string, string | undefined>) => void;
+}) {
   const notes = useApi<Note[]>("/notes");
   const selectedId = params["note"];
   const creating = params["note"] === "new";
@@ -101,7 +114,12 @@ export function NotesView({ params, setParams }: { params: Record<string, string
             </button>
           )}
           {editing ? (
-            <NoteEditor key={selected?.id ?? "new"} note={creating ? undefined : selected} onSaved={saved} onCancel={() => (creating ? open(undefined) : setEditing(false))} />
+            <NoteEditor
+              key={selected?.id ?? "new"}
+              note={creating ? undefined : selected}
+              onSaved={saved}
+              onCancel={() => (creating ? open(undefined) : setEditing(false))}
+            />
           ) : selected ? (
             <NoteBody note={selected} onEdit={() => setEditing(true)} onDeleted={deleted} />
           ) : selectedId && !notes.loading ? (
@@ -140,7 +158,13 @@ function NoteBody({ note, onEdit, onDeleted }: { note: Note; onEdit: () => void;
             Edit
           </button>
           {confirm ? (
-            <button type="button" className="danger" onClick={() => void remove()} disabled={busy} data-testid="note-delete-confirm">
+            <button
+              type="button"
+              className="danger"
+              onClick={() => void remove()}
+              disabled={busy}
+              data-testid="note-delete-confirm"
+            >
               {busy && <span className="spinner" aria-hidden />}
               Delete?
             </button>
@@ -168,7 +192,11 @@ function NoteEditor({ note, onSaved, onCancel }: { note?: Note; onSaved: (n: Not
     setBusy(true);
     setError(null);
     try {
-      onSaved(note ? await apiSend<Note>("PUT", `/notes/${note.id}`, { title, body }) : await apiSend<Note>("POST", "/notes", { title, body }));
+      onSaved(
+        note
+          ? await apiSend<Note>("PUT", `/notes/${note.id}`, { title, body })
+          : await apiSend<Note>("POST", "/notes", { title, body }),
+      );
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -176,9 +204,23 @@ function NoteEditor({ note, onSaved, onCancel }: { note?: Note; onSaved: (n: Not
   };
   return (
     <form className="note-editor" onSubmit={(e) => void save(e)}>
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" required maxLength={200} data-testid="note-title-input" />
+      <input
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="Title"
+        aria-label="Title"
+        required
+        maxLength={200}
+        data-testid="note-title-input"
+      />
       <div className="note-editor-panes">
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write in Markdown: # heading, **bold**, - list, | table |" aria-label="Text (Markdown)" data-testid="note-body-input" />
+        <textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="Write in Markdown: # heading, **bold**, - list, | table |"
+          aria-label="Text (Markdown)"
+          data-testid="note-body-input"
+        />
         <section className="note-preview" aria-label="Preview">
           {body.trim() ? <MarkdownText text={body} /> : <p className="faint">Preview</p>}
         </section>

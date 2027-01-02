@@ -1,6 +1,6 @@
 // The agent's tokens.
 
-import { addToken, AgentTokenInput, removeToken, viewOf } from "../../agentTokens.ts";
+import { AgentTokenInput, addToken, removeToken, viewOf } from "../../agentTokens.ts";
 import { json, parseBody, pathParam, type Routes } from "../http.ts";
 import { agentTokens, saveAgentTokens } from "../tokens.ts";
 
@@ -10,7 +10,10 @@ export const agentTokensRoutes = {
   "POST /catalyst/agent-tokens": async (event) => {
     // A new named token beside the others; the token itself is returned only here.
     const body = AgentTokenInput.safeParse(parseBody(event));
-    if (!body.success) return json(400, { error: `body: ${body.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}` });
+    if (!body.success)
+      return json(400, {
+        error: `body: ${body.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
+      });
     const { legacy, all } = await agentTokens();
     const added = addToken(all, body.data.name);
     if ("error" in added) return json(409, { error: added.error });

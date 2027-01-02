@@ -6,7 +6,13 @@ describe("parseGpwHistoryXls", () => {
   it("parses a bond's full history file", () => {
     const rows = parseGpwHistoryXls(fixture(FIXTURES.dsHistory));
     expect(rows).toHaveLength(1334);
-    expect(rows[0]).toMatchObject({ date: "2021-06-16", instrument: "DS0432", isin: "PL0000113783", traded: false, close: 99.4 });
+    expect(rows[0]).toMatchObject({
+      date: "2021-06-16",
+      instrument: "DS0432",
+      isin: "PL0000113783",
+      traded: false,
+      close: 99.4,
+    });
     expect(rows[0]!.open).toBeNull();
     expect(rows.at(-1)).toEqual({
       date: "2026-10-09",

@@ -42,16 +42,34 @@ const WENT: [MoneyKey, string, string][] = [
   ["OTHER", "Other", "Purchases of other assets (fees included) less sales"],
   ["CASH", "Kept in cash", "By how much cash in the accounts went up"],
   ["deposits", "Withdrawn", "Withdrawals less deposits"],
-  ["costs", "Fees, tax, exchange loss", "Fees and taxes charged on their own, and currency exchanges against the NBP rate"],
+  [
+    "costs",
+    "Fees, tax, exchange loss",
+    "Fees and taxes charged on their own, and currency exchanges against the NBP rate",
+  ],
   ["income", "Interest paid", "Interest and coupons paid less received"],
 ];
 
-export function balanceOf(m: Pick<MoneyFlow, "deposits" | "income" | "costs" | "cash" | "classes">): { came: BalanceItem[]; went: BalanceItem[]; total: number } {
+export function balanceOf(m: Pick<MoneyFlow, "deposits" | "income" | "costs" | "cash" | "classes">): {
+  came: BalanceItem[];
+  went: BalanceItem[];
+  total: number;
+} {
   /** Signed: money that came from it. */
-  const from: Record<MoneyKey, number> = { deposits: m.deposits.total, income: m.income.total, costs: m.costs.total, CASH: -m.cash.total, SHARES: 0, BONDS: 0, OTHER: 0 };
+  const from: Record<MoneyKey, number> = {
+    deposits: m.deposits.total,
+    income: m.income.total,
+    costs: m.costs.total,
+    CASH: -m.cash.total,
+    SHARES: 0,
+    BONDS: 0,
+    OTHER: 0,
+  };
   for (const c of m.classes) from[c.assetClass] = -c.total;
   const side = (order: typeof CAME, sign: 1 | -1) => {
-    const items = order.map(([key, label, hint]) => ({ key, label, hint, value: sign * from[key] })).filter((i) => i.value >= 0.005);
+    const items = order
+      .map(([key, label, hint]) => ({ key, label, hint, value: sign * from[key] }))
+      .filter((i) => i.value >= 0.005);
     const total = items.reduce((s, i) => s + i.value, 0);
     return { total, items: items.map((i) => ({ ...i, share: i.value / total })) };
   };

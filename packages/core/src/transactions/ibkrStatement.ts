@@ -86,7 +86,8 @@ function sections(csvs: string[]): Map<string, Row[]> {
     for (const [key, e] of counts) if (e.count > (merged.get(key)?.count ?? 0)) merged.set(key, e);
   }
   const data = new Map<string, Row[]>();
-  for (const { section, row, count } of merged.values()) data.set(section, [...(data.get(section) ?? []), ...Array<Row>(count).fill(row)]);
+  for (const { section, row, count } of merged.values())
+    data.set(section, [...(data.get(section) ?? []), ...Array<Row>(count).fill(row)]);
   return data;
 }
 
@@ -103,7 +104,8 @@ export function statementTransactions(csvs: string[], account = "IBKR"): Stateme
   const data = sections(csvs);
   const rows = (s: string) => data.get(s) ?? [];
   const isinOf = new Map<string, string>();
-  for (const r of rows("Financial Instrument Information")) for (const s of (r["Symbol"] ?? "").split(", ")) isinOf.set(s, r["Security ID"]!);
+  for (const r of rows("Financial Instrument Information"))
+    for (const s of (r["Symbol"] ?? "").split(", ")) isinOf.set(s, r["Security ID"]!);
   const isin = (symbol: string) => {
     const v = isinOf.get(symbol);
     if (!v) throw new Error(`No ISIN for "${symbol}" in Financial Instrument Information`);
@@ -116,7 +118,13 @@ export function statementTransactions(csvs: string[], account = "IBKR"): Stateme
   for (const r of rows("Deposits & Withdrawals")) {
     if (!r["Settle Date"]) continue; // totals
     const amount = num(r["Amount"]);
-    add({ date: r["Settle Date"], account, type: amount > 0 ? "DEPOSIT" : "WITHDRAWAL", amount, currency: r["Currency"]! });
+    add({
+      date: r["Settle Date"],
+      account,
+      type: amount > 0 ? "DEPOSIT" : "WITHDRAWAL",
+      amount,
+      currency: r["Currency"]!,
+    });
   }
 
   const fx = new Map<string, { date: string; base: string; quote: string; quantity: number; proceeds: number }>();
@@ -155,14 +163,32 @@ export function statementTransactions(csvs: string[], account = "IBKR"): Stateme
   }
   for (const f of [...fx.values()].sort((a, b) => a.date.localeCompare(b.date))) {
     if (Math.abs(f.quantity) < 1e-9 && Math.abs(f.proceeds) < 1e-9) continue;
-    if (f.quantity > 0 === f.proceeds > 0) throw new Error(`Forex ${f.base}.${f.quote} on ${f.date}: bought and paid in the same direction`);
+    if (f.quantity > 0 === f.proceeds > 0)
+      throw new Error(`Forex ${f.base}.${f.quote} on ${f.date}: bought and paid in the same direction`);
     add(
       f.quantity > 0
-        ? { date: f.date, account, type: "EXCHANGE", amount: r6(f.proceeds), currency: f.quote, toAmount: r6(f.quantity), toCurrency: f.base }
-        : { date: f.date, account, type: "EXCHANGE", amount: r6(f.quantity), currency: f.base, toAmount: r6(f.proceeds), toCurrency: f.quote },
+        ? {
+            date: f.date,
+            account,
+            type: "EXCHANGE",
+            amount: r6(f.proceeds),
+            currency: f.quote,
+            toAmount: r6(f.quantity),
+            toCurrency: f.base,
+          }
+        : {
+            date: f.date,
+            account,
+            type: "EXCHANGE",
+            amount: r6(f.quantity),
+            currency: f.base,
+            toAmount: r6(f.proceeds),
+            toCurrency: f.quote,
+          },
     );
   }
-  for (const [date, fee] of [...fxFee].sort()) if (fee > 1e-9) add({ date, account, type: "FEE", amount: -r6(fee), currency: "EUR", note: "FX commission" });
+  for (const [date, fee] of [...fxFee].sort())
+    if (fee > 1e-9) add({ date, account, type: "FEE", amount: -r6(fee), currency: "EUR", note: "FX commission" });
 
   for (const r of rows("Interest")) {
     if (!r["Date"] || r["Currency"] === "Total") continue;
@@ -176,9 +202,24 @@ export function statementTransactions(csvs: string[], account = "IBKR"): Stateme
       buy.amount = r2(buy.amount + amount);
       buy.note = `incl. ${(-amount).toFixed(2)} ${currency} accrued interest`;
     } else if (desc.startsWith("Sales Accrued Interest ")) {
-      add({ date: r["Date"], account, type: "INTEREST", isin: isin(desc.slice("Sales Accrued Interest ".length)), amount, currency, note: desc });
+      add({
+        date: r["Date"],
+        account,
+        type: "INTEREST",
+        isin: isin(desc.slice("Sales Accrued Interest ".length)),
+        amount,
+        currency,
+        note: desc,
+      });
     } else if (desc.startsWith("Bond Coupon Payment")) {
-      add({ date: r["Date"], account, type: "COUPON", isin: isin(desc.slice(desc.indexOf("(") + 1, desc.indexOf(" - "))), amount, currency });
+      add({
+        date: r["Date"],
+        account,
+        type: "COUPON",
+        isin: isin(desc.slice(desc.indexOf("(") + 1, desc.indexOf(" - "))),
+        amount,
+        currency,
+      });
     } else add({ date: r["Date"], account, type: "INTEREST", amount, currency, note: desc });
   }
   for (const r of rows("Withholding Tax")) {
@@ -186,13 +227,30 @@ export function statementTransactions(csvs: string[], account = "IBKR"): Stateme
     const desc = r["Description"] ?? "";
     const symbol = /\(([^)]+?) - /.exec(desc)?.[1]; // "… (DBR 0 11/15/27 - BUNDESREPUB…) …", as coupons name their bond
     const named = /\b([A-Z]{2}[A-Z0-9]{9}\d)\b/.exec(desc)?.[1] ?? (symbol ? isinOf.get(symbol) : undefined);
-    add({ date: r["Date"], account, type: "TAX", ...(named ? { isin: named } : {}), amount: num(r["Amount"]), currency: r["Currency"]!, note: r["Description"] });
+    add({
+      date: r["Date"],
+      account,
+      type: "TAX",
+      ...(named ? { isin: named } : {}),
+      amount: num(r["Amount"]),
+      currency: r["Currency"]!,
+      note: r["Description"],
+    });
   }
   for (const r of rows("Corporate Actions")) {
     if (!r["Report Date"]) continue; // totals
     const m = /^\((\w{12})\)/.exec(r["Description"] ?? "");
     if (!m || !/Maturity/.test(r["Description"]!)) throw new Error(`Corporate action not handled: ${r["Description"]}`);
-    add({ date: r["Report Date"], account, type: "REDEMPTION", isin: m[1]!, quantity: -num(r["Quantity"]) / 1000, price: 100, amount: num(r["Proceeds"]), currency: r["Currency"]! });
+    add({
+      date: r["Report Date"],
+      account,
+      type: "REDEMPTION",
+      isin: m[1]!,
+      quantity: -num(r["Quantity"]) / 1000,
+      price: 100,
+      amount: num(r["Proceeds"]),
+      currency: r["Currency"]!,
+    });
   }
 
   const order = (t: StatementTransaction) => `${t.date}|${t.type}`;

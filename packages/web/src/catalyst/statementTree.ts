@@ -18,7 +18,22 @@ export interface LineShape {
 }
 
 /** Standard items that are totals of other lines: shown as subtotals when the statement has no parent links. */
-const TOTAL_ITEMS = new Set(["totalAssets", "noncurrentAssets", "currentAssets", "equity", "totalLiabilities", "noncurrentLiabilities", "currentLiabilities", "totalEquityAndLiabilities", "operatingCashFlow", "investingCashFlow", "financingCashFlow", "netProfit", "profitBeforeTax", "ebit"]);
+const TOTAL_ITEMS = new Set([
+  "totalAssets",
+  "noncurrentAssets",
+  "currentAssets",
+  "equity",
+  "totalLiabilities",
+  "noncurrentLiabilities",
+  "currentLiabilities",
+  "totalEquityAndLiabilities",
+  "operatingCashFlow",
+  "investingCashFlow",
+  "financingCashFlow",
+  "netProfit",
+  "profitBeforeTax",
+  "ebit",
+]);
 
 /** Deeper than this is cut (a cycle or a broken link must not hang the page). */
 const MAX_DEPTH = 8;
@@ -27,7 +42,9 @@ const MAX_DEPTH = 8;
 export function lineShapes(lines: TreeLine[]): Map<string, LineShape> {
   const key = (statement: string, order: number) => `${statement}#${order}`;
   const byKey = new Map(lines.map((l) => [key(l.statement, l.order), l]));
-  const linked = new Set(lines.filter((l) => l.parent !== undefined && byKey.has(key(l.statement, l.parent))).map((l) => l.statement));
+  const linked = new Set(
+    lines.filter((l) => l.parent !== undefined && byKey.has(key(l.statement, l.parent))).map((l) => l.statement),
+  );
   const children = new Map<string, TreeLine[]>();
   for (const l of lines) {
     if (l.parent === undefined) continue;

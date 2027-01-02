@@ -10,7 +10,10 @@ export function splitFactorAfter(splits: Split[] | undefined, date: IsoDate): nu
 }
 
 /** A price series on today's share basis (for charts and changes over time): earlier prices ÷ later splits. */
-export function adjustForSplits<T extends { date: IsoDate; close: number }>(prices: T[], splits: Split[] | undefined): T[] {
+export function adjustForSplits<T extends { date: IsoDate; close: number }>(
+  prices: T[],
+  splits: Split[] | undefined,
+): T[] {
   if (!splits?.length) return prices;
   return prices.map((p) => {
     const f = splitFactorAfter(splits, p.date);
@@ -23,7 +26,10 @@ export function adjustForSplits<T extends { date: IsoDate; close: number }>(pric
  * Only for splits the series is actually adjusted for: around a split, adjusted closes move as usual, while traded
  * ones drop by about the ratio. Returns the series and the splits it undid.
  */
-export function unadjustSplits<T extends { date: IsoDate; close: number }>(closes: T[], splits: Split[] | undefined): { closes: T[]; undone: Split[] } {
+export function unadjustSplits<T extends { date: IsoDate; close: number }>(
+  closes: T[],
+  splits: Split[] | undefined,
+): { closes: T[]; undone: Split[] } {
   const undone = (splits ?? []).filter((s) => {
     const before = closes.filter((c) => c.date < s.date).at(-1);
     const after = closes.find((c) => c.date >= s.date);

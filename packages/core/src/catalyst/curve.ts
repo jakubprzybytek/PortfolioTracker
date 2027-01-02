@@ -2,9 +2,9 @@
 // the State's fixed-rate bonds by years to maturity (DS, PS, WS, OK), and the price-adjusted margin of its floating
 // ones (WZ, margin 0) for floating corporate bonds. Both from the day's GPW closes in the daily file; no other source.
 
+import { buyersFlows, irr, yearlyCouponFlows, yearsBetween } from "../bonds/yield.ts";
 import type { IsoDate } from "../dates.ts";
 import { settlementDate } from "../settlement.ts";
-import { buyersFlows, irr, yearlyCouponFlows, yearsBetween } from "../bonds/yield.ts";
 
 export interface CurvePoint {
   years: number;
@@ -32,9 +32,15 @@ const FIXED_SERIES = /^(DS|PS|WS|OK)\d{4}$/;
 const WZ_SERIES = /^WZ\d{4}$/;
 
 /** Yield to maturity before tax and commission: the clean price + accrued interest against coupons and the nominal. */
-export function fixedYield(q: Pick<TreasuryQuote, "maturity" | "close" | "rate" | "accruedInterest" | "nominal">, settle: IsoDate): number {
+export function fixedYield(
+  q: Pick<TreasuryQuote, "maturity" | "close" | "rate" | "accruedInterest" | "nominal">,
+  settle: IsoDate,
+): number {
   const flows = buyersFlows(yearlyCouponFlows(q.nominal, q.rate ?? 0, q.maturity, settle), settle, q.accruedInterest);
-  return irr((q.nominal * q.close) / 100 + q.accruedInterest, flows.map((f) => ({ t: yearsBetween(settle, f.date), amount: f.perBond })));
+  return irr(
+    (q.nominal * q.close) / 100 + q.accruedInterest,
+    flows.map((f) => ({ t: yearsBetween(settle, f.date), amount: f.perBond })),
+  );
 }
 
 /** A floating bond's margin adjusted for its price: the margin, less the premium paid over par spread over its years. */
@@ -47,7 +53,11 @@ export function fixedCurve(quotes: TreasuryQuote[], date: IsoDate): CurvePoint[]
   const settle = settlementDate(date);
   return quotes
     .filter((q) => FIXED_SERIES.test(q.code) && yearsBetween(settle, q.maturity) >= MIN_YEARS)
-    .map((q) => ({ years: round(yearsBetween(settle, q.maturity), 4), value: round(fixedYield(q, settle), 6), code: q.code }))
+    .map((q) => ({
+      years: round(yearsBetween(settle, q.maturity), 4),
+      value: round(fixedYield(q, settle), 6),
+      code: q.code,
+    }))
     .sort((a, b) => a.years - b.years);
 }
 

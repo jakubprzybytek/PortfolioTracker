@@ -11,7 +11,10 @@ import { apiKey, parseApiKey } from "./apiKey.ts";
  * (after an edit) and then refetches it.
  */
 export function useApi<T>(path: string | null, params: Record<string, string | undefined> = {}) {
-  const res = useSWR<T, Error>(path === null ? null : apiKey(path, params), fetcher, { keepPreviousData: true, shouldRetryOnError: false });
+  const res = useSWR<T, Error>(path === null ? null : apiKey(path, params), fetcher, {
+    keepPreviousData: true,
+    shouldRetryOnError: false,
+  });
   return {
     data: res.data,
     error: res.error?.message,

@@ -5,7 +5,7 @@
 
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { newFeedToken, tokenMatches, type FeedToken } from "../lib/feedToken.ts";
+import { type FeedToken, newFeedToken, tokenMatches } from "../lib/feedToken.ts";
 
 /** The list's setting. */
 export const AGENT_TOKENS_SETTING = "agentTokens";
@@ -42,19 +42,37 @@ export const AgentTokenInput = z
   .strict();
 
 /** The legacy token as a list entry (named after when it was made, since it has no name). */
-const fromLegacy = (t: FeedToken): AgentToken => ({ ...t, id: LEGACY_ID, name: `Unnamed (made ${t.createdAt.slice(0, 10)})` });
+const fromLegacy = (t: FeedToken): AgentToken => ({
+  ...t,
+  id: LEGACY_ID,
+  name: `Unnamed (made ${t.createdAt.slice(0, 10)})`,
+});
 
 /** Every token in force: the list, and the legacy token while it's still in its own setting. */
-export const allTokens = (list: AgentToken[] | null | undefined, legacy: FeedToken | null | undefined): AgentToken[] => [...(legacy ? [fromLegacy(legacy)] : []), ...(list ?? [])];
+export const allTokens = (
+  list: AgentToken[] | null | undefined,
+  legacy: FeedToken | null | undefined,
+): AgentToken[] => [...(legacy ? [fromLegacy(legacy)] : []), ...(list ?? [])];
 
-export const viewOf = (t: AgentToken): AgentTokenView => ({ id: t.id, name: t.name, createdAt: t.createdAt, lastUsedAt: t.lastUsedAt ?? null });
+export const viewOf = (t: AgentToken): AgentTokenView => ({
+  id: t.id,
+  name: t.name,
+  createdAt: t.createdAt,
+  lastUsedAt: t.lastUsedAt ?? null,
+});
 
 /** The token a bearer value is, if any (each compared in constant time). */
-export const matchToken = (token: string | undefined, tokens: AgentToken[]): AgentToken | undefined => tokens.find((t) => tokenMatches(token, t));
+export const matchToken = (token: string | undefined, tokens: AgentToken[]): AgentToken | undefined =>
+  tokens.find((t) => tokenMatches(token, t));
 
 /** A new token named `name` added to `tokens` (the legacy one moved into the list with a fresh id); or why not. */
-export function addToken(tokens: AgentToken[], name: string, now = new Date()): { error: string } | { token: string; made: AgentToken; list: AgentToken[] } {
-  if (tokens.some((t) => t.name.toLowerCase() === name.toLowerCase())) return { error: `name: a token named "${name}" exists already` };
+export function addToken(
+  tokens: AgentToken[],
+  name: string,
+  now = new Date(),
+): { error: string } | { token: string; made: AgentToken; list: AgentToken[] } {
+  if (tokens.some((t) => t.name.toLowerCase() === name.toLowerCase()))
+    return { error: `name: a token named "${name}" exists already` };
   if (tokens.length >= MAX_AGENT_TOKENS) return { error: `at most ${MAX_AGENT_TOKENS} tokens: revoke one first` };
   const { token, stored } = newFeedToken(now);
   const made: AgentToken = { id: newId(), name, ...stored };

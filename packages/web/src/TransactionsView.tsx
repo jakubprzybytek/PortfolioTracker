@@ -1,35 +1,17 @@
-import {
-  Fragment,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  FilterBar,
-  FilterSelect,
-  FilterText,
-  matchesAny,
-  uniqueOptions,
-} from "./Filters.tsx";
-import {
-  TX_TYPE_LABELS,
-  fmtInt,
-  fmtMoney,
-  fmtNum,
-  signClass,
-  typeLabel,
-} from "./format.ts";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { FilterBar, FilterSelect, FilterText, matchesAny, uniqueOptions } from "./Filters.tsx";
+import { fmtInt, fmtMoney, fmtNum, signClass, TX_TYPE_LABELS, typeLabel } from "./format.ts";
 import { InstrumentLabel } from "./InstrumentLabel.tsx";
 import { SkeletonRows } from "./Placeholders.tsx";
 import { useStickyToolbar } from "./sticky.tsx";
 import { useTxForm } from "./txForm.ts";
-import { useMedia } from "./useNarrow.ts";
 import type { TransactionRow } from "./types.ts";
 import { useApi } from "./useApi.ts";
+import { useMedia } from "./useNarrow.ts";
 
 /** The note as shown: its text, then the tax withheld (kept in its own field, not in the note). */
-const noteText = (t: TransactionRow): string => [t.note, t.tax ? `Tax paid: ${fmtMoney(t.tax, t.currency)}` : ""].filter(Boolean).join(" · ");
+const noteText = (t: TransactionRow): string =>
+  [t.note, t.tax ? `Tax paid: ${fmtMoney(t.tax, t.currency)}` : ""].filter(Boolean).join(" · ");
 
 /** Filter value for transactions without an instrument (deposits, fees …). */
 const NO_INSTRUMENT = "none";
@@ -43,8 +25,7 @@ const monthName = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 /** "2026-10" → "October 2026". */
-const monthLabel = (month: string) =>
-  monthName.format(new Date(`${month}-15T00:00:00Z`));
+const monthLabel = (month: string) => monthName.format(new Date(`${month}-15T00:00:00Z`));
 
 /**
  * All transactions, newest first (the API sorts), filtered by account, type, instrument, asset type and free text
@@ -58,9 +39,7 @@ const monthLabel = (month: string) =>
  */
 /** A retail bond bought on one day whose interest starts on another (issued later, a rollover): said in the date's tooltip. */
 const interestNote = (t: TransactionRow): string | undefined =>
-  t.valueDate && t.valueDate !== t.date
-    ? `Interest from ${t.valueDate}`
-    : undefined;
+  t.valueDate && t.valueDate !== t.date ? `Interest from ${t.valueDate}` : undefined;
 
 export function TransactionsView({
   params,
@@ -101,8 +80,7 @@ export function TransactionsView({
     () =>
       all.filter(
         (t) =>
-          (!instrument ||
-            (instrument === NO_INSTRUMENT ? !t.isin : t.isin === instrument)) &&
+          (!instrument || (instrument === NO_INSTRUMENT ? !t.isin : t.isin === instrument)) &&
           (!account || t.account === account) &&
           (!type || assetType(t) === type) &&
           (!tx || t.type === tx) &&
@@ -121,24 +99,14 @@ export function TransactionsView({
   // Transactions per month (as shown, after the filters), for the month rows.
   const perMonth = useMemo(() => {
     const m = new Map<string, number>();
-    for (const t of rows)
-      m.set(t.date.slice(0, 7), (m.get(t.date.slice(0, 7)) ?? 0) + 1);
+    for (const t of rows) m.set(t.date.slice(0, 7), (m.get(t.date.slice(0, 7)) ?? 0) + 1);
     return m;
   }, [rows]);
-  const monthStarts = (i: number) =>
-    i === 0 || rows[i]!.date.slice(0, 7) !== rows[i - 1]!.date.slice(0, 7);
+  const monthStarts = (i: number) => i === 0 || rows[i]!.date.slice(0, 7) !== rows[i - 1]!.date.slice(0, 7);
   // Rows of one date share a background; the next date switches to the other one (as shown, after the filters).
   const bands = useMemo(() => {
     let band: "a" | "b" = "b";
-    return rows.map(
-      (t, i) =>
-        (band =
-          i > 0 && t.date === rows[i - 1]!.date
-            ? band
-            : band === "a"
-              ? "b"
-              : "a"),
-    );
+    return rows.map((t, i) => (band = i > 0 && t.date === rows[i - 1]!.date ? band : band === "a" ? "b" : "a"));
   }, [rows]);
 
   // Drawn so far; back to the first rows when the filters change.
@@ -159,22 +127,17 @@ export function TransactionsView({
     const el = more.current;
     if (!el) return;
     const io = new IntersectionObserver(
-      (entries) =>
-        entries.some((e) => e.isIntersecting) && setLimit((n) => n + PAGE),
+      (entries) => entries.some((e) => e.isIntersecting) && setLimit((n) => n + PAGE),
       { rootMargin: "800px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
   }, [limit, rows.length, list]);
 
-  const set = (key: string) => (value: string) =>
-    setParams({ ...params, [key]: value || undefined });
+  const set = (key: string) => (value: string) => setParams({ ...params, [key]: value || undefined });
 
   return (
-    <div
-      className="tx-view"
-      style={stickyStyle}
-    >
+    <div className="tx-view" style={stickyStyle}>
       <header className="view-header">
         <h2 className="view-title">Transactions</h2>
       </header>
@@ -196,11 +159,7 @@ export function TransactionsView({
           }
           active={!!(instrument || account || type || tx || q)}
           onReset={() => setParams({})}
-          summary={
-            txs.loading
-              ? "Loading…"
-              : `${rows.length} of ${all.length} transactions`
-          }
+          summary={txs.loading ? "Loading…" : `${rows.length} of ${all.length} transactions`}
         >
           <FilterSelect
             label="Account"
@@ -242,12 +201,7 @@ export function TransactionsView({
           {!txs.data &&
             txs.loading &&
             Array.from({ length: 10 }, (_, i) => (
-              <li
-                key={i}
-                className="tx-item"
-                aria-hidden
-                data-testid="skeleton-row"
-              >
+              <li key={i} className="tx-item" aria-hidden data-testid="skeleton-row">
                 <span className="skeleton-bar" style={{ width: "60%" }} />
                 <span className="skeleton-bar" style={{ width: "40%" }} />
               </li>
@@ -257,9 +211,7 @@ export function TransactionsView({
               {monthStarts(i) && (
                 <li className="tx-month" data-testid="month-row">
                   <span>{monthLabel(t.date.slice(0, 7))}</span>
-                  <span className="faint">
-                    {perMonth.get(t.date.slice(0, 7))}
-                  </span>
+                  <span className="faint">{perMonth.get(t.date.slice(0, 7))}</span>
                 </li>
               )}
               <li
@@ -283,8 +235,7 @@ export function TransactionsView({
                     {interestNote(t) && <span className="faint"> *</span>}
                   </span>
                   <span className="tx-what">
-                    {TX_TYPE_LABELS[t.type] ?? t.type}{" "}
-                    <span className="muted">· {t.account}</span>
+                    {TX_TYPE_LABELS[t.type] ?? t.type} <span className="muted">· {t.account}</span>
                   </span>
                   <span
                     className={`tx-amount ${t.type === "EXCHANGE" ? "" : signClass(t.amount)}`}
@@ -292,8 +243,7 @@ export function TransactionsView({
                   >
                     {t.type === "EXCHANGE" ? (
                       <>
-                        {fmtMoney(t.amount, t.currency)}{" "}
-                        <span className="faint">→</span>{" "}
+                        {fmtMoney(t.amount, t.currency)} <span className="faint">→</span>{" "}
                         {fmtMoney(t.toAmount, t.toCurrency ?? t.currency)}
                       </>
                     ) : (
@@ -303,26 +253,16 @@ export function TransactionsView({
                 </div>
                 {(t.instrument || t.isin || t.note || t.tax || t.fee) && (
                   <div className="tx-line tx-detail muted">
-                    {(t.instrument || t.isin) && (
-                      <strong className="tx-code">
-                        {t.instrument?.code ?? t.isin}
-                      </strong>
-                    )}
+                    {(t.instrument || t.isin) && <strong className="tx-code">{t.instrument?.code ?? t.isin}</strong>}
                     {t.quantity !== undefined && (
                       <span>
                         {fmtInt(t.quantity)}
                         {t.price !== undefined && ` × ${fmtNum(t.price)}`}
                       </span>
                     )}
-                    {t.fee ? (
-                      <span>fee {fmtMoney(t.fee, t.currency)}</span>
-                    ) : null}
+                    {t.fee ? <span>fee {fmtMoney(t.fee, t.currency)}</span> : null}
                     {noteText(t) && (
-                      <span
-                        className="tx-note"
-                        title={noteText(t)}
-                        data-testid="tx-note-cell"
-                      >
+                      <span className="tx-note" title={noteText(t)} data-testid="tx-note-cell">
                         {noteText(t)}
                       </span>
                     )}
@@ -332,19 +272,13 @@ export function TransactionsView({
             </Fragment>
           ))}
           {rows.length > limit && (
-            <li
-              ref={moreRef}
-              className="tx-item muted"
-              data-testid="transactions-more"
-            >
+            <li ref={moreRef} className="tx-item muted" data-testid="transactions-more">
               {rows.length - limit} more…
             </li>
           )}
           {!txs.loading && rows.length === 0 && (
             <li className="tx-item muted">
-              {all.length === 0
-                ? "No transactions yet."
-                : "No transactions match the filters."}
+              {all.length === 0 ? "No transactions yet." : "No transactions match the filters."}
             </li>
           )}
         </ul>
@@ -373,9 +307,7 @@ export function TransactionsView({
                     <tr className="month" data-testid="month-row">
                       <td className="left" colSpan={10}>
                         {monthLabel(t.date.slice(0, 7))}{" "}
-                        <span className="faint">
-                          · {perMonth.get(t.date.slice(0, 7))}
-                        </span>
+                        <span className="faint">· {perMonth.get(t.date.slice(0, 7))}</span>
                       </td>
                     </tr>
                   )}
@@ -401,45 +333,26 @@ export function TransactionsView({
                     <td className="left">{TX_TYPE_LABELS[t.type] ?? t.type}</td>
                     <td className="left instrument">
                       {t.instrument ? (
-                        <InstrumentLabel
-                          code={t.instrument.code}
-                          name={t.instrument.name}
-                        />
+                        <InstrumentLabel code={t.instrument.code} name={t.instrument.name} />
                       ) : (
                         <span className="muted">{t.isin ?? "–"}</span>
                       )}
                     </td>
-                    <td className="left col-asset">
-                      {typeLabel(assetType(t))}
-                    </td>
-                    <td>
-                      {t.quantity === undefined ? "–" : fmtInt(t.quantity)}
-                    </td>
+                    <td className="left col-asset">{typeLabel(assetType(t))}</td>
+                    <td>{t.quantity === undefined ? "–" : fmtInt(t.quantity)}</td>
                     <td>{t.price === undefined ? "–" : fmtNum(t.price)}</td>
-                    <td
-                      className={
-                        t.type === "EXCHANGE" ? "" : signClass(t.amount)
-                      }
-                      data-testid="tx-amount-cell"
-                    >
+                    <td className={t.type === "EXCHANGE" ? "" : signClass(t.amount)} data-testid="tx-amount-cell">
                       {t.type === "EXCHANGE" ? (
                         <>
-                          {fmtMoney(t.amount, t.currency)}{" "}
-                          <span className="faint">→</span>{" "}
+                          {fmtMoney(t.amount, t.currency)} <span className="faint">→</span>{" "}
                           {fmtMoney(t.toAmount, t.toCurrency ?? t.currency)}
                         </>
                       ) : (
                         fmtMoney(t.amount, t.currency)
                       )}
                     </td>
-                    <td className="col-fee">
-                      {t.fee ? fmtMoney(t.fee, t.currency) : "–"}
-                    </td>
-                    <td
-                      className="left muted note col-note"
-                      title={noteText(t)}
-                      data-testid="tx-note-cell"
-                    >
+                    <td className="col-fee">{t.fee ? fmtMoney(t.fee, t.currency) : "–"}</td>
+                    <td className="left muted note col-note" title={noteText(t)} data-testid="tx-note-cell">
                       {noteText(t)}
                     </td>
                   </tr>

@@ -3,7 +3,7 @@
 // Used when the broker didn't report the day (TransactionItem.settleDate): USD bonds settle T+1 on the US bond market's
 // (SIFMA) calendar, EUR ones T+2 on TARGET2's, PLN ones T+2 at KDPW, other currencies T+2 on weekdays.
 
-import { addDays, isWeekend, type IsoDate } from "../dates.ts";
+import { addDays, type IsoDate, isWeekend } from "../dates.ts";
 import type { TransactionItem } from "../db/items.ts";
 import { easterSunday, settlementDate as kdpwSettlement } from "../settlement.ts";
 
@@ -55,7 +55,14 @@ export function usHolidays(year: number): Set<IsoDate> {
 /** TARGET2 closing days of `year`: euro payments, and so euro bonds, don't settle. */
 export function targetHolidays(year: number): Set<IsoDate> {
   const easter = easterSunday(year);
-  return memo(`EU${year}`, () => [`${year}-01-01`, addDays(easter, -2), addDays(easter, 1), `${year}-05-01`, `${year}-12-25`, `${year}-12-26`]);
+  return memo(`EU${year}`, () => [
+    `${year}-01-01`,
+    addDays(easter, -2),
+    addDays(easter, 1),
+    `${year}-05-01`,
+    `${year}-12-25`,
+    `${year}-12-26`,
+  ]);
 }
 
 function addBusinessDays(date: IsoDate, n: number, holidays: (year: number) => Set<IsoDate>): IsoDate {
@@ -79,7 +86,10 @@ export function usualSettlement(date: IsoDate, currency: string): IsoDate {
  * The day a transaction counts from for tax: a BUY or SELL its settlement day (reported, else the usual cycle of the
  * instrument's currency); anything else its own date.
  */
-export function settleDateOf(t: Pick<TransactionItem, "type" | "date" | "settleDate">, instrumentCurrency: string): IsoDate {
+export function settleDateOf(
+  t: Pick<TransactionItem, "type" | "date" | "settleDate">,
+  instrumentCurrency: string,
+): IsoDate {
   if (t.type !== "BUY" && t.type !== "SELL") return t.date;
   return t.settleDate ?? usualSettlement(t.date, instrumentCurrency);
 }

@@ -8,7 +8,13 @@ import { ARTICLES, SECTIONS, wikiHref } from "./wiki/articles.ts";
  * (`src/wiki/`). Laid out as Notes: the list by section on the left, the open article (`?page=<slug>`) on the right;
  * on a phone they take turns. Without a page in the URL: the first article (on a phone: the list).
  */
-export function WikiView({ params, setParams }: { params: Record<string, string>; setParams: (p: Record<string, string | undefined>) => void }) {
+export function WikiView({
+  params,
+  setParams,
+}: {
+  params: Record<string, string>;
+  setParams: (p: Record<string, string | undefined>) => void;
+}) {
   const slug = params["page"];
   const article = ARTICLES.find((a) => a.slug === slug);
   const narrow = useNarrow();
@@ -38,7 +44,11 @@ export function WikiView({ params, setParams }: { params: Record<string, string>
               <ul>
                 {ARTICLES.filter((a) => a.section === s.name).map((a) => (
                   <li key={a.slug}>
-                    <a href={wikiHref(a.slug)} aria-current={a.slug === slug ? "page" : undefined} data-testid="wiki-item">
+                    <a
+                      href={wikiHref(a.slug)}
+                      aria-current={a.slug === slug ? "page" : undefined}
+                      data-testid="wiki-item"
+                    >
                       <span className="note-title">{a.title}</span>
                     </a>
                   </li>

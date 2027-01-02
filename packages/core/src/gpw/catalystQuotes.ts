@@ -86,7 +86,10 @@ export function parseCatalystQuotes(html: string): CatalystQuote[] {
     if (!currency) throw new Error("Quotes table without a currency in its heading");
     let issuer = "";
     for (const row of t[1]!.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
-      const cells = [...row[1]!.matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].map((c) => ({ cls: /class="([^"]*)"/.exec(c[1]!)?.[1] ?? "", html: c[2]! }));
+      const cells = [...row[1]!.matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].map((c) => ({
+        cls: /class="([^"]*)"/.exec(c[1]!)?.[1] ?? "",
+        html: c[2]!,
+      }));
       const by = (n: number) => cells.filter((c) => c.cls.split(/\s+/).includes(`col${n}`)).map((c) => decode(c.html));
       const issuerCell = cells.find((c) => c.cls.split(/\s+/).includes("col0"));
       // The issuer's cell spans all its bonds' rows: it is in the first of them only.
@@ -97,7 +100,9 @@ export function parseCatalystQuotes(html: string): CatalystQuote[] {
       const ask = by(13);
       const turnover = by(15);
       if (bid.length !== 3 || ask.length !== 3 || turnover.length !== 2 || by(4).length !== 1)
-        throw new Error(`Quotes row ${name}: unexpected cells (bid ${bid.length}, ask ${ask.length}, turnover ${turnover.length})`);
+        throw new Error(
+          `Quotes row ${name}: unexpected cells (bid ${bid.length}, ask ${ask.length}, turnover ${turnover.length})`,
+        );
       const last = by(8)[0] ?? "";
       const suffix = /(\s+\/[A-Z]+)+$/.exec(name);
       const code = suffix ? name.slice(0, suffix.index) : name;
@@ -113,7 +118,11 @@ export function parseCatalystQuotes(html: string): CatalystQuote[] {
         open: num(by(5)[0]),
         low: num(by(6)[0]),
         high: num(by(7)[0]),
-        lastTrade: /^\d{2}:\d{2}(:\d{2})?$/.test(last) ? { time: last } : /^\d{4}-\d{2}-\d{2}$/.test(last) ? { date: last } : null,
+        lastTrade: /^\d{2}:\d{2}(:\d{2})?$/.test(last)
+          ? { time: last }
+          : /^\d{4}-\d{2}-\d{2}$/.test(last)
+            ? { date: last }
+            : null,
         lastTradeVolume: num(by(9)[0]),
         last: num(by(10)[0]),
         changePct: num(by(11)[0]),

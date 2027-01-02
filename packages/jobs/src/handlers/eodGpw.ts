@@ -1,9 +1,9 @@
 // Daily job for GPW treasury bonds: today's all-bonds file plus any missing day in the look-back.
 // With { final: true } (the morning re-check) the rows are written as final.
 
-import { addDays, today, type IsoDate } from "@portfolio/core";
-import { gpwDaysToFetch } from "../lib/gpwDays.ts";
+import { addDays, type IsoDate, today } from "@portfolio/core";
 import { repo, runJob } from "../lib/context.ts";
+import { gpwDaysToFetch } from "../lib/gpwDays.ts";
 import { gpwInstruments, ingestGpwDay } from "../lib/gpwJobs.ts";
 
 const LOOKBACK_DAYS = 14; // calendar days ≈ 10 trading days
@@ -35,7 +35,9 @@ export async function handler(event: EodGpwEvent = {}) {
       if (i > 0) await new Promise((r) => setTimeout(r, PAUSE_MS));
       const n = await ingestGpwDay(d, tracked, status);
       // No file for today yet usually means "not published yet" (the later run and the morning re-check try again).
-      notes.push(`${d}: ${n === null ? (d === end && !event.final ? "not published yet" : "no session") : `${n} rows`}`);
+      notes.push(
+        `${d}: ${n === null ? (d === end && !event.final ? "not published yet" : "no session") : `${n} rows`}`,
+      );
       itemsWritten += n ?? 0;
     }
     return { itemsWritten, note: notes.join(", ") };

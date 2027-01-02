@@ -3,9 +3,9 @@
 // allow-list), and what needs doing (`catalyst work`), only for companies and names with AI analysis on.
 
 import { z } from "zod";
+import type { FinancialYear } from "./financials.ts";
 import { INDUSTRIES } from "./issuers/scope.ts";
 import type { CatalystChecklistItem, CatalystEntityItem, CatalystEventItem, CatalystNameItem } from "./items.ts";
-import type { FinancialYear } from "./financials.ts";
 import { EVENT_SEVERITIES, FIXED_WEIGHT_KINDS, PAYMENT_EVENT_KINDS } from "./paymentEvents.ts";
 
 // ─── Inputs ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -26,7 +26,11 @@ export const AgentEntityInput = z
     financeRuleSet: z.enum(["collector", "leasing", "investment"]).nullable(),
     businessSummary: z.string().trim().min(1).max(1500),
     // A host with a dot, optionally after http(s)://: no other scheme (javascript:, data: …), since the app links it.
-    website: z.string().trim().max(200).regex(/^(https?:\/\/)?[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(:\d+)?([/?#]\S*)?$/iu, "a web address (http or https)"),
+    website: z
+      .string()
+      .trim()
+      .max(200)
+      .regex(/^(https?:\/\/)?[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(:\d+)?([/?#]\S*)?$/iu, "a web address (http or https)"),
     /** A financing vehicle judged on its group's reports. */
     financialsEntityId: entityId.nullable(),
   })
@@ -37,12 +41,21 @@ export const AgentEntityInput = z
 export const NameLinkInput = z
   .object({
     entityId: entityId.nullable().optional(),
-    lei: z.string().regex(/^[A-Z0-9]{20}$/).optional(),
+    lei: z
+      .string()
+      .regex(/^[A-Z0-9]{20}$/)
+      .optional(),
     evidence: z.string().trim().min(1).max(1000).optional(),
   })
   .strict();
 
-const RedFlag = z.object({ text: z.string().min(1).max(500), source: z.string().min(1).max(500), quote: z.string().max(1000).optional() }).strict();
+const RedFlag = z
+  .object({
+    text: z.string().min(1).max(500),
+    source: z.string().min(1).max(500),
+    quote: z.string().max(1000).optional(),
+  })
+  .strict();
 
 /** A judgement (`catalyst analysis put`): Markdown in the §14 layout, and what it rests on. */
 export const AnalysisInput = z
@@ -127,35 +140,63 @@ export const PaymentEventInput = z
     /** When it happened (the payment's due date, the meeting's date); for `reviewed`, the date read up to. */
     date: day,
     /** The bonds it concerns (ISINs); none: the company as a whole. */
-    isins: z.array(z.string().regex(/^[A-Z]{2}[A-Z0-9]{9}\d$/, "an ISIN")).max(60).default([]),
+    isins: z
+      .array(z.string().regex(/^[A-Z]{2}[A-Z0-9]{9}\d$/, "an ISIN"))
+      .max(60)
+      .default([]),
     /** What happened, in a sentence; for kind `other`, its title ("Auditor refused an opinion on FY2018"). */
     text: z.string().trim().min(5).max(500),
     /** For kind `other` (required) and the kinds without a fixed weight: a red flag, worth a look, or information. */
     severity: z.enum(EVENT_SEVERITIES).optional(),
     /** Lower-case slugs (SUGGESTED_EVENT_TAGS first: "late-report", "auditor-opinion", "art-233" …). */
-    tags: z.array(z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "a lower-case slug")).max(8).optional(),
+    tags: z
+      .array(z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "a lower-case slug"))
+      .max(8)
+      .optional(),
     /** When the report was published (the day the market could react); every kind but `reviewed`. */
     published: day.optional(),
-    amount: z.object({ value: z.number().positive(), currency: z.string().regex(/^[A-Z]{3}$/) }).strict().optional(),
+    amount: z
+      .object({ value: z.number().positive(), currency: z.string().regex(/^[A-Z]{3}$/) })
+      .strict()
+      .optional(),
     /** A missed payment made after all: when. */
     resolvedOn: day.optional(),
     /** The report ("ESPI 14/2019, 2019-06-03"); for `reviewed`, what was read ("ESPI and EBI reports 2024-01..2026-11 on bankier.pl"). */
     source: z.string().trim().min(3).max(300),
-    documentSha: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    documentSha: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     quote: z.string().trim().min(12).max(1000).optional(),
     sourceUrl: webUrl.optional(),
     dryRun: z.boolean().optional(),
   })
   .strict()
   .superRefine((e, ctx) => {
-    if (e.kind !== "reviewed" && !e.documentSha) ctx.addIssue({ code: "custom", path: ["documentSha"], message: "the stored document that says it (catalyst documents put first)" });
-    if (e.kind !== "reviewed" && !e.quote) ctx.addIssue({ code: "custom", path: ["quote"], message: "the passage that says it, as printed" });
-    if (e.kind === "other" && !e.severity) ctx.addIssue({ code: "custom", path: ["severity"], message: "an `other` event needs a severity (flag, attention, info)" });
-    if (e.severity && FIXED_WEIGHT_KINDS.includes(e.kind)) ctx.addIssue({ code: "custom", path: ["severity"], message: `${e.kind} has a fixed weight` });
-    if (e.kind !== "reviewed" && !e.published) ctx.addIssue({ code: "custom", path: ["published"], message: "the day the report was published" });
-    if (e.kind === "reviewed" && (e.severity || e.tags?.length)) ctx.addIssue({ code: "custom", path: ["kind"], message: "`reviewed` takes no severity or tags" });
-    if (e.resolvedOn && e.kind !== "missed-payment") ctx.addIssue({ code: "custom", path: ["resolvedOn"], message: "only for a missed payment" });
-    if (e.resolvedOn && e.resolvedOn < e.date) ctx.addIssue({ code: "custom", path: ["resolvedOn"], message: "before the payment's date" });
+    if (e.kind !== "reviewed" && !e.documentSha)
+      ctx.addIssue({
+        code: "custom",
+        path: ["documentSha"],
+        message: "the stored document that says it (catalyst documents put first)",
+      });
+    if (e.kind !== "reviewed" && !e.quote)
+      ctx.addIssue({ code: "custom", path: ["quote"], message: "the passage that says it, as printed" });
+    if (e.kind === "other" && !e.severity)
+      ctx.addIssue({
+        code: "custom",
+        path: ["severity"],
+        message: "an `other` event needs a severity (flag, attention, info)",
+      });
+    if (e.severity && FIXED_WEIGHT_KINDS.includes(e.kind))
+      ctx.addIssue({ code: "custom", path: ["severity"], message: `${e.kind} has a fixed weight` });
+    if (e.kind !== "reviewed" && !e.published)
+      ctx.addIssue({ code: "custom", path: ["published"], message: "the day the report was published" });
+    if (e.kind === "reviewed" && (e.severity || e.tags?.length))
+      ctx.addIssue({ code: "custom", path: ["kind"], message: "`reviewed` takes no severity or tags" });
+    if (e.resolvedOn && e.kind !== "missed-payment")
+      ctx.addIssue({ code: "custom", path: ["resolvedOn"], message: "only for a missed payment" });
+    if (e.resolvedOn && e.resolvedOn < e.date)
+      ctx.addIssue({ code: "custom", path: ["resolvedOn"], message: "before the payment's date" });
   });
 
 /**
@@ -177,13 +218,25 @@ export const ScheduleInput = z
   .superRefine((s, ctx) => {
     s.instalments.forEach((i, n) => {
       const prev = n === 0 ? undefined : s.instalments[n - 1]!;
-      if (i.nominalAfter >= (prev?.nominalAfter ?? s.issuedNominal)) ctx.addIssue({ code: "custom", path: ["instalments", n, "nominalAfter"], message: "each instalment lowers the nominal" });
-      if (prev && i.date <= prev.date) ctx.addIssue({ code: "custom", path: ["instalments", n, "date"], message: "instalments oldest first, one per date" });
+      if (i.nominalAfter >= (prev?.nominalAfter ?? s.issuedNominal))
+        ctx.addIssue({
+          code: "custom",
+          path: ["instalments", n, "nominalAfter"],
+          message: "each instalment lowers the nominal",
+        });
+      if (prev && i.date <= prev.date)
+        ctx.addIssue({
+          code: "custom",
+          path: ["instalments", n, "date"],
+          message: "instalments oldest first, one per date",
+        });
     });
   });
 
 /** Why a recorded payment event is withdrawn (`catalyst events retract`): it stays stored, marked, and is no longer read. */
-export const RetractInput = z.object({ reason: z.string().trim().min(5).max(500), dryRun: z.boolean().optional() }).strict();
+export const RetractInput = z
+  .object({ reason: z.string().trim().min(5).max(500), dryRun: z.boolean().optional() })
+  .strict();
 
 /** A report to download by hand from the KRS repository (`catalyst checklist --add`), or its new state. */
 export const ChecklistInput = z
@@ -198,7 +251,15 @@ export const ChecklistInput = z
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 /** An upload URL (`POST /catalyst/filings/upload-url`): the file's exact size, signed into the URL, so S3 takes no other. */
-export const UploadUrlInput = z.object({ size: z.number().int().positive().max(MAX_UPLOAD_BYTES, `at most ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`) }).strict();
+export const UploadUrlInput = z
+  .object({
+    size: z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_UPLOAD_BYTES, `at most ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`),
+  })
+  .strict();
 
 /** The inputs `catalyst schema <kind>` prints. */
 export const AGENT_SCHEMAS = {
@@ -264,21 +325,47 @@ export function judgementGaps(input: {
   if (input.years) {
     const annual = annualDue(input.years, input.today);
     const half = !annual && input.needsInterim ? halfYearDue(input.years, input.today) : null;
-    if (annual) gaps.push(`annual report FY${annual.periodEnd.slice(0, 4)} (year end ${annual.periodEnd}) due since ${annual.dueOn}, not stored: import it (catalyst filings import)`);
-    if (half) gaps.push(`half-year report H1 ${half.periodEnd.slice(0, 4)} (to ${half.periodEnd}) due since ${half.dueOn}, not stored (${input.needsInterim}): import it (catalyst filings import)`);
+    if (annual)
+      gaps.push(
+        `annual report FY${annual.periodEnd.slice(0, 4)} (year end ${annual.periodEnd}) due since ${annual.dueOn}, not stored: import it (catalyst filings import)`,
+      );
+    if (half)
+      gaps.push(
+        `half-year report H1 ${half.periodEnd.slice(0, 4)} (to ${half.periodEnd}) due since ${half.dueOn}, not stored (${input.needsInterim}): import it (catalyst filings import)`,
+      );
   }
-  const unread = input.listed.filter((b) => !input.schedules.has(b.isin)).map((b) => b.code).sort();
-  if (unread.length) gaps.push(`terms of issue not read for ${unread.join(", ")}: read each bond's terms (amortization, covenants, collateral, call) and store its schedule (catalyst bonds schedule <code>)`);
-  const since = new Date(Date.parse(`${input.today}T00:00:00Z`) - REPORTS_READ_WITHIN_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const unread = input.listed
+    .filter((b) => !input.schedules.has(b.isin))
+    .map((b) => b.code)
+    .sort();
+  if (unread.length)
+    gaps.push(
+      `terms of issue not read for ${unread.join(", ")}: read each bond's terms (amortization, covenants, collateral, call) and store its schedule (catalyst bonds schedule <code>)`,
+    );
+  const since = new Date(Date.parse(`${input.today}T00:00:00Z`) - REPORTS_READ_WITHIN_DAYS * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   if (!input.reviewedTo || input.reviewedTo < since)
-    gaps.push(`current reports ${input.reviewedTo ? `read only to ${input.reviewedTo}` : "never read"}: read the ESPI/EBI reports to within ${REPORTS_READ_WITHIN_DAYS} days and record it (catalyst events put, kind "reviewed")`);
+    gaps.push(
+      `current reports ${input.reviewedTo ? `read only to ${input.reviewedTo}` : "never read"}: read the ESPI/EBI reports to within ${REPORTS_READ_WITHIN_DAYS} days and record it (catalyst events put, kind "reviewed")`,
+    );
   return gaps;
 }
 
 // ─── What needs doing ───────────────────────────────────────────────────────────────────────────────────────────
 
 export interface WorkItem {
-  kind: "identity" | "profile" | "lender-kind" | "report" | "interim" | "checklist" | "collected" | "judgement" | "measure" | "payments";
+  kind:
+    | "identity"
+    | "profile"
+    | "lender-kind"
+    | "report"
+    | "interim"
+    | "checklist"
+    | "collected"
+    | "judgement"
+    | "measure"
+    | "payments";
   /** Who does it: the agent, or you (a lender's kind, a download from the KRS repository). */
   who: "agent" | "you";
   entityId: string | null;
@@ -330,8 +417,14 @@ const addMonths = (day: string, months: number) => {
 };
 
 /** The annual report due by now and not stored: year end + 5 months (Catalyst's deadline, Annex 4 §11). */
-export function annualDue(years: { periodEnd: string; months: number }[], today: string): { periodEnd: string; dueOn: string } | null {
-  const full = years.filter((y) => y.months >= 12).map((y) => y.periodEnd).sort();
+export function annualDue(
+  years: { periodEnd: string; months: number }[],
+  today: string,
+): { periodEnd: string; dueOn: string } | null {
+  const full = years
+    .filter((y) => y.months >= 12)
+    .map((y) => y.periodEnd)
+    .sort();
   const latest = full.at(-1);
   // A company without a year: the last 31 December whose report is due.
   let next = latest ? addMonths(latest, 12) : `${Number(today.slice(0, 4)) - 1}-12-31`;
@@ -346,18 +439,38 @@ export function annualDue(years: { periodEnd: string; months: number }[], today:
  */
 export function assumedBasis(years: { periodEnd: string; months: number }[], at: string): string | undefined {
   const cutoff = addMonths(at.slice(0, 10), -2);
-  return years.filter((y) => y.months >= 12 && y.periodEnd <= cutoff).map((y) => y.periodEnd).sort().at(-1);
+  return years
+    .filter((y) => y.months >= 12 && y.periodEnd <= cutoff)
+    .map((y) => y.periodEnd)
+    .sort()
+    .at(-1);
 }
 
 /** The latest full year among stored years. */
-export const latestFullYear = (years: { periodEnd: string; months: number }[]) => years.filter((y) => y.months >= 12).map((y) => y.periodEnd).sort().at(-1);
+export const latestFullYear = (years: { periodEnd: string; months: number }[]) =>
+  years
+    .filter((y) => y.months >= 12)
+    .map((y) => y.periodEnd)
+    .sort()
+    .at(-1);
 
 /** The latest period stored, a full year or a half-year after it: what a judgement written now rests on. */
-export const latestPeriod = (years: { periodEnd: string }[]) => years.map((y) => y.periodEnd).sort().at(-1);
+export const latestPeriod = (years: { periodEnd: string }[]) =>
+  years
+    .map((y) => y.periodEnd)
+    .sort()
+    .at(-1);
 
 /** The half-year report after the latest full year, due by now (period end + 3 months, Annex 4 §19) and not stored. */
-export function halfYearDue(years: { periodEnd: string; months: number }[], today: string): { periodEnd: string; dueOn: string } | null {
-  const latest = years.filter((y) => y.months >= 12).map((y) => y.periodEnd).sort().at(-1);
+export function halfYearDue(
+  years: { periodEnd: string; months: number }[],
+  today: string,
+): { periodEnd: string; dueOn: string } | null {
+  const latest = years
+    .filter((y) => y.months >= 12)
+    .map((y) => y.periodEnd)
+    .sort()
+    .at(-1);
   if (!latest) return null;
   const periodEnd = addMonths(latest, 6);
   const dueOn = addMonths(periodEnd, 3);
@@ -369,57 +482,190 @@ export function halfYearDue(years: { periodEnd: string; months: number }[], toda
 export function workItems(input: WorkInput): WorkItem[] {
   const items: WorkItem[] = [];
   const on = input.entities.filter((e) => e.aiAnalysis?.on);
-  for (const n of input.names.filter((x) => x.aiAnalysis?.on && (!x.entityId || x.status === "review" || x.status === "unresolved")))
-    items.push({ kind: "identity", who: "agent", entityId: n.entityId, name: n.name, detail: n.entityId ? `"${n.name}" is linked by code but the legal name differs: check it (you confirm it)` : `"${n.name}" isn't linked to a company: resolve its identity` });
-  for (const n of input.names.filter((x) => x.entityId && x.status === "review" && on.some((e) => e.entityId === x.entityId) && !x.aiAnalysis?.on))
-    items.push({ kind: "identity", who: "you", entityId: n.entityId, name: n.name, detail: `"${n.name}": the legal name differs from the listed one; confirm the link in the app` });
+  for (const n of input.names.filter(
+    (x) => x.aiAnalysis?.on && (!x.entityId || x.status === "review" || x.status === "unresolved"),
+  ))
+    items.push({
+      kind: "identity",
+      who: "agent",
+      entityId: n.entityId,
+      name: n.name,
+      detail: n.entityId
+        ? `"${n.name}" is linked by code but the legal name differs: check it (you confirm it)`
+        : `"${n.name}" isn't linked to a company: resolve its identity`,
+    });
+  for (const n of input.names.filter(
+    (x) => x.entityId && x.status === "review" && on.some((e) => e.entityId === x.entityId) && !x.aiAnalysis?.on,
+  ))
+    items.push({
+      kind: "identity",
+      who: "you",
+      entityId: n.entityId,
+      name: n.name,
+      detail: `"${n.name}": the legal name differs from the listed one; confirm the link in the app`,
+    });
   for (const e of on) {
     const name = e.shortName;
-    const years = e.financialsEntityId ? (input.years.get(e.financialsEntityId) ?? []) : (input.years.get(e.entityId) ?? []);
-    if (!e.industry || !e.businessSummary) items.push({ kind: "profile", who: "agent", entityId: e.entityId, name, detail: `no ${[!e.industry && "industry", !e.businessSummary && "summary"].filter(Boolean).join(" or ")} yet (catalyst entity set)` });
-    const lender = e.industry === "Finance" && !e.financeRuleSet && !e.ruleSetOverride && !input.lenderByName(e.entityId);
-    if (lender) items.push({ kind: "lender-kind", who: "agent", entityId: e.entityId, name, detail: "a Finance company of no known kind: set it from what the company does (catalyst entity set, financeRuleSet: collector, leasing or investment; a bank or insurer has none)" });
+    const years = e.financialsEntityId
+      ? (input.years.get(e.financialsEntityId) ?? [])
+      : (input.years.get(e.entityId) ?? []);
+    if (!e.industry || !e.businessSummary)
+      items.push({
+        kind: "profile",
+        who: "agent",
+        entityId: e.entityId,
+        name,
+        detail: `no ${[!e.industry && "industry", !e.businessSummary && "summary"].filter(Boolean).join(" or ")} yet (catalyst entity set)`,
+      });
+    const lender =
+      e.industry === "Finance" && !e.financeRuleSet && !e.ruleSetOverride && !input.lenderByName(e.entityId);
+    if (lender)
+      items.push({
+        kind: "lender-kind",
+        who: "agent",
+        entityId: e.entityId,
+        name,
+        detail:
+          "a Finance company of no known kind: set it from what the company does (catalyst entity set, financeRuleSet: collector, leasing or investment; a bank or insurer has none)",
+      });
     if (input.outOfScope(e) || e.financialsEntityId) {
       // Banks and the like have no scorecard; a financing vehicle's reports are its group's.
     } else {
       const due = annualDue(years, input.today);
-      const waiting = input.checklist.find((c) => c.entityId === e.entityId && due && c.year === Number(due.periodEnd.slice(0, 4)));
-      if (due && !waiting) items.push({ kind: "report", who: "agent", entityId: e.entityId, name, detail: `annual report FY${due.periodEnd.slice(0, 4)} (year end ${due.periodEnd}) due since ${due.dueOn}, not stored; group accounts first` });
+      const waiting = input.checklist.find(
+        (c) => c.entityId === e.entityId && due && c.year === Number(due.periodEnd.slice(0, 4)),
+      );
+      if (due && !waiting)
+        items.push({
+          kind: "report",
+          who: "agent",
+          entityId: e.entityId,
+          name,
+          detail: `annual report FY${due.periodEnd.slice(0, 4)} (year end ${due.periodEnd}) due since ${due.dueOn}, not stored; group accounts first`,
+        });
       const why = input.needsInterim?.get(e.entityId);
       const half = !due && why ? halfYearDue(years, input.today) : null;
-      if (half) items.push({ kind: "interim", who: "agent", entityId: e.entityId, name, detail: `half-year report H1 ${half.periodEnd.slice(0, 4)} (to ${half.periodEnd}) due since ${half.dueOn}, not stored (${why}); same accounts as the year, with its comparative H1` });
+      if (half)
+        items.push({
+          kind: "interim",
+          who: "agent",
+          entityId: e.entityId,
+          name,
+          detail: `half-year report H1 ${half.periodEnd.slice(0, 4)} (to ${half.periodEnd}) due since ${half.dueOn}, not stored (${why}); same accounts as the year, with its comparative H1`,
+        });
       const collected = input.collected.get(e.entityId);
-      const newest = years.map((y) => y.importedAt).sort().at(-1);
-      if (collected && (!newest || newest < collected)) items.push({ kind: "collected", who: "agent", entityId: e.entityId, name, detail: `the scorecard rests on figures collected from the web (${collected.slice(0, 10)}): look for a report` });
+      const newest = years
+        .map((y) => y.importedAt)
+        .sort()
+        .at(-1);
+      if (collected && (!newest || newest < collected))
+        items.push({
+          kind: "collected",
+          who: "agent",
+          entityId: e.entityId,
+          name,
+          detail: `the scorecard rests on figures collected from the web (${collected.slice(0, 10)}): look for a report`,
+        });
     }
     const judgement = input.judged.get(e.entityId);
     const judged = judgement?.at;
-    const latestYear = years.filter((y) => y.months >= 12).map((y) => y.periodEnd).sort().at(-1);
+    const latestYear = years
+      .filter((y) => y.months >= 12)
+      .map((y) => y.periodEnd)
+      .sort()
+      .at(-1);
     const basedOn = judgement && (judgement.basedOn ?? assumedBasis(years, judgement.at));
     // A half-year report after the latest full year, newer than the judgement's basis. Judgements written before
     // basedOn counted half-years rest on the full year: those are stale only when the half-year came in after them.
-    const interim = years.filter((y) => y.months < 12 && latestYear && y.periodEnd > latestYear).sort((a, b) => a.periodEnd.localeCompare(b.periodEnd)).at(-1);
-    const interimStale = judgement && basedOn && interim && basedOn < interim.periodEnd && (!interim.importedAt || interim.importedAt > judgement.at);
+    const interim = years
+      .filter((y) => y.months < 12 && latestYear && y.periodEnd > latestYear)
+      .sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
+      .at(-1);
+    const interimStale =
+      judgement &&
+      basedOn &&
+      interim &&
+      basedOn < interim.periodEnd &&
+      (!interim.importedAt || interim.importedAt > judgement.at);
     if (latestYear && (!judgement || !basedOn || basedOn < latestYear))
-      items.push({ kind: "judgement", who: "agent", entityId: e.entityId, name, detail: judgement ? `the judgement (${judgement.at.slice(0, 10)}) predates FY${latestYear.slice(0, 4)}, stored since${basedOn ? ` (it rests on FY${basedOn.slice(0, 4)})` : ""}` : "no judgement yet" });
+      items.push({
+        kind: "judgement",
+        who: "agent",
+        entityId: e.entityId,
+        name,
+        detail: judgement
+          ? `the judgement (${judgement.at.slice(0, 10)}) predates FY${latestYear.slice(0, 4)}, stored since${basedOn ? ` (it rests on FY${basedOn.slice(0, 4)})` : ""}`
+          : "no judgement yet",
+      });
     else if (interimStale)
-      items.push({ kind: "judgement", who: "agent", entityId: e.entityId, name, detail: `the judgement (${judgement.at.slice(0, 10)}) predates the half-year report to ${interim.periodEnd}, stored since; read it and write a new one` });
+      items.push({
+        kind: "judgement",
+        who: "agent",
+        entityId: e.entityId,
+        name,
+        detail: `the judgement (${judgement.at.slice(0, 10)}) predates the half-year report to ${interim.periodEnd}, stored since; read it and write a new one`,
+      });
     // The payment record: never read, or bonds ended or GPW took a measure after the reports were last read.
     if (input.ended) {
       const read = input.reviewedTo?.get(e.entityId);
       const ended = input.ended.get(e.entityId) ?? [];
       const since = read ? ended.filter((b) => b.lastSeen > read) : ended;
       const acted = (input.measures.get(e.entityId) ?? []).filter((m) => !read || m.published.slice(0, 10) > read);
-      const codes = (list: { code: string }[]) => `${list.slice(0, 4).map((b) => b.code).join(", ")}${list.length > 4 ? ` and ${list.length - 4} more` : ""}`;
-      const why = [...(since.length ? [`${since.length} bond${since.length === 1 ? "" : "s"} ended${read ? " since" : ""} (${codes(since)})`] : []), ...(acted.length ? [`${acted.length} GPW measure${acted.length === 1 ? "" : "s"}${read ? " since" : ""} (${codes(acted)})`] : [])];
+      const codes = (list: { code: string }[]) =>
+        `${list
+          .slice(0, 4)
+          .map((b) => b.code)
+          .join(", ")}${list.length > 4 ? ` and ${list.length - 4} more` : ""}`;
+      const why = [
+        ...(since.length
+          ? [`${since.length} bond${since.length === 1 ? "" : "s"} ended${read ? " since" : ""} (${codes(since)})`]
+          : []),
+        ...(acted.length
+          ? [`${acted.length} GPW measure${acted.length === 1 ? "" : "s"}${read ? " since" : ""} (${codes(acted)})`]
+          : []),
+      ];
       if (why.length || !read)
-        items.push({ kind: "payments", who: "agent", entityId: e.entityId, name, detail: `${read ? `current reports read to ${read}; ` : "payment record never checked against the current reports; "}${why.join("; ") || "no bond has ended yet"}: read the ESPI/EBI reports${read ? ` after ${read}` : ""} and record what they say (catalyst events put)` });
+        items.push({
+          kind: "payments",
+          who: "agent",
+          entityId: e.entityId,
+          name,
+          detail: `${read ? `current reports read to ${read}; ` : "payment record never checked against the current reports; "}${why.join("; ") || "no bond has ended yet"}: read the ESPI/EBI reports${read ? ` after ${read}` : ""} and record what they say (catalyst events put)`,
+        });
     }
     for (const m of (input.measures.get(e.entityId) ?? []).filter((x) => !judged || x.published > judged))
-      items.push({ kind: "measure", who: "agent", entityId: e.entityId, name, detail: `GPW, ${m.published.slice(0, 10)}, ${m.code}: ${m.reason} (${m.signal}${judged ? ", after the judgement" : ""})` });
+      items.push({
+        kind: "measure",
+        who: "agent",
+        entityId: e.entityId,
+        name,
+        detail: `GPW, ${m.published.slice(0, 10)}, ${m.code}: ${m.reason} (${m.signal}${judged ? ", after the judgement" : ""})`,
+      });
   }
   for (const c of input.checklist.filter((x) => x.status === "missing" && on.some((e) => e.entityId === x.entityId)))
-    items.push({ kind: "checklist", who: "you", entityId: c.entityId, name: on.find((e) => e.entityId === c.entityId)!.shortName, detail: `download FY${c.year} (${c.scope}) from the KRS repository: ${c.where}` });
-  const order: WorkItem["kind"][] = ["identity", "profile", "report", "interim", "collected", "judgement", "measure", "payments", "lender-kind", "checklist"];
-  return items.sort((a, b) => Number(a.who === "you") - Number(b.who === "you") || order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name));
+    items.push({
+      kind: "checklist",
+      who: "you",
+      entityId: c.entityId,
+      name: on.find((e) => e.entityId === c.entityId)!.shortName,
+      detail: `download FY${c.year} (${c.scope}) from the KRS repository: ${c.where}`,
+    });
+  const order: WorkItem["kind"][] = [
+    "identity",
+    "profile",
+    "report",
+    "interim",
+    "collected",
+    "judgement",
+    "measure",
+    "payments",
+    "lender-kind",
+    "checklist",
+  ];
+  return items.sort(
+    (a, b) =>
+      Number(a.who === "you") - Number(b.who === "you") ||
+      order.indexOf(a.kind) - order.indexOf(b.kind) ||
+      a.name.localeCompare(b.name),
+  );
 }

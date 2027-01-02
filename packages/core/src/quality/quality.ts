@@ -21,13 +21,18 @@ export interface QualityIssue {
 }
 
 /** Venues priced from a source: what can have gaps. Hand-valued (`MANUAL`) and calculated (`CALC`) prices can't. */
-export const isQuoted = (i: Pick<InstrumentItem, "venue" | "type">) => i.venue !== "MANUAL" && i.venue !== "CALC" && ["ETF", "BOND_LISTED", "BOND_CORPORATE", "BOND_IBKR"].includes(i.type);
+export const isQuoted = (i: Pick<InstrumentItem, "venue" | "type">) =>
+  i.venue !== "MANUAL" && i.venue !== "CALC" && ["ETF", "BOND_LISTED", "BOND_CORPORATE", "BOND_IBKR"].includes(i.type);
 
 /** Days the Warsaw exchange is closed are known (settlement.ts); elsewhere in the EU the usual exchange holidays. */
 function euClosed(date: IsoDate): boolean {
   const year = Number(date.slice(0, 4));
   const easter = easterSunday(year);
-  return ["01-01", "05-01", "12-24", "12-25", "12-26", "12-31"].includes(date.slice(5)) || date === addDays(easter, -2) || date === addDays(easter, 1);
+  return (
+    ["01-01", "05-01", "12-24", "12-25", "12-26", "12-31"].includes(date.slice(5)) ||
+    date === addDays(easter, -2) ||
+    date === addDays(easter, 1)
+  );
 }
 
 /** A day the instrument's venue trades. */
@@ -55,7 +60,13 @@ export interface QualityOptions {
   bondRange: [number, number];
 }
 
-export const QUALITY_DEFAULTS: QualityOptions = { staleAfter: 3, minRun: { CATALYST: 10, IBKR: 2, "FOREIGN-MIX": 2 }, jumpEtf: 0.2, jumpBond: 0.05, bondRange: [50, 150] };
+export const QUALITY_DEFAULTS: QualityOptions = {
+  staleAfter: 3,
+  minRun: { CATALYST: 10, IBKR: 2, "FOREIGN-MIX": 2 },
+  jumpEtf: 0.2,
+  jumpBond: 0.05,
+  bondRange: [50, 150],
+};
 
 /**
  * One instrument's issues between `from` and `lastDay` (the last day a price should be there by now): runs of
@@ -77,7 +88,9 @@ export function priceIssues(
 ): QualityIssue[] {
   const issues: QualityIssue[] = [];
   const base = { isin: inst.isin, code: inst.code };
-  const sorted = [...prices].filter((p) => p.date >= from && p.date <= lastDay).sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = [...prices]
+    .filter((p) => p.date >= from && p.date <= lastDay)
+    .sort((a, b) => a.date.localeCompare(b.date));
   const have = new Set(sorted.map((p) => p.date));
   const firstPrice = prices.reduce<IsoDate | undefined>((m, p) => (!m || p.date < m ? p.date : m), undefined);
   const gapsFrom = firstPrice && firstPrice > from ? firstPrice : from;
@@ -94,8 +107,21 @@ export function priceIssues(
       return;
     }
     if (atEnd) {
-      if (run.length >= (minRun ?? o.staleAfter)) issues.push({ ...base, kind: "stale", date: first, detail: `no price since ${first} (${run.length} trading days)` });
-    } else issues.push({ ...base, kind: "gap", date: first, to: last, detail: run.length === 1 ? `no price on ${first}` : `no price ${first} – ${last} (${run.length} trading days)` });
+      if (run.length >= (minRun ?? o.staleAfter))
+        issues.push({
+          ...base,
+          kind: "stale",
+          date: first,
+          detail: `no price since ${first} (${run.length} trading days)`,
+        });
+    } else
+      issues.push({
+        ...base,
+        kind: "gap",
+        date: first,
+        to: last,
+        detail: run.length === 1 ? `no price on ${first}` : `no price ${first} – ${last} (${run.length} trading days)`,
+      });
     run = [];
   };
   for (let d = gapsFrom; d <= lastDay; d = addDays(d, 1)) {
@@ -113,13 +139,26 @@ export function priceIssues(
     const a = comparable[i - 1]!;
     const b = comparable[i]!;
     const move = b.close / a.close - 1;
-    if (Math.abs(move) > limit) issues.push({ ...base, kind: "jump", date: b.date, detail: `${a.close} on ${a.date} → ${b.close} (${move > 0 ? "+" : "−"}${(Math.abs(move) * 100).toFixed(1)}%)` });
+    if (Math.abs(move) > limit)
+      issues.push({
+        ...base,
+        kind: "jump",
+        date: b.date,
+        detail: `${a.close} on ${a.date} → ${b.close} (${move > 0 ? "+" : "−"}${(Math.abs(move) * 100).toFixed(1)}%)`,
+      });
   }
 
   // Bond prices out of range.
   if (!etf) {
     const [lo, hi] = o.bondRange;
-    for (const p of sorted) if (p.close < lo || p.close > hi) issues.push({ ...base, kind: "range", date: p.date, detail: `clean price ${p.close}% on ${p.date}, outside ${lo}–${hi}%` });
+    for (const p of sorted)
+      if (p.close < lo || p.close > hi)
+        issues.push({
+          ...base,
+          kind: "range",
+          date: p.date,
+          detail: `clean price ${p.close}% on ${p.date}, outside ${lo}–${hi}%`,
+        });
   }
   return issues;
 }

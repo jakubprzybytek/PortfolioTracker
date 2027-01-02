@@ -1,9 +1,9 @@
 // Retail treasury bonds are valued per lot: each purchase earns interest from its own start date (valueDate),
 // so two purchases of the same series a few days apart are worth slightly different amounts.
 
-import type { TransactionItem } from "../db/items.ts";
-import { addDays, type IsoDate } from "../dates.ts";
 import { grosz, lotSeries, publishedRatePeriods, valueRetailBond } from "../bonds/retail.ts";
+import { addDays, type IsoDate } from "../dates.ts";
+import type { TransactionItem } from "../db/items.ts";
 import type { RetailTerms } from "../mf/retailRates.ts";
 
 export interface RetailLot {
@@ -15,8 +15,11 @@ export interface RetailLot {
 export function retailLotsAt(transactions: TransactionItem[], date: IsoDate): RetailLot[] {
   const lots: RetailLot[] = [];
   // Within a day: buys before sales (as in positionsAt).
-  const rank = (t: TransactionItem) => (t.type === "BUY" ? 0 : t.type === "SELL" || t.type === "REDEMPTION" || t.type === "WRITE_OFF" ? 2 : 1);
-  const sorted = transactions.filter((t) => t.date <= date).sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b) || a.id.localeCompare(b.id));
+  const rank = (t: TransactionItem) =>
+    t.type === "BUY" ? 0 : t.type === "SELL" || t.type === "REDEMPTION" || t.type === "WRITE_OFF" ? 2 : 1;
+  const sorted = transactions
+    .filter((t) => t.date <= date)
+    .sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b) || a.id.localeCompare(b.id));
   for (const t of sorted) {
     const qty = t.quantity ?? 0;
     if (t.type === "BUY" && qty > 0) lots.push({ valueDate: t.valueDate ?? t.date, quantity: qty });
@@ -80,8 +83,16 @@ export function valueRetailLots(terms: RetailTerms, lots: RetailLot[], date: Iso
  * Daily value per bond of a retail position (all lots in `transactions`, averaged), for the days it was held
  * between `from` and `to`: the "price" line of a bond that isn't traded. Nominal 100, so it reads like % of nominal.
  */
-export function retailValueHistory(terms: RetailTerms, transactions: TransactionItem[], from: IsoDate, to: IsoDate): { date: IsoDate; value: number }[] {
-  const first = transactions.filter((t) => t.type === "BUY").map((t) => t.valueDate ?? t.date).sort()[0];
+export function retailValueHistory(
+  terms: RetailTerms,
+  transactions: TransactionItem[],
+  from: IsoDate,
+  to: IsoDate,
+): { date: IsoDate; value: number }[] {
+  const first = transactions
+    .filter((t) => t.type === "BUY")
+    .map((t) => t.valueDate ?? t.date)
+    .sort()[0];
   if (!first) return [];
   const out: { date: IsoDate; value: number }[] = [];
   for (let date = from > first ? from : first; date <= to; date = addDays(date, 1)) {

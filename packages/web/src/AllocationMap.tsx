@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { allocationTree, type AllocationNode, findNode, gainWithIncome } from "@portfolio/core/allocation/tree";
+import { type AllocationNode, allocationTree, findNode, gainWithIncome } from "@portfolio/core/allocation/tree";
 import { HEADING, treemap } from "@portfolio/core/allocation/treemap";
 import { positionsXirr } from "@portfolio/core/valuation/xirr";
+import { type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CLASS_COLORS } from "./Allocation.tsx";
 import { fmtNum, fmtPln } from "./format.ts";
 import { useRememberedOpen } from "./Targets.tsx";
@@ -16,7 +16,10 @@ const YEAR = 365;
 const signed = (v: number | null) => (v === null ? "–" : `${v < 0 ? "−" : "+"}${fmtNum(Math.abs(v), 1)}%`);
 const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${Math.round(pct)}%, var(--panel))`;
 /** A group is a card: its outline and heading strip lighter with each level, plain inside, so that levels stay apart. */
-const LEVELS = { class: { edge: [100, 80, 60, 45], strip: [100, 46, 28, 15] }, neutral: { edge: [75, 60, 48, 38], strip: [42, 26, 16, 9] } };
+const LEVELS = {
+  class: { edge: [100, 80, 60, 45], strip: [100, 46, 28, 15] },
+  neutral: { edge: [75, 60, 48, 38], strip: [42, 26, 16, 9] },
+};
 /** Bonds: the deeper the red, the more credit risk. */
 const bondTint = (key: string) => (key.includes("/Corporate/") ? 42 : key.includes("/Retail/") ? 17 : 25);
 
@@ -57,7 +60,10 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
       const flows = n.positions.map((p) => snapshot.flows?.[p] ?? []);
       const x = n.positions.length ? positionsXirr(flows, n.positionsValue, snapshot.date) : null;
       const first = flows.flatMap((f) => (f[0] ? [f[0][0]] : [])).sort()[0];
-      m.set(n.key, { xirr: x === null ? null : x * 100, days: first ? Math.round((Date.parse(snapshot.date) - Date.parse(first)) / 86_400_000) : null });
+      m.set(n.key, {
+        xirr: x === null ? null : x * 100,
+        days: first ? Math.round((Date.parse(snapshot.date) - Date.parse(first)) / 86_400_000) : null,
+      });
       n.children.forEach(walk);
     };
     walk(tree);
@@ -87,15 +93,24 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
     const x = returns.get(n.key)?.xirr ?? null;
     return `${signed(x)}${x !== null && isYoung(n) ? "*" : ""}`;
   };
-  const figure = (n: AllocationNode) => (colour === "class" ? share(n) : colour === "gain" ? signed(gainWithIncome(n)) : xirrText(n));
+  const figure = (n: AllocationNode) =>
+    colour === "class" ? share(n) : colour === "gain" ? signed(gainWithIncome(n)) : xirrText(n);
   const levelTint = (n: AllocationNode, part: "edge" | "strip", depth: number) => {
     const steps = LEVELS[colour === "class" ? "class" : "neutral"][part];
-    return tint(colour === "class" ? CLASS_COLORS[n.assetClass!] : "var(--muted)", steps[Math.min(depth, steps.length - 1)]!);
+    return tint(
+      colour === "class" ? CLASS_COLORS[n.assetClass!] : "var(--muted)",
+      steps[Math.min(depth, steps.length - 1)]!,
+    );
   };
   const fill = (n: AllocationNode) => {
     if (colour === "class") return tint(CLASS_COLORS[n.assetClass!], n.assetClass === "BONDS" ? bondTint(n.key) : 28);
     const v = colour === "gain" ? gainWithIncome(n) : (returns.get(n.key)?.xirr ?? null);
-    return v === null ? "var(--border)" : tint(v < 0 ? "var(--sig-red)" : "var(--inc-interest)", 6 + (Math.min(Math.abs(v), STRONGEST[colour]) / STRONGEST[colour]) * 54);
+    return v === null
+      ? "var(--border)"
+      : tint(
+          v < 0 ? "var(--sig-red)" : "var(--inc-interest)",
+          6 + (Math.min(Math.abs(v), STRONGEST[colour]) / STRONGEST[colour]) * 54,
+        );
   };
 
   // A tag or a figure that doesn't fit its tile is left out, never cut (it's in the details and the table).
@@ -150,7 +165,14 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
           <span className="muted">Colour</span>
           <span className="segmented" data-testid="alloc-colour">
             {(Object.keys(COLOUR_LABELS) as ColourBy[]).map((k) => (
-              <button key={k} type="button" className={k === colour ? "active" : ""} aria-pressed={k === colour} onClick={() => setColour(k)} data-testid={`alloc-colour-${k}`}>
+              <button
+                key={k}
+                type="button"
+                className={k === colour ? "active" : ""}
+                aria-pressed={k === colour}
+                onClick={() => setColour(k)}
+                data-testid={`alloc-colour-${k}`}
+              >
                 {COLOUR_LABELS[k]}
               </button>
             ))}
@@ -163,8 +185,19 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
           const name = names.join(" · ");
           if (group)
             return (
-              <button key={n.key} type="button" className={`tree-group ${depth === 0 ? "tree-outer" : ""} ${depth === 0 && colour === "class" ? `tree-on-${n.assetClass}` : ""}`} style={{ ...place, borderColor: levelTint(n, "edge", depth) }} onClick={() => zoomTo(n.key)} onPointerMove={() => setTip(null)} title={`Zoom into ${name}`} data-testid={`alloc-${n.key}`}>
-                <span style={{ height: HEADING - (depth === 0 ? 2 : 1), backgroundColor: levelTint(n, "strip", depth) }}>
+              <button
+                key={n.key}
+                type="button"
+                className={`tree-group ${depth === 0 ? "tree-outer" : ""} ${depth === 0 && colour === "class" ? `tree-on-${n.assetClass}` : ""}`}
+                style={{ ...place, borderColor: levelTint(n, "edge", depth) }}
+                onClick={() => zoomTo(n.key)}
+                onPointerMove={() => setTip(null)}
+                title={`Zoom into ${name}`}
+                data-testid={`alloc-${n.key}`}
+              >
+                <span
+                  style={{ height: HEADING - (depth === 0 ? 2 : 1), backgroundColor: levelTint(n, "strip", depth) }}
+                >
                   {name}
                   <span className="tree-inline"> {figure(n)}</span>
                 </span>
@@ -193,10 +226,19 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
         })}
       </div>
       <p className="muted hint tree-note">
-        {colour === "class" && "Among bonds, a deeper red is more credit risk: government light, corporate deep, held directly or through an ETF. "}
-        {colour === "gain" && `Value and the coupons and dividends received, against cost; strongest colour from ${STRONGEST.gain}%. Profit on units already sold isn't in it. `}
-        {colour === "xirr" && `Annual return with income, fees and taxes; strongest colour from ${STRONGEST.xirr}% a year. Striped and *: held under a year, a short move stretched to a full one. None under 30 days. `}
-        <button type="button" className="link" aria-expanded={figures} onClick={toggleFigures} data-testid="alloc-figures-toggle">
+        {colour === "class" &&
+          "Among bonds, a deeper red is more credit risk: government light, corporate deep, held directly or through an ETF. "}
+        {colour === "gain" &&
+          `Value and the coupons and dividends received, against cost; strongest colour from ${STRONGEST.gain}%. Profit on units already sold isn't in it. `}
+        {colour === "xirr" &&
+          `Annual return with income, fees and taxes; strongest colour from ${STRONGEST.xirr}% a year. Striped and *: held under a year, a short move stretched to a full one. None under 30 days. `}
+        <button
+          type="button"
+          className="link"
+          aria-expanded={figures}
+          onClick={toggleFigures}
+          data-testid="alloc-figures-toggle"
+        >
           Figures {figures ? "▾" : "▸"}
         </button>
       </p>
@@ -204,7 +246,9 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
       {tip && (
         <div className="info-tip-pop tree-tip" role="tooltip" ref={tipBox} data-testid="alloc-tip">
           <strong>{tip.node.name}</strong>
-          {tip.node.asset && tip.node.asset.title !== tip.node.name && <span className="muted">{tip.node.asset.title}</span>}
+          {tip.node.asset && tip.node.asset.title !== tip.node.name && (
+            <span className="muted">{tip.node.asset.title}</span>
+          )}
           <span>
             {fmtPln(tip.node.value)} · {share(tip.node)}
           </span>
@@ -221,7 +265,15 @@ export function AllocationMap({ snapshot }: { snapshot: Snapshot }) {
 }
 
 /** Everything in the shown group, a row per group and asset, indented by level. */
-function Figures({ tree, share, xirrText }: { tree: AllocationNode; share: (n: AllocationNode) => string; xirrText: (n: AllocationNode) => string }) {
+function Figures({
+  tree,
+  share,
+  xirrText,
+}: {
+  tree: AllocationNode;
+  share: (n: AllocationNode) => string;
+  xirrText: (n: AllocationNode) => string;
+}) {
   const rows: { n: AllocationNode; depth: number }[] = [];
   const walk = (n: AllocationNode, depth: number) => {
     for (const c of n.children) {

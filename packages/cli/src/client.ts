@@ -41,7 +41,10 @@ export function forgetToken(io: Io, stage: string): boolean {
 
 function readToken(io: Io, stage: string): string {
   const file = tokenFile(io, stage);
-  if (!existsSync(file)) throw new CliError(`No agent token for ${stage}: make one in the Catalyst settings, then run (yourself) \`! npx catalyst login --stage ${stage}\``);
+  if (!existsSync(file))
+    throw new CliError(
+      `No agent token for ${stage}: make one in the Catalyst settings, then run (yourself) \`! npx catalyst login --stage ${stage}\``,
+    );
   return (JSON.parse(readFileSync(file, "utf8")) as { token: string }).token;
 }
 
@@ -78,12 +81,20 @@ export class Client {
   async call<T>(method: "GET" | "PUT" | "POST", path: string, body?: unknown): Promise<T> {
     const res = await this.io.fetch(`${this.base}${path}`, {
       method,
-      headers: { authorization: `Bearer ${this.token}`, "x-catalyst-by": this.by, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+      headers: {
+        authorization: `Bearer ${this.token}`,
+        "x-catalyst-by": this.by,
+        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
     const text = await res.text();
     const data = text ? (JSON.parse(text) as unknown) : null;
-    if (!res.ok) throw new ApiError(res.status, `${method} ${path}: ${res.status} ${(data as { error?: string } | null)?.error ?? text.slice(0, 200)}`);
+    if (!res.ok)
+      throw new ApiError(
+        res.status,
+        `${method} ${path}: ${res.status} ${(data as { error?: string } | null)?.error ?? text.slice(0, 200)}`,
+      );
     return data as T;
   }
 
@@ -93,9 +104,18 @@ export class Client {
 
   /** Puts a file where the API can read it (a presigned URL for its exact size; uploads expire after 7 days). */
   async upload(data: Uint8Array, contentType: string): Promise<string> {
-    if (data.byteLength > MAX_UPLOAD_BYTES) throw new CliError(`upload: the file is ${(data.byteLength / 1024 / 1024).toFixed(1)} MB; at most ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`);
-    const { key, url } = await this.call<{ key: string; url: string }>("POST", "/filings/upload-url", { size: data.byteLength });
-    const res = await this.io.fetch(url, { method: "PUT", body: new Blob([new Uint8Array(data)]), headers: { "content-type": contentType } });
+    if (data.byteLength > MAX_UPLOAD_BYTES)
+      throw new CliError(
+        `upload: the file is ${(data.byteLength / 1024 / 1024).toFixed(1)} MB; at most ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`,
+      );
+    const { key, url } = await this.call<{ key: string; url: string }>("POST", "/filings/upload-url", {
+      size: data.byteLength,
+    });
+    const res = await this.io.fetch(url, {
+      method: "PUT",
+      body: new Blob([new Uint8Array(data)]),
+      headers: { "content-type": contentType },
+    });
     if (!res.ok) throw new CliError(`upload: ${res.status} ${(await res.text()).slice(0, 200)}`);
     return key;
   }

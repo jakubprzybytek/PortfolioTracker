@@ -1,25 +1,75 @@
 import { describe, expect, it } from "vitest";
-import { corporateAccrued, couponChecks, couponPerBond, mergePublishedTerms, quantityHeld, taxFromNote, type InterestPeriod } from "../src/bonds/couponPeriods.ts";
+import {
+  corporateAccrued,
+  couponChecks,
+  couponPerBond,
+  type InterestPeriod,
+  mergePublishedTerms,
+  quantityHeld,
+  taxFromNote,
+} from "../src/bonds/couponPeriods.ts";
 import type { TransactionItem } from "../src/db/items.ts";
 
 const ISIN = "PLKRK0000713";
 // KRU0827's published dates (quarterly, nominal 100); rates and positions made up.
 const periods: InterestPeriod[] = [
-  { isin: ISIN, start: "2026-02-12", end: "2026-05-12", recordDate: "2026-05-04", paymentDate: "2026-05-12", datesSource: "obligacje.pl", rate: 0.0742, rateSource: "coupons" },
-  { isin: ISIN, start: "2026-05-12", end: "2026-08-12", recordDate: "2026-08-04", paymentDate: "2026-08-12", datesSource: "obligacje.pl", rate: 0.0713, rateSource: "manual" },
-  { isin: ISIN, start: "2026-08-12", end: "2026-11-12", recordDate: "2026-11-03", paymentDate: "2026-11-12", datesSource: "obligacje.pl" },
+  {
+    isin: ISIN,
+    start: "2026-02-12",
+    end: "2026-05-12",
+    recordDate: "2026-05-04",
+    paymentDate: "2026-05-12",
+    datesSource: "obligacje.pl",
+    rate: 0.0742,
+    rateSource: "coupons",
+  },
+  {
+    isin: ISIN,
+    start: "2026-05-12",
+    end: "2026-08-12",
+    recordDate: "2026-08-04",
+    paymentDate: "2026-08-12",
+    datesSource: "obligacje.pl",
+    rate: 0.0713,
+    rateSource: "manual",
+  },
+  {
+    isin: ISIN,
+    start: "2026-08-12",
+    end: "2026-11-12",
+    recordDate: "2026-11-03",
+    paymentDate: "2026-11-12",
+    datesSource: "obligacje.pl",
+  },
 ];
 
 let n = 0;
 const tx = (t: Partial<TransactionItem>): TransactionItem =>
-  ({ PK: "ACCT#a", SK: "TX#x", GSI1PK: "TX", GSI1SK: "x", id: String(++n), account: "Broker", date: "2026-01-02", type: "BUY", isin: ISIN, amount: 0, currency: "PLN", source: "t", ...t }) as TransactionItem;
+  ({
+    PK: "ACCT#a",
+    SK: "TX#x",
+    GSI1PK: "TX",
+    GSI1SK: "x",
+    id: String(++n),
+    account: "Broker",
+    date: "2026-01-02",
+    type: "BUY",
+    isin: ISIN,
+    amount: 0,
+    currency: "PLN",
+    source: "t",
+    ...t,
+  }) as TransactionItem;
 
 describe("corporate bond accrued interest", () => {
   const held = (q: number) => () => q;
 
   it("grows by day within a period (ACT/365, per bond rounded to the grosz)", () => {
     // 30 days of 7.13% on 100: 0.586 → 0.59 per bond.
-    expect(corporateAccrued(periods, 100, "2026-06-11", 10, held(10))).toEqual({ total: 5.9, rate: { current: 0.0713, previous: 0.0742 } });
+    expect(corporateAccrued(periods, 100, "2026-06-11", 10, held(10))).toEqual({
+      total: 5.9,
+      rate: { current: 0.0713, previous: 0.0742 },
+    });
     expect(corporateAccrued(periods, 100, "2026-05-12", 10, held(10)).total).toBe(0);
   });
 
@@ -32,13 +82,19 @@ describe("corporate bond accrued interest", () => {
 
   it("keeps an ended period's coupon until its payment day", () => {
     const late = [{ ...periods[1]!, paymentDate: "2026-08-14" }, periods[2]!];
-    expect(corporateAccrued(late, 100, "2026-08-13", 10, held(10))).toMatchObject({ total: null, missingFrom: "2026-08-12" });
+    expect(corporateAccrued(late, 100, "2026-08-13", 10, held(10))).toMatchObject({
+      total: null,
+      missingFrom: "2026-08-12",
+    });
     const rated = [late[0]!, { ...late[1]!, rate: 0.07 }];
     expect(corporateAccrued(rated, 100, "2026-08-13", 10, held(10)).total).toBe(18 + 0.2); // + 1 day of 7%: 0.019 → 0.02
   });
 
   it("gives nothing without a rate for the period, or without periods", () => {
-    expect(corporateAccrued(periods, 100, "2026-09-01", 10, held(10))).toEqual({ total: null, missingFrom: "2026-08-12" });
+    expect(corporateAccrued(periods, 100, "2026-09-01", 10, held(10))).toEqual({
+      total: null,
+      missingFrom: "2026-08-12",
+    });
     expect(corporateAccrued([], 100, "2026-09-01", 10, held(10))).toEqual({ total: null, missingFrom: null });
   });
 });
@@ -84,7 +140,13 @@ describe("coupons received", () => {
     expect(aug.suggestedRate).toBe(0.0714);
     // 147.67 / 0.81 = 182.31 for 120 bonds: 1.52 per bond over 89 days → 6.23%, not the stored 7.42%.
     const may = out.find((p) => p.start === "2026-02-12")!;
-    expect(may.checks[0]).toMatchObject({ gross: 182.31, taxAssumed: true, quantity: 120, expected: 217.2, mismatch: true });
+    expect(may.checks[0]).toMatchObject({
+      gross: 182.31,
+      taxAssumed: true,
+      quantity: 120,
+      expected: 217.2,
+      mismatch: true,
+    });
     expect(may.suggestedRate).toBe(0.0623);
   });
 });
@@ -111,7 +173,13 @@ describe("merging the terms from obligacje.pl", () => {
 
   it("never replaces a stored rate: a different one is kept aside", () => {
     const stored = [...periods.slice(0, 2), { ...periods[2]!, rate: 0.07, rateSource: "manual" as const }];
-    const { put, ratesFrom } = mergePublishedTerms(ISIN, stored, { ...published, periods: published.periods.slice(0, 2) }, "2026-10-14", now);
+    const { put, ratesFrom } = mergePublishedTerms(
+      ISIN,
+      stored,
+      { ...published, periods: published.periods.slice(0, 2) },
+      "2026-10-14",
+      now,
+    );
     expect(put).toEqual([{ ...stored[2], otherRate: { rate: 0.0713, source: "obligacje.pl", seenAt: now } }]);
     expect(ratesFrom).toBeUndefined();
     // Seen again: nothing new to write.
@@ -122,11 +190,19 @@ describe("merging the terms from obligacje.pl", () => {
     const stored = [{ ...periods[1]!, rate: 0.0713 }, periods[2]!];
     expect(mergePublishedTerms(ISIN, stored, { ...published, periods: [] }, "2026-08-14", now).put).toEqual([]);
     expect(mergePublishedTerms(ISIN, stored, { ...published, periods: [] }, "2026-08-19", now).put).toHaveLength(1);
-    expect(mergePublishedTerms(ISIN, stored, { ...published, periods: [], currentRate: 0.069 }, "2026-08-14", now).put[0]).toMatchObject({ rate: 0.069 });
+    expect(
+      mergePublishedTerms(ISIN, stored, { ...published, periods: [], currentRate: 0.069 }, "2026-08-14", now).put[0],
+    ).toMatchObject({ rate: 0.069 });
   });
 
   it("gives a fixed rate to every period without one", () => {
-    const { put } = mergePublishedTerms(ISIN, periods, { periods: [], currentRate: null, fixedRate: 0.075 }, "2026-10-14", now);
+    const { put } = mergePublishedTerms(
+      ISIN,
+      periods,
+      { periods: [], currentRate: null, fixedRate: 0.075 },
+      "2026-10-14",
+      now,
+    );
     expect(put.map((p) => [p.start, p.rate, p.otherRate?.rate])).toEqual([
       ["2026-02-12", 0.0742, 0.075],
       ["2026-05-12", 0.0713, 0.075],
@@ -135,7 +211,13 @@ describe("merging the terms from obligacje.pl", () => {
   });
 
   it("skips a published period that overlaps a stored one", () => {
-    const { put } = mergePublishedTerms(ISIN, [{ ...periods[2]!, end: "2026-11-20" }], { periods: published.periods.slice(2), currentRate: null }, "2026-10-14", now);
+    const { put } = mergePublishedTerms(
+      ISIN,
+      [{ ...periods[2]!, end: "2026-11-20" }],
+      { periods: published.periods.slice(2), currentRate: null },
+      "2026-10-14",
+      now,
+    );
     expect(put).toEqual([]);
   });
 });

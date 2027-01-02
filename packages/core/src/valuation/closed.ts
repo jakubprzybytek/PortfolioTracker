@@ -56,7 +56,10 @@ export function closedPositions(positions: Iterable<Position>, instruments: Inst
       type: inst?.type ?? "BOND_LISTED",
       currency: inst?.currency ?? "PLN",
       firstDate: p.firstDate,
-      closedDate: p.realised.map((r) => r.date).sort().at(-1)!,
+      closedDate: p.realised
+        .map((r) => r.date)
+        .sort()
+        .at(-1)!,
       quantity: Math.round(p.realised.reduce((n, r) => n + r.quantity, 0) * 1e6) / 1e6,
       proceeds,
       cost,
@@ -72,12 +75,23 @@ export function closedPositions(positions: Iterable<Position>, instruments: Inst
 }
 
 /** Instruments traded but not held now (none of `held`), each with its first and last transaction dates. */
-export function formerInstruments(transactions: TransactionItem[], held: Set<string>): Map<string, { firstDate: IsoDate; lastDate: IsoDate }> {
+export function formerInstruments(
+  transactions: TransactionItem[],
+  held: Set<string>,
+): Map<string, { firstDate: IsoDate; lastDate: IsoDate }> {
   const out = new Map<string, { firstDate: IsoDate; lastDate: IsoDate }>();
   for (const t of transactions) {
     if (!t.isin || held.has(t.isin)) continue;
     const d = out.get(t.isin);
-    out.set(t.isin, d ? { firstDate: t.date < d.firstDate ? t.date : d.firstDate, lastDate: t.date > d.lastDate ? t.date : d.lastDate } : { firstDate: t.date, lastDate: t.date });
+    out.set(
+      t.isin,
+      d
+        ? {
+            firstDate: t.date < d.firstDate ? t.date : d.firstDate,
+            lastDate: t.date > d.lastDate ? t.date : d.lastDate,
+          }
+        : { firstDate: t.date, lastDate: t.date },
+    );
   }
   return out;
 }

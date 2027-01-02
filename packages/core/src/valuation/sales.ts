@@ -4,7 +4,7 @@
 
 import { daysBetween, type IsoDate } from "../dates.ts";
 import type { InstrumentItem } from "../db/items.ts";
-import { taxModeOf, type TaxMode } from "../tax/taxMode.ts";
+import { type TaxMode, taxModeOf } from "../tax/taxMode.ts";
 import type { Position, Realisation } from "./positions.ts";
 
 /** The part of a sale taken from one buy: its share of the proceeds (by units) against its cost. */
@@ -73,7 +73,11 @@ function notPit(mode: TaxMode, type: Realisation["type"], instrumentType: Instru
  * of the proceeds goes by its units, the last pair taking the rounding remainder. Foreign cash (CURRENCY) is cash, not
  * a position, so its exchanges are left out.
  */
-export function salesOf(positions: Iterable<Position>, instruments: InstrumentItem[], accounts: { account: string; taxMode?: TaxMode }[] = []): Sale[] {
+export function salesOf(
+  positions: Iterable<Position>,
+  instruments: InstrumentItem[],
+  accounts: { account: string; taxMode?: TaxMode }[] = [],
+): Sale[] {
   const byIsin = new Map(instruments.map((i) => [i.isin, i]));
   const out: Sale[] = [];
   for (const p of positions) {
@@ -85,7 +89,14 @@ export function salesOf(positions: Iterable<Position>, instruments: InstrumentIt
       const pairs = r.pairs.map((x, i): SalePair => {
         const proceeds = i === r.pairs.length - 1 ? round2(rest) : round2((r.proceeds * x.quantity) / r.quantity);
         rest -= proceeds;
-        return { buyDate: x.buyDate, quantity: x.quantity, cost: x.cost, proceeds, gain: round2(proceeds - x.cost), days: daysBetween(x.buyDate, r.date) };
+        return {
+          buyDate: x.buyDate,
+          quantity: x.quantity,
+          cost: x.cost,
+          proceeds,
+          gain: round2(proceeds - x.cost),
+          days: daysBetween(x.buyDate, r.date),
+        };
       });
       const gain = round2(r.proceeds - r.cost);
       const why = notPit(taxModeOf(p.account, accounts), r.type, instrumentType);
@@ -109,7 +120,9 @@ export function salesOf(positions: Iterable<Position>, instruments: InstrumentIt
       });
     }
   }
-  return out.sort((a, b) => b.date.localeCompare(a.date) || a.account.localeCompare(b.account) || a.code.localeCompare(b.code));
+  return out.sort(
+    (a, b) => b.date.localeCompare(a.date) || a.account.localeCompare(b.account) || a.code.localeCompare(b.code),
+  );
 }
 
 /** Per year (newest first), the sales in PIT-38: their count, proceeds, costs and profit. */

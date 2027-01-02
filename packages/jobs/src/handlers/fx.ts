@@ -2,9 +2,9 @@
 // Fetches from the day after the last stored rate, so the first run backfills from 2002.
 // When foreign-currency instruments exist and older rates arrived, the affected days are revalued.
 
-import { addDays, firstTransactionDate, today, type IsoDate } from "@portfolio/core";
+import { addDays, firstTransactionDate, type IsoDate, today } from "@portfolio/core";
 import { queueValuation, repo, runJob } from "../lib/context.ts";
-import { NBP_FIRST_DATE, fetchNbpRates } from "../lib/nbp.ts";
+import { fetchNbpRates, NBP_FIRST_DATE } from "../lib/nbp.ts";
 
 /** Always kept (exchange rates in the Indicators view), whatever is held. */
 export const FX_CURRENCIES = ["EUR", "USD"];
@@ -28,7 +28,8 @@ export async function handler(event: { to?: IsoDate } = {}) {
       written += await repo.putFxRates(rates.map((r) => ({ ...r, source: "nbp-a" })));
       notes.push(`${currency}: ${rates.length} (${rates[0]!.date} → ${rates.at(-1)!.date})`);
       // Only rates for days already valued matter for a revaluation (today's are used by tonight's run).
-      if (foreign.has(currency) && rates[0]!.date < to && (!earliestNew || rates[0]!.date < earliestNew)) earliestNew = rates[0]!.date;
+      if (foreign.has(currency) && rates[0]!.date < to && (!earliestNew || rates[0]!.date < earliestNew))
+        earliestNew = rates[0]!.date;
     }
     const first = earliestNew && firstTransactionDate(await repo.listTransactions());
     if (earliestNew && first) await queueValuation({ from: earliestNew > first ? earliestNew : first, reason: "fx" });

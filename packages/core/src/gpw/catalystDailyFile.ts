@@ -7,7 +7,16 @@ import * as XLSX from "xlsx";
 import type { IsoDate } from "../dates.ts";
 
 /** The file's sections, from the rows without an ISIN ("Obligacje korporacyjne/Corporate bonds"). */
-export type CatalystSegment = "corporate" | "convertible" | "cooperative" | "municipal" | "treasury" | "mortgage-covered" | "public-covered" | "bank" | "other";
+export type CatalystSegment =
+  | "corporate"
+  | "convertible"
+  | "cooperative"
+  | "municipal"
+  | "treasury"
+  | "mortgage-covered"
+  | "public-covered"
+  | "bank"
+  | "other";
 
 const SEGMENTS: [RegExp, CatalystSegment][] = [
   [/^corporate bonds$/i, "corporate"],

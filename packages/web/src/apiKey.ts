@@ -11,5 +11,7 @@ export function apiKey(path: string, params: Record<string, string | undefined>)
 /** The path and params back from a key. */
 export function parseApiKey(key: string): { path: string; params: Record<string, string> } {
   const i = key.indexOf("?");
-  return i < 0 ? { path: key, params: {} } : { path: key.slice(0, i), params: Object.fromEntries(new URLSearchParams(key.slice(i + 1))) };
+  return i < 0
+    ? { path: key, params: {} }
+    : { path: key.slice(0, i), params: Object.fromEntries(new URLSearchParams(key.slice(i + 1))) };
 }

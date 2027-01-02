@@ -1,8 +1,8 @@
 // Daily job for Catalyst corporate bonds (BiznesRadar): the last ~50 sessions and today's quote of every listed bond.
 
-import { today, type IsoDate } from "@portfolio/core";
-import { repo, runJob } from "../lib/context.ts";
+import { type IsoDate, today } from "@portfolio/core";
 import { catalystInstruments, ingestBiznesradarRecent } from "../lib/catalystJobs.ts";
+import { repo, runJob } from "../lib/context.ts";
 
 export async function handler(event: { date?: IsoDate } = {}) {
   return runJob("eod-catalyst", async () => {

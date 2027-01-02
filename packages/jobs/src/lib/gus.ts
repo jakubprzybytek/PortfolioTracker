@@ -16,7 +16,10 @@ const YEAR_ON_YEAR = "analogiczny miesiąc poprzedniego roku = 100";
 
 /** The CSV's path on stat.gov.pl, e.g. "/download/gfx/…/miesiecznewskaznikicen…_8.csv", or undefined. */
 export function findCpiCsvLink(html: string): string | undefined {
-  const links = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+\.csv)"[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => ({ href: m[1]!, text: m[0] }));
+  const links = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+\.csv)"[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => ({
+    href: m[1]!,
+    text: m[0],
+  }));
   return (links.find((l) => /wskaźniki cen towarów i usług konsumpcyjnych/i.test(l.text)) ?? links[0])?.href;
 }
 

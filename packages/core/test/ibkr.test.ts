@@ -9,9 +9,31 @@ const EUR = "ZZWALUTYEUR0";
 const OAT = "FR0013508470";
 
 const tx = (t: Partial<TransactionItem> & Pick<TransactionItem, "date" | "type" | "amount">): TransactionItem =>
-  ({ PK: "ACCT#IBKR", SK: "TX#", GSI1PK: "TX", GSI1SK: "", id: "x", account: "IBKR", currency: "PLN", source: "t", ...t }) as TransactionItem;
+  ({
+    PK: "ACCT#IBKR",
+    SK: "TX#",
+    GSI1PK: "TX",
+    GSI1SK: "",
+    id: "x",
+    account: "IBKR",
+    currency: "PLN",
+    source: "t",
+    ...t,
+  }) as TransactionItem;
 const inst = (i: Partial<InstrumentItem> & Pick<InstrumentItem, "isin" | "type" | "currency">): InstrumentItem =>
-  ({ PK: `INST#${i.isin}`, SK: "META", GSI1PK: "INSTRUMENT", GSI1SK: i.isin, code: i.isin, name: i.isin, venue: "CALC", sourceIds: {}, active: true, updatedAt: "", ...i }) as InstrumentItem;
+  ({
+    PK: `INST#${i.isin}`,
+    SK: "META",
+    GSI1PK: "INSTRUMENT",
+    GSI1SK: i.isin,
+    code: i.isin,
+    name: i.isin,
+    venue: "CALC",
+    sourceIds: {},
+    active: true,
+    updatedAt: "",
+    ...i,
+  }) as InstrumentItem;
 
 describe("price path", () => {
   it("moves at a constant yield between known prices, one price per weekday", () => {
@@ -34,16 +56,34 @@ describe("price path", () => {
     ]);
     expect(path.find((p) => p.date === "2026-10-02")!.price).toBe(97.22);
   });
-
 });
 
 describe("IBKR positions and valuation", () => {
   // PLN in, EUR bought and spent on a bond the same day (sale listed first: same-day order must not clip it)
   const txs = [
     tx({ id: "1", date: "2025-10-02", type: "DEPOSIT", amount: 20000 }),
-    tx({ id: "2", date: "2025-10-02", type: "SELL", isin: EUR, quantity: 4866, price: 1, fxRate: 4.26, amount: 20729.16 }),
+    tx({
+      id: "2",
+      date: "2025-10-02",
+      type: "SELL",
+      isin: EUR,
+      quantity: 4866,
+      price: 1,
+      fxRate: 4.26,
+      amount: 20729.16,
+    }),
     tx({ id: "3", date: "2025-10-02", type: "BUY", isin: EUR, quantity: 5000, price: 1, fxRate: 4.26, amount: -21300 }),
-    tx({ id: "4", date: "2025-10-02", type: "BUY", isin: OAT, quantity: 5, price: 97.22, fxRate: 4.26, amount: -20707.86, fee: 21.3 }),
+    tx({
+      id: "4",
+      date: "2025-10-02",
+      type: "BUY",
+      isin: OAT,
+      quantity: 5,
+      price: 97.22,
+      fxRate: 4.26,
+      amount: -20707.86,
+      fee: 21.3,
+    }),
   ];
 
   it("buys before sales within a day; foreign cash is a position with its PLN cost", () => {
@@ -55,12 +95,30 @@ describe("IBKR positions and valuation", () => {
 
   it("values the currency at the NBP rate and the bond at its calculated price × nominal × rate", () => {
     const px: PriceItem = {
-      PK: `INST#${OAT}`, SK: "PX#CALC#2026-10-12", isin: OAT, venue: "CALC", date: "2026-10-12", open: null, high: null, low: null, close: 98.5,
-      volume: 0, trades: 0, turnover: 0, traded: true, currency: "EUR", source: "calculated", fetchedAt: "", status: "final",
+      PK: `INST#${OAT}`,
+      SK: "PX#CALC#2026-10-12",
+      isin: OAT,
+      venue: "CALC",
+      date: "2026-10-12",
+      open: null,
+      high: null,
+      low: null,
+      close: 98.5,
+      volume: 0,
+      trades: 0,
+      turnover: 0,
+      traded: true,
+      currency: "EUR",
+      source: "calculated",
+      fetchedAt: "",
+      status: "final",
     };
     const snap = valuePortfolio({
       date: "2026-10-12",
-      instruments: [inst({ isin: EUR, type: "CURRENCY", currency: "EUR", venue: "FX" }), inst({ isin: OAT, type: "BOND_IBKR", currency: "EUR", nominal: 1000 })],
+      instruments: [
+        inst({ isin: EUR, type: "CURRENCY", currency: "EUR", venue: "FX" }),
+        inst({ isin: OAT, type: "BOND_IBKR", currency: "EUR", nominal: 1000 }),
+      ],
       transactions: txs,
       prices: new Map([[OAT, px]]),
       referenceIndex: new Map(),

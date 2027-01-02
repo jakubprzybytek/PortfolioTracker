@@ -1,20 +1,30 @@
 // The issuer dialog (docs/catalyst.md, "Issuer dialog"): one company's scorecard with its metrics, its bonds falling
 // due against cash, the track record and the judgement; tabs for its bonds, years, past bonds, judgements and reports.
 // Opened from any issuer name (`issuer=<entityId>` in the URL); full screen on a phone.
-import { Icon } from "../Icons.tsx";
+
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
-import { apiSend, api } from "../api.ts";
+import { api, apiSend } from "../api.ts";
 import { fmtNum } from "../format.ts";
+import { Icon } from "../Icons.tsx";
 import { MarkdownText } from "../NotesView.tsx";
 import { useApi } from "../useApi.ts";
 import { TrackTab } from "./BondPanel.tsx";
 import { EventPricesTab } from "./EventPrices.tsx";
-import { ARROW, ARROW_LABEL, DIMENSIONS, RULE_SETS, SIGNAL_LABEL } from "./issuer.tsx";
 import { groupName } from "./filters.ts";
+import { ARROW, ARROW_LABEL, DIMENSIONS, RULE_SETS, SIGNAL_LABEL } from "./issuer.tsx";
 import { pct, pp, webHref } from "./labels.ts";
 import { LiquidityDots } from "./parts.tsx";
 import { lineShapes } from "./statementTree.ts";
-import type { AiSwitch, BondRow, CompanyDetail, CompanyYear, Dimension, Metric, ReviewStatus, YearLines } from "./types.ts";
+import type {
+  AiSwitch,
+  BondRow,
+  CompanyDetail,
+  CompanyYear,
+  Dimension,
+  Metric,
+  ReviewStatus,
+  YearLines,
+} from "./types.ts";
 
 const TABS = [
   ["bonds", "Bonds"],
@@ -27,22 +37,52 @@ const TABS = [
 
 /** Millions, one decimal: "1 234,5". */
 const mln = (v: number | null | undefined) => (v === null || v === undefined ? "–" : fmtNum(v / 1e6, 1));
-const FORMAT: Record<string, string> = { "krs-xml": "KRS e-report (XML)", esef: "ESEF", pdf: "PDF", "ifrs-text": "IFRS text" };
+const FORMAT: Record<string, string> = {
+  "krs-xml": "KRS e-report (XML)",
+  esef: "ESEF",
+  pdf: "PDF",
+  "ifrs-text": "IFRS text",
+};
 const formatLabel = (f: string) => FORMAT[f] ?? f;
 /** An interim period's name: "H1 2026", "Q1 2026", "Q1–Q3 2026" (as core/catalyst/issuers/interim.ts). */
 /** A stored period's name: "FY2025", or "H1 2026" for a half-year. */
-const yearLabel = (y: { periodEnd: string; months: number }) => (y.months < 12 ? periodLabel(y.periodEnd, y.months) : `FY${y.periodEnd.slice(0, 4)}`);
+const yearLabel = (y: { periodEnd: string; months: number }) =>
+  y.months < 12 ? periodLabel(y.periodEnd, y.months) : `FY${y.periodEnd.slice(0, 4)}`;
 
 const periodLabel = (periodEnd: string, months: number) => {
   const year = periodEnd.slice(0, 4);
-  return months === 6 ? `H1 ${year}` : months === 3 ? `Q1 ${year}` : months === 9 ? `Q1–Q3 ${year}` : `${months} m to ${periodEnd}`;
+  return months === 6
+    ? `H1 ${year}`
+    : months === 3
+      ? `Q1 ${year}`
+      : months === 9
+        ? `Q1–Q3 ${year}`
+        : `${months} m to ${periodEnd}`;
 };
 
 const LENDER_KINDS = ["collector", "leasing", "investment"];
 
 /** `onOpenBond`: a bond's code in the Bonds tab opens its panel. */
 
-export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds, onOpenBond, viewToggle }: { entityId: string; rows: BondRow[]; tab: string; setTab: (t: string) => void; onClose: () => void; onShowBonds: () => void; onOpenBond: (isin: string) => void; viewToggle?: { label: string; on: boolean; title: string; toggle: () => void } }) {
+export function IssuerDialog({
+  entityId,
+  rows,
+  tab,
+  setTab,
+  onClose,
+  onShowBonds,
+  onOpenBond,
+  viewToggle,
+}: {
+  entityId: string;
+  rows: BondRow[];
+  tab: string;
+  setTab: (t: string) => void;
+  onClose: () => void;
+  onShowBonds: () => void;
+  onOpenBond: (isin: string) => void;
+  viewToggle?: { label: string; on: boolean; title: string; toggle: () => void };
+}) {
   const detail = useApi<CompanyDetail>(`/catalyst/entities/${encodeURIComponent(entityId)}`);
   const d = detail.data;
   useEffect(() => {
@@ -56,7 +96,11 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
     setBusy(true);
     setError(null);
     try {
-      const res = await apiSend<{ aiAnalysis: AiSwitch }>("PUT", `/catalyst/entities/${encodeURIComponent(entityId)}/ai`, { on });
+      const res = await apiSend<{ aiAnalysis: AiSwitch }>(
+        "PUT",
+        `/catalyst/entities/${encodeURIComponent(entityId)}/ai`,
+        { on },
+      );
       detail.update((x) => (x ? { ...x, company: { ...x.company, aiAnalysis: res.aiAnalysis } } : x));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -98,27 +142,59 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
   const latest = d?.analyses[0];
   // The group whose reports judge it, or the issuers it stands behind.
   const group = own[0] && groupName(own[0]);
-  const issuers = [...new Set(rows.filter((r) => r.groupId === entityId && r.entityId !== entityId).map((r) => r.issuerShort ?? r.issuer ?? ""))].filter(Boolean);
+  const issuers = [
+    ...new Set(
+      rows.filter((r) => r.groupId === entityId && r.entityId !== entityId).map((r) => r.issuerShort ?? r.issuer ?? ""),
+    ),
+  ].filter(Boolean);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click outside the dialog closes it; Escape does the same from the keyboard
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <section className="modal cat-issuer-dialog" role="dialog" aria-modal="true" aria-label={c?.shortName ?? "Issuer"} data-testid="issuer-dialog">
+      <section
+        className="modal cat-issuer-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={c?.shortName ?? "Issuer"}
+        data-testid="issuer-dialog"
+      >
         <header className="modal-header cat-issuer-head">
           <div>
             <h2 data-testid="issuer-name">{c?.shortName ?? (detail.loading ? "Loading…" : entityId)}</h2>
             {c && (
               <p className="muted cat-facts">
-                {[c.legalName, c.country, c.krs && `KRS ${c.krs}`, c.lei && `LEI ${c.lei}`, c.industry, group && `group: ${group}`, issuers.length > 0 && `group of ${issuers.join(", ")}`].filter(Boolean).join(" · ")}
+                {[
+                  c.legalName,
+                  c.country,
+                  c.krs && `KRS ${c.krs}`,
+                  c.lei && `LEI ${c.lei}`,
+                  c.industry,
+                  group && `group: ${group}`,
+                  issuers.length > 0 && `group of ${issuers.join(", ")}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
                 {a && ` · ${RULE_SETS[a.ruleSet] ?? a.ruleSet} rules`}
                 {a?.scorecard?.confidence && ` · ${a.scorecard.confidence.level} confidence`}
               </p>
             )}
             {c?.industry === "Finance" && (
-              <label className="cat-kind" title="Which lender's rules score this company (saved at once). Not set: scored only if its name is on the list of known lenders.">
+              <label
+                className="cat-kind"
+                title="Which lender's rules score this company (saved at once). Not set: scored only if its name is on the list of known lenders."
+              >
                 Kind{" "}
-                <select value={c.financeRuleSet ?? ""} disabled={busy} onChange={(e) => void setKind(e.target.value)} data-testid="issuer-kind">
-                  <option value="">{!c.financeRuleSet && a && LENDER_KINDS.includes(a.ruleSet) ? `not set (by name: ${RULE_SETS[a.ruleSet]})` : "not set"}</option>
+                <select
+                  value={c.financeRuleSet ?? ""}
+                  disabled={busy}
+                  onChange={(e) => void setKind(e.target.value)}
+                  data-testid="issuer-kind"
+                >
+                  <option value="">
+                    {!c.financeRuleSet && a && LENDER_KINDS.includes(a.ruleSet)
+                      ? `not set (by name: ${RULE_SETS[a.ruleSet]})`
+                      : "not set"}
+                  </option>
                   {LENDER_KINDS.map((k) => (
                     <option key={k} value={k}>
                       {RULE_SETS[k]}
@@ -130,7 +206,14 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
             {toConfirm.map((n) => (
               <p key={n.name} className="cat-confirm-name" data-testid="issuer-name-review">
                 Listed as “{n.name}”: the legal name differs.{" "}
-                <button type="button" className="cat-mini" disabled={busy} onClick={() => void confirmName(n.name)} title={`Confirm that “${n.name}” is this company`} data-testid="issuer-name-confirm">
+                <button
+                  type="button"
+                  className="cat-mini"
+                  disabled={busy}
+                  onClick={() => void confirmName(n.name)}
+                  title={`Confirm that “${n.name}” is this company`}
+                  data-testid="issuer-name-confirm"
+                >
                   Confirm
                 </button>
               </p>
@@ -138,8 +221,19 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
           </div>
           <div className="cat-issuer-actions">
             {viewToggle && (
-              <button type="button" className={`cat-toggle${viewToggle.on ? " on" : ""}`} onClick={viewToggle.toggle} title={viewToggle.title} aria-pressed={viewToggle.on} data-testid="issuer-view-toggle">
-                <Icon name={viewToggle.label.startsWith("Hide") ? "eye-off" : viewToggle.on ? "check" : "plus"} size={15} /> {viewToggle.label}
+              <button
+                type="button"
+                className={`cat-toggle${viewToggle.on ? " on" : ""}`}
+                onClick={viewToggle.toggle}
+                title={viewToggle.title}
+                aria-pressed={viewToggle.on}
+                data-testid="issuer-view-toggle"
+              >
+                <Icon
+                  name={viewToggle.label.startsWith("Hide") ? "eye-off" : viewToggle.on ? "check" : "plus"}
+                  size={15}
+                />{" "}
+                {viewToggle.label}
               </button>
             )}
             {c && (
@@ -156,7 +250,13 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
                 <span className="cat-toggle-dot" aria-hidden="true" /> AI analysis
               </button>
             )}
-            <button type="button" className="icon-button" onClick={onClose} aria-label="Close" data-testid="issuer-close">
+            <button
+              type="button"
+              className="icon-button"
+              onClick={onClose}
+              aria-label="Close"
+              data-testid="issuer-close"
+            >
               ✕
             </button>
           </div>
@@ -166,11 +266,17 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
         {d && a && (
           <>
             <p className="muted cat-facts" data-testid="issuer-source">
-              {a.source ? `${formatLabel(a.source.format)}, ${a.source.scope} accounts, FY${a.source.latestPeriodEnd.slice(0, 4)}${a.source.years > 1 ? ` and ${a.source.years - 1} earlier` : ""}` : "No full year stored"}
+              {a.source
+                ? `${formatLabel(a.source.format)}, ${a.source.scope} accounts, FY${a.source.latestPeriodEnd.slice(0, 4)}${a.source.years > 1 ? ` and ${a.source.years - 1} earlier` : ""}`
+                : "No full year stored"}
               {a.source?.interim && (
                 <span data-testid="issuer-source-interim">
                   {" "}
-                  + {a.source.interim.label} ({a.source.interim.ttm.length ? `TTM to ${a.source.interim.periodEnd}` : `balance sheet at ${a.source.interim.periodEnd}`}, unaudited)
+                  + {a.source.interim.label} (
+                  {a.source.interim.ttm.length
+                    ? `TTM to ${a.source.interim.periodEnd}`
+                    : `balance sheet at ${a.source.interim.periodEnd}`}
+                  , unaudited)
                 </span>
               )}
               {a.source?.interimSkipped && <span className="muted"> · {a.source.interimSkipped}</span>}
@@ -192,8 +298,16 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
             )}
             {!ai && (
               <p className="cat-ai-off-note" data-testid="issuer-ai-off-callout">
-                {a.scorecard ? `AI analysis off${c?.aiAnalysis.at ? ` since ${c.aiAnalysis.at.slice(0, 10)}` : ""}: the scorecard isn't kept current.` : "AI analysis off: the agent doesn't work on this company, so it has no scorecard."}{" "}
-                <button type="button" className="link-button" disabled={busy} onClick={() => void setAi(true)} data-testid="issuer-ai-enable">
+                {a.scorecard
+                  ? `AI analysis off${c?.aiAnalysis.at ? ` since ${c.aiAnalysis.at.slice(0, 10)}` : ""}: the scorecard isn't kept current.`
+                  : "AI analysis off: the agent doesn't work on this company, so it has no scorecard."}{" "}
+                <button
+                  type="button"
+                  className="link-button"
+                  disabled={busy}
+                  onClick={() => void setAi(true)}
+                  data-testid="issuer-ai-enable"
+                >
                   Enable
                 </button>
               </p>
@@ -206,8 +320,16 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
               <section className="cat-panel cat-issuer-side">
                 <Due d={d} />
                 <p className="cat-facts cat-track-line" data-testid="issuer-track-line">
-                  Track record since {d.track.since?.slice(0, 7) ?? "–"}: {d.track.counts.repaid} repaid, {d.track.counts.early} early, {d.track.counts["below-par"]} below par
-                  {d.track.flags.length ? <span className="neg"> · {d.track.flags.length} red flag{d.track.flags.length === 1 ? "" : "s"}</span> : " · no red flags"}
+                  Track record since {d.track.since?.slice(0, 7) ?? "–"}: {d.track.counts.repaid} repaid,{" "}
+                  {d.track.counts.early} early, {d.track.counts["below-par"]} below par
+                  {d.track.flags.length ? (
+                    <span className="neg">
+                      {" "}
+                      · {d.track.flags.length} red flag{d.track.flags.length === 1 ? "" : "s"}
+                    </span>
+                  ) : (
+                    " · no red flags"
+                  )}
                 </p>
               </section>
             </div>
@@ -220,19 +342,29 @@ export function IssuerDialog({ entityId, rows, tab, setTab, onClose, onShowBonds
         )}
         {!d && detail.loading && <SummarySkeleton />}
         <div className="cat-tabs-scroll">
-        <div className="segmented cat-tabs" role="tablist">
-          {TABS.map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)} data-testid={`issuer-tab-${k}`}>
-              {label}
-              {k === "bonds" && own.length ? ` (${own.length})` : ""}
-            </button>
-          ))}
-        </div>
+          <div className="segmented cat-tabs" role="tablist">
+            {TABS.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                className={tab === k ? "active" : ""}
+                onClick={() => setTab(k)}
+                data-testid={`issuer-tab-${k}`}
+              >
+                {label}
+                {k === "bonds" && own.length ? ` (${own.length})` : ""}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="cat-issuer-tab">
           {tab === "bonds" && <BondsTab rows={own} onShowBonds={onShowBonds} onOpenBond={onOpenBond} />}
           {tab === "financials" && d && <FinancialsTab d={d} onReviewed={detail.reload} />}
-          {tab === "track" && <TrackTab detail={d ? { track: d.track, events: [] } : undefined} loading={detail.loading} />}
+          {tab === "track" && (
+            <TrackTab detail={d ? { track: d.track, events: [] } : undefined} loading={detail.loading} />
+          )}
           {tab === "prices" && <EventPricesTab entityId={entityId} />}
           {tab === "judgements" && d && <JudgementsTab d={d} />}
           {tab === "documents" && d && <DocumentsTab d={d} />}
@@ -251,7 +383,12 @@ const judgementLine = (md: string) => {
   const paragraphs = md
     .replace(/```[\s\S]*?```/g, "")
     .split(/\n\s*\n/)
-    .map((p) => p.replace(/^#+\s.*$/gm, "").replace(/[*_`]/g, "").trim())
+    .map((p) =>
+      p
+        .replace(/^#+\s.*$/gm, "")
+        .replace(/[*_`]/g, "")
+        .trim(),
+    )
     .filter((p) => p && !p.startsWith("|") && !p.startsWith("-"));
   const judgement = paragraphs.find((p) => /^Judgement:/i.test(p));
   if (judgement) return judgement.replace(/^Judgement:\s*/i, "");
@@ -263,7 +400,8 @@ function Scorecard({ d }: { d: CompanyDetail }) {
   if (a.state === "out-of-scope")
     return (
       <p className="muted">
-        Not scored: {d.company.industry ?? "this kind of company"} is outside the scorecard (banks, insurers, the State, municipalities, a lender of no known kind).
+        Not scored: {d.company.industry ?? "this kind of company"} is outside the scorecard (banks, insurers, the State,
+        municipalities, a lender of no known kind).
         {d.company.industry === "Finance" && " A lender is scored once its kind is set above."}
       </p>
     );
@@ -332,7 +470,11 @@ function MetricRow({ m }: { m: Metric }) {
 
 type Bands = NonNullable<Metric["bands"]>;
 const bandValue = (v: number, unit: Bands["unit"]) =>
-  unit === "%" ? `${+(v * 100).toFixed(Math.abs(v) < 0.01 && v !== 0 ? 2 : 1)}%` : unit === "slope" ? `${+v.toFixed(3)}` : `${+v.toFixed(2)}×`;
+  unit === "%"
+    ? `${+(v * 100).toFixed(Math.abs(v) < 0.01 && v !== 0 ? 2 : 1)}%`
+    : unit === "slope"
+      ? `${+v.toFixed(3)}`
+      : `${+v.toFixed(2)}×`;
 
 /**
  * Red, yellow and green zones of equal width, worse to better from left to right (whichever way the ratio is good),
@@ -346,14 +488,22 @@ function Gauge({ m, bands }: { m: Metric; bands: Bands }) {
   const at = t === null ? null : Math.min(1, Math.max(0, (1 + t) / 3));
   const g = bandValue(green, unit);
   const y = bandValue(yellow, unit);
-  const title = better === "higher" ? `Green above ${g}, yellow ${y} to ${g}, red below ${y}` : `Green below ${g}, yellow ${g} to ${y}, red above ${y}`;
+  const title =
+    better === "higher"
+      ? `Green above ${g}, yellow ${y} to ${g}, red below ${y}`
+      : `Green below ${g}, yellow ${g} to ${y}, red above ${y}`;
   return (
     <span className="cat-gauge" title={title} role="img" aria-label={`${m.name} ${m.formattedValue}. ${title}`}>
       <span className="cat-gauge-track">
         <span className="red" />
         <span className="yellow" />
         <span className="green" />
-        {at !== null && <span className={`cat-gauge-mark${at === 0 ? " off-left" : at === 1 ? " off-right" : ""}`} style={{ left: `${at * 100}%` }} />}
+        {at !== null && (
+          <span
+            className={`cat-gauge-mark${at === 0 ? " off-left" : at === 1 ? " off-right" : ""}`}
+            style={{ left: `${at * 100}%` }}
+          />
+        )}
       </span>
       <span className="cat-gauge-ticks">
         <span style={{ left: "33.333%" }}>{y}</span>
@@ -383,7 +533,11 @@ function Due({ d }: { d: CompanyDetail }) {
       </h3>
       <div className="cat-due-bars">
         {years.map(([year, v]) => (
-          <div key={year} className="cat-due-row" title={`Bonds repaid in ${year} (instalments included): ${mln(v)} m ${cur}`}>
+          <div
+            key={year}
+            className="cat-due-row"
+            title={`Bonds repaid in ${year} (instalments included): ${mln(v)} m ${cur}`}
+          >
             <span className="cat-due-label">{year}</span>
             <span className="cat-due-track">
               <span className="bar" style={bar(v)} />
@@ -410,7 +564,15 @@ function Due({ d }: { d: CompanyDetail }) {
   );
 }
 
-function BondsTab({ rows, onShowBonds, onOpenBond }: { rows: BondRow[]; onShowBonds: () => void; onOpenBond: (isin: string) => void }) {
+function BondsTab({
+  rows,
+  onShowBonds,
+  onOpenBond,
+}: {
+  rows: BondRow[];
+  onShowBonds: () => void;
+  onOpenBond: (isin: string) => void;
+}) {
   if (rows.length === 0) return <p className="muted">No listed bonds.</p>;
   return (
     <div className="cat-track">
@@ -432,12 +594,20 @@ function BondsTab({ rows, onShowBonds, onOpenBond }: { rows: BondRow[]; onShowBo
               .map((r) => (
                 <tr key={r.isin}>
                   <td className="left">
-                    <button type="button" className="link-button cat-name" onClick={() => onOpenBond(r.isin)} title="Open the bond: price, yield, coupons, track record" data-testid="issuer-bond">
+                    <button
+                      type="button"
+                      className="link-button cat-name"
+                      onClick={() => onOpenBond(r.isin)}
+                      title="Open the bond: price, yield, coupons, track record"
+                      data-testid="issuer-bond"
+                    >
                       <strong>{r.code}</strong>
                     </button>
                   </td>
                   <td className="left">{r.maturity ?? "–"}</td>
-                  <td>{r.issueAmount ? `${mln(r.issueAmount)}${r.currency !== "PLN" ? ` ${r.currency}` : ""}` : "–"}</td>
+                  <td>
+                    {r.issueAmount ? `${mln(r.issueAmount)}${r.currency !== "PLN" ? ` ${r.currency}` : ""}` : "–"}
+                  </td>
                   <td>{pct(r.yieldNet)}</td>
                   <td>{pp(r.premium)}</td>
                   <td>
@@ -501,7 +671,9 @@ const REVIEW: Record<ReviewStatus, string> = { parsed: "parsed", "hand-checked":
 
 function FinancialsTab({ d, onReviewed }: { d: CompanyDetail; onReviewed: () => void }) {
   // Up to six columns, newest first: the interim periods (H1 2026, H1 2025) beside the full years.
-  const years = [...d.years].sort((a, b) => b.periodEnd.localeCompare(a.periodEnd) || a.scope.localeCompare(b.scope)).slice(0, 7);
+  const years = [...d.years]
+    .sort((a, b) => b.periodEnd.localeCompare(a.periodEnd) || a.scope.localeCompare(b.scope))
+    .slice(0, 7);
   const [open, setOpen] = useState<{ period: string; field?: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -509,7 +681,11 @@ function FinancialsTab({ d, onReviewed }: { d: CompanyDetail; onReviewed: () => 
     setBusy(y.period);
     setError(null);
     try {
-      await apiSend("PUT", `/catalyst/entities/${encodeURIComponent(d.company.entityId)}/years/${encodeURIComponent(y.period)}`, { status });
+      await apiSend(
+        "PUT",
+        `/catalyst/entities/${encodeURIComponent(d.company.entityId)}/years/${encodeURIComponent(y.period)}`,
+        { status },
+      );
       onReviewed();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -517,8 +693,18 @@ function FinancialsTab({ d, onReviewed }: { d: CompanyDetail; onReviewed: () => 
       setBusy(null);
     }
   };
-  if (years.length === 0) return <p className="muted">{d.company.financialsEntityId ? `Read on the reports of its group (${d.company.financialsEntityId}).` : "No years stored."}</p>;
-  const sections = SECTIONS.map((s) => ({ ...s, figures: s.figures.filter(([k]) => years.some((y) => y.figures[k])) })).filter((s) => s.figures.length > 0);
+  if (years.length === 0)
+    return (
+      <p className="muted">
+        {d.company.financialsEntityId
+          ? `Read on the reports of its group (${d.company.financialsEntityId}).`
+          : "No years stored."}
+      </p>
+    );
+  const sections = SECTIONS.map((s) => ({
+    ...s,
+    figures: s.figures.filter(([k]) => years.some((y) => y.figures[k])),
+  })).filter((s) => s.figures.length > 0);
   return (
     <div className="cat-track">
       {error && <p className="error">{error}</p>}
@@ -528,7 +714,10 @@ function FinancialsTab({ d, onReviewed }: { d: CompanyDetail; onReviewed: () => 
             <tr>
               <th className="left">m {years[0]!.currency}</th>
               {years.map((y) => (
-                <th key={y.period} title={`${y.periodStart} – ${y.periodEnd}, ${y.months} months; from the ${y.reportPeriodEnd.slice(0, 4)} report (${y.column === "current" ? "its year" : "its comparative"}); ${formatLabel(y.filing.format)}; imported by ${y.enteredBy}`}>
+                <th
+                  key={y.period}
+                  title={`${y.periodStart} – ${y.periodEnd}, ${y.months} months; from the ${y.reportPeriodEnd.slice(0, 4)} report (${y.column === "current" ? "its year" : "its comparative"}); ${formatLabel(y.filing.format)}; imported by ${y.enteredBy}`}
+                >
                   {yearLabel(y)}
                   <br />
                   <span className="muted">{y.scope}</span>
@@ -544,23 +733,30 @@ function FinancialsTab({ d, onReviewed }: { d: CompanyDetail; onReviewed: () => 
                 </th>
               </tr>,
               ...s.figures.map(([k, label, level]) => (
-              <tr key={k} className={level === 0 ? "cat-top" : undefined}>
-                <td className="left cat-indent" style={{ "--depth": level } as CSSProperties}>{label}</td>
-                {years.map((y) => {
-                  const f = y.figures[k];
-                  return (
-                    <td key={y.period}>
-                      {f ? (
-                        <button type="button" className="link-button" title="The lines behind this figure" onClick={() => setOpen({ period: y.period, field: k })}>
-                          {mln(f.value)}
-                        </button>
-                      ) : (
-                        "–"
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
+                <tr key={k} className={level === 0 ? "cat-top" : undefined}>
+                  <td className="left cat-indent" style={{ "--depth": level } as CSSProperties}>
+                    {label}
+                  </td>
+                  {years.map((y) => {
+                    const f = y.figures[k];
+                    return (
+                      <td key={y.period}>
+                        {f ? (
+                          <button
+                            type="button"
+                            className="link-button"
+                            title="The lines behind this figure"
+                            onClick={() => setOpen({ period: y.period, field: k })}
+                          >
+                            {mln(f.value)}
+                          </button>
+                        ) : (
+                          "–"
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
               )),
             ])}
             <tr className="cat-review-row">
@@ -568,24 +764,55 @@ function FinancialsTab({ d, onReviewed }: { d: CompanyDetail; onReviewed: () => 
               {years.map((y) => (
                 <td key={y.period} data-testid="issuer-year-review" data-period={y.period}>
                   <div className="cat-review">
-                    <span className={`flag cat-review-${y.review.status}`} title={y.review.note ?? (y.review.at ? `${y.review.at.slice(0, 10)} ${y.review.by ?? ""}` : "Read by code, not checked against the printed report yet")}>
+                    <span
+                      className={`flag cat-review-${y.review.status}`}
+                      title={
+                        y.review.note ??
+                        (y.review.at
+                          ? `${y.review.at.slice(0, 10)} ${y.review.by ?? ""}`
+                          : "Read by code, not checked against the printed report yet")
+                      }
+                    >
                       {REVIEW[y.review.status]}
                     </span>
                     <span className="cat-review-actions">
                       {y.review.status !== "hand-checked" && (
-                        <button type="button" className="cat-mini" disabled={busy === y.period} onClick={() => void review(y, "hand-checked")} title="Mark as hand-checked: the figures match the printed report" aria-label={`Mark ${yearLabel(y)} hand-checked`} data-testid="issuer-year-check">
+                        <button
+                          type="button"
+                          className="cat-mini"
+                          disabled={busy === y.period}
+                          onClick={() => void review(y, "hand-checked")}
+                          title="Mark as hand-checked: the figures match the printed report"
+                          aria-label={`Mark ${yearLabel(y)} hand-checked`}
+                          data-testid="issuer-year-check"
+                        >
                           <Icon name="check" size={13} />
                           Check
                         </button>
                       )}
                       {y.review.status !== "flagged" && (
-                        <button type="button" className="cat-mini" disabled={busy === y.period} onClick={() => void review(y, "flagged")} title="Flag: something's wrong in this year" aria-label={`Flag ${yearLabel(y)}`} data-testid="issuer-year-flag">
+                        <button
+                          type="button"
+                          className="cat-mini"
+                          disabled={busy === y.period}
+                          onClick={() => void review(y, "flagged")}
+                          title="Flag: something's wrong in this year"
+                          aria-label={`Flag ${yearLabel(y)}`}
+                          data-testid="issuer-year-flag"
+                        >
                           <Icon name="flag" size={13} />
                           Flag
                         </button>
                       )}
                       {y.review.status !== "parsed" && (
-                        <button type="button" className="cat-mini" disabled={busy === y.period} onClick={() => void review(y, "parsed")} title="Back to parsed" aria-label={`Undo the review of ${yearLabel(y)}`}>
+                        <button
+                          type="button"
+                          className="cat-mini"
+                          disabled={busy === y.period}
+                          onClick={() => void review(y, "parsed")}
+                          title="Back to parsed"
+                          aria-label={`Undo the review of ${yearLabel(y)}`}
+                        >
                           <Icon name="undo" size={13} />
                           Undo
                         </button>
@@ -617,22 +844,54 @@ function FinancialsTab({ d, onReviewed }: { d: CompanyDetail; onReviewed: () => 
           </tbody>
         </table>
       </div>
-      {open && <YearLinesView entityId={d.company.entityId} period={open.period} months={years.find((y) => y.period === open.period)?.months} field={open.field} onClose={() => setOpen(null)} />}
-      {d.collected.length > 0 && <p className="muted cat-facts">Figures collected from the web (no report available): {d.collected.length} set{d.collected.length === 1 ? "" : "s"}, the latest {d.collected[0]!.at.slice(0, 10)}.</p>}
+      {open && (
+        <YearLinesView
+          entityId={d.company.entityId}
+          period={open.period}
+          months={years.find((y) => y.period === open.period)?.months}
+          field={open.field}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {d.collected.length > 0 && (
+        <p className="muted cat-facts">
+          Figures collected from the web (no report available): {d.collected.length} set
+          {d.collected.length === 1 ? "" : "s"}, the latest {d.collected[0]!.at.slice(0, 10)}.
+        </p>
+      )}
     </div>
   );
 }
 
-const STATEMENT: Record<string, string> = { balance: "Balance sheet", income: "Income statement", cashFlow: "Cash flow statement" };
+const STATEMENT: Record<string, string> = {
+  balance: "Balance sheet",
+  income: "Income statement",
+  cashFlow: "Cash flow statement",
+};
 
 /** A year's lines as printed: all of them, or the ones behind one figure. */
-function YearLinesView({ entityId, period, months, field, onClose }: { entityId: string; period: string; months?: number; field: string | undefined; onClose: () => void }) {
+function YearLinesView({
+  entityId,
+  period,
+  months,
+  field,
+  onClose,
+}: {
+  entityId: string;
+  period: string;
+  months?: number;
+  field: string | undefined;
+  onClose: () => void;
+}) {
   const y = useApi<YearLines>(`/catalyst/entities/${encodeURIComponent(entityId)}/years/${encodeURIComponent(period)}`);
   const [showEmpty, setShowEmpty] = useState(false);
   const shapes = useMemo(() => lineShapes(y.data?.lines ?? []), [y.data]);
   if (!y.data) return <p className="muted">{y.error ?? "Loading…"}</p>;
   const source = field ? (y.data.figures[field]?.source ?? []) : [];
-  const behind = (l: { code?: string; label: string }) => source.some((s) => (l.code && (s === l.code || s.endsWith(`/${l.code}`))) || s === l.label || s.endsWith(`/${l.label}`));
+  const behind = (l: { code?: string; label: string }) =>
+    source.some(
+      (s) => (l.code && (s === l.code || s.endsWith(`/${l.code}`))) || s === l.label || s.endsWith(`/${l.label}`),
+    );
   const shapeOf = (l: { statement: string; order: number }) => shapes.get(`${l.statement}#${l.order}`);
   const all = field ? y.data.lines.filter(behind) : y.data.lines;
   // The whole statements hide empty lines (zero, nothing under them: most of the KRS template) unless asked.
@@ -643,10 +902,16 @@ function YearLinesView({ entityId, period, months, field, onClose }: { entityId:
   return (
     <section className="cat-lines" data-testid="issuer-lines">
       <p className="cat-facts">
-        <strong>{label ? `${label}, ${name}` : `${name}, ${period.split("#")[1]} accounts: the statements`}</strong> (m {y.data.currency}){" "}
+        <strong>{label ? `${label}, ${name}` : `${name}, ${period.split("#")[1]} accounts: the statements`}</strong> (m{" "}
+        {y.data.currency}){" "}
         {emptyCount > 0 && (
           <>
-            <button type="button" className="link-button" onClick={() => setShowEmpty(!showEmpty)} data-testid="issuer-lines-empty">
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => setShowEmpty(!showEmpty)}
+              data-testid="issuer-lines-empty"
+            >
               {showEmpty ? "hide" : "show"} {emptyCount} empty line{emptyCount === 1 ? "" : "s"}
             </button>{" "}
             ·{" "}
@@ -670,13 +935,17 @@ function YearLinesView({ entityId, period, months, field, onClose }: { entityId:
                   // Only lines behind one figure: no indentation (their parents may not be shown).
                   const depth = field ? 0 : (shape?.depth ?? 0);
                   return (
-                  <tr key={`${l.order}`} className={`${l.item ? "" : "muted"}${shape?.subtotal ? " cat-subtotal" : ""}`} data-depth={depth}>
-                    <td className="left cat-indent" style={{ "--depth": depth } as CSSProperties}>
-                      {l.label}
-                      {l.page ? <span className="muted"> · p. {l.page}</span> : null}
-                    </td>
-                    <td>{mln(l.value)}</td>
-                  </tr>
+                    <tr
+                      key={`${l.order}`}
+                      className={`${l.item ? "" : "muted"}${shape?.subtotal ? " cat-subtotal" : ""}`}
+                      data-depth={depth}
+                    >
+                      <td className="left cat-indent" style={{ "--depth": depth } as CSSProperties}>
+                        {l.label}
+                        {l.page ? <span className="muted"> · p. {l.page}</span> : null}
+                      </td>
+                      <td>{mln(l.value)}</td>
+                    </tr>
                   );
                 })}
               </tbody>
@@ -689,7 +958,13 @@ function YearLinesView({ entityId, period, months, field, onClose }: { entityId:
 }
 
 function JudgementsTab({ d }: { d: CompanyDetail }) {
-  if (d.analyses.length === 0) return <p className="muted">No judgement yet{d.company.aiAnalysis.on ? ": the agent writes one after reading the reports." : " (AI analysis off)."}</p>;
+  if (d.analyses.length === 0)
+    return (
+      <p className="muted">
+        No judgement yet
+        {d.company.aiAnalysis.on ? ": the agent writes one after reading the reports." : " (AI analysis off)."}
+      </p>
+    );
   const [latest, ...earlier] = d.analyses;
   return (
     <div className="cat-track" data-testid="issuer-judgements">
@@ -724,14 +999,17 @@ function DocumentsTab({ d }: { d: CompanyDetail }) {
   const open = async (sha: string, what: "filings" | "documents" = "filings") => {
     setError(null);
     try {
-      const { url } = await api<{ url: string }>(`/catalyst/entities/${encodeURIComponent(d.company.entityId)}/${what}/${sha}`);
+      const { url } = await api<{ url: string }>(
+        `/catalyst/entities/${encodeURIComponent(d.company.entityId)}/${what}/${sha}`,
+      );
       window.open(url, "_blank", "noopener");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   };
   const docs = d.documents ?? [];
-  if (d.filings.length === 0 && docs.length === 0) return <p className="muted">No reports imported, no documents stored.</p>;
+  if (d.filings.length === 0 && docs.length === 0)
+    return <p className="muted">No reports imported, no documents stored.</p>;
   return (
     <div className="cat-track">
       {error && <p className="error">{error}</p>}
@@ -754,7 +1032,12 @@ function DocumentsTab({ d }: { d: CompanyDetail }) {
               .map((f) => (
                 <tr key={f.sha256}>
                   <td className="left">
-                    <button type="button" className="link-button" onClick={() => void open(f.sha256)} title="Open the original">
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => void open(f.sha256)}
+                      title="Open the original"
+                    >
                       {f.fileName}
                     </button>
                   </td>
@@ -762,9 +1045,22 @@ function DocumentsTab({ d }: { d: CompanyDetail }) {
                     {f.periodEnd} · {f.scope}
                   </td>
                   <td className="left">{formatLabel(f.format)}</td>
-                  <td className="left" title={[f.kept.length ? `kept from a newer report: ${f.kept.join(", ")}` : "", f.replaced.length ? `replaced: ${f.replaced.join(", ")}` : ""].filter(Boolean).join("; ")}>
+                  <td
+                    className="left"
+                    title={[
+                      f.kept.length ? `kept from a newer report: ${f.kept.join(", ")}` : "",
+                      f.replaced.length ? `replaced: ${f.replaced.join(", ")}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join("; ")}
+                  >
                     {f.stored.map((p) => p.slice(0, 4)).join(", ") || "–"}
-                    {f.checks.length > 0 && <span className="neg" title={f.checks.join("\n")}> · {f.checks.length} check{f.checks.length === 1 ? "" : "s"}</span>}
+                    {f.checks.length > 0 && (
+                      <span className="neg" title={f.checks.join("\n")}>
+                        {" "}
+                        · {f.checks.length} check{f.checks.length === 1 ? "" : "s"}
+                      </span>
+                    )}
                   </td>
                   <td className="left muted">
                     {f.importedAt.slice(0, 10)} · {f.enteredBy}
@@ -776,7 +1072,9 @@ function DocumentsTab({ d }: { d: CompanyDetail }) {
       </div>
       <h4 className="cat-subhead">Other documents</h4>
       {docs.length === 0 ? (
-        <p className="muted">None stored (the auditor's report, the management report, interim and current reports the judgement read).</p>
+        <p className="muted">
+          None stored (the auditor's report, the management report, interim and current reports the judgement read).
+        </p>
       ) : (
         <div className="table-wrap">
           <table className="static" data-testid="issuer-other-documents">
@@ -792,11 +1090,22 @@ function DocumentsTab({ d }: { d: CompanyDetail }) {
               {docs.map((x) => (
                 <tr key={x.sha256}>
                   <td className="left">
-                    <button type="button" className="link-button" onClick={() => void open(x.sha256, "documents")} title={`Open ${x.fileName}`}>
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => void open(x.sha256, "documents")}
+                      title={`Open ${x.fileName}`}
+                    >
                       {x.title}
                     </button>
                     {webHref(x.sourceUrl) && (
-                      <a className="muted" href={webHref(x.sourceUrl)} target="_blank" rel="noopener noreferrer" title="Where it came from">
+                      <a
+                        className="muted"
+                        href={webHref(x.sourceUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Where it came from"
+                      >
                         {" "}
                         ↗
                       </a>
@@ -817,12 +1126,26 @@ function DocumentsTab({ d }: { d: CompanyDetail }) {
   );
 }
 
-const DOC_KIND: Record<string, string> = { audit: "auditor's report", management: "management report", interim: "interim report", annual: "annual report", "current-report": "current report", terms: "bond terms", other: "other" };
+const DOC_KIND: Record<string, string> = {
+  audit: "auditor's report",
+  management: "management report",
+  interim: "interim report",
+  annual: "annual report",
+  "current-report": "current report",
+  terms: "bond terms",
+  other: "other",
+};
 
 /** The scorecard, bonds due and judgement while the company loads: their shape, pulsing. */
 function SummarySkeleton() {
   return (
-    <div className="cat-issuer-loading" role="status" aria-busy="true" aria-label="Loading the company" data-testid="issuer-loading">
+    <div
+      className="cat-issuer-loading"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading the company"
+      data-testid="issuer-loading"
+    >
       <span className="skeleton-bar" style={{ width: "55%" }} />
       <div className="cat-issuer-top">
         <div className="cat-issuer-side">

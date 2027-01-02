@@ -33,7 +33,15 @@ export interface RetailTerms {
 
 type Cell = string | number | null | undefined;
 
-const CAPITALISES: Record<RetailKind, boolean> = { EDO: true, ROD: true, ROS: true, TOS: true, COI: false, ROR: false, DOR: false };
+const CAPITALISES: Record<RetailKind, boolean> = {
+  EDO: true,
+  ROD: true,
+  ROS: true,
+  TOS: true,
+  COI: false,
+  ROR: false,
+  DOR: false,
+};
 
 const numOrNull = (c: Cell): number | null => (typeof c === "number" && !Number.isNaN(c) ? c : null);
 /** Rates are stored with binary noise (0.0515 → 0.051500000000000004); they have at most 4 decimals as fractions. */
@@ -53,14 +61,26 @@ function parseTab(rows: Cell[][], kind: RetailKind): RetailTerms[] {
   const header = rows[0]?.map((c) => String(c ?? "").trim()) ?? [];
   const col = (label: string) => header.indexOf(label);
   const [iSeries, iIsin, iTerm, iStart, iEnd, iRollover, iRate, iInterest, iMargin] = [
-    col("Seria"), col("Kod ISIN"), col("Data wykupu"), col("Początek sprzedaży"), col("Koniec sprzedaży"),
-    col("Cena zamiany"), col("Oprocentowanie"), col("Odsetki (zł)"), col("Marża"),
+    col("Seria"),
+    col("Kod ISIN"),
+    col("Data wykupu"),
+    col("Początek sprzedaży"),
+    col("Koniec sprzedaży"),
+    col("Cena zamiany"),
+    col("Oprocentowanie"),
+    col("Odsetki (zł)"),
+    col("Marża"),
   ];
-  if ([iSeries, iIsin, iTerm, iStart, iEnd, iRate, iInterest].some((i) => i < 0)) throw new Error(`${kind}: unexpected header ${JSON.stringify(header)}`);
+  if ([iSeries, iIsin, iTerm, iStart, iEnd, iRate, iInterest].some((i) => i < 0))
+    throw new Error(`${kind}: unexpected header ${JSON.stringify(header)}`);
   const rateCount = iInterest - iRate;
   const interestCount = (iMargin >= 0 ? iMargin : iInterest + 1) - iInterest;
   // Tabs with one rate per period have a second header row ("w 1. roku" …); TOS has a single header row.
-  const firstData = String(rows[1]?.[iRate] ?? "").trim().startsWith("w ") ? 2 : 1;
+  const firstData = String(rows[1]?.[iRate] ?? "")
+    .trim()
+    .startsWith("w ")
+    ? 2
+    : 1;
 
   const out: RetailTerms[] = [];
   for (const r of rows.slice(firstData)) {
@@ -102,7 +122,11 @@ export function parseRetailRates(content: Uint8Array): Map<string, RetailTerms> 
   for (const kind of RETAIL_KINDS) {
     const sheet = workbook.Sheets[kind];
     if (!sheet) throw new Error(`Tab "${kind}" not found; tabs: ${workbook.SheetNames.join(", ")}`);
-    for (const t of parseTab(XLSX.utils.sheet_to_json<Cell[]>(sheet, { header: 1, blankrows: false, defval: null }), kind)) all.set(t.series, t);
+    for (const t of parseTab(
+      XLSX.utils.sheet_to_json<Cell[]>(sheet, { header: 1, blankrows: false, defval: null }),
+      kind,
+    ))
+      all.set(t.series, t);
   }
   return all;
 }

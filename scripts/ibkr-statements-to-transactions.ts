@@ -17,11 +17,18 @@ const opt = (name: string) => {
 };
 const account = opt("--account") ?? "IBKR";
 const out = opt("--out") ?? "data/private/ibkr-from-statements.json";
-if (!args.length) throw new Error("usage: node scripts/ibkr-statements-to-transactions.ts <statement.csv>... [--account IBKR] [--out file]");
+if (!args.length)
+  throw new Error(
+    "usage: node scripts/ibkr-statements-to-transactions.ts <statement.csv>... [--account IBKR] [--out file]",
+  );
 
-const txs = statementTransactions(args.map((f) => readFileSync(f, "utf8")), account);
+const txs = statementTransactions(
+  args.map((f) => readFileSync(f, "utf8")),
+  account,
+);
 writeFileSync(out, JSON.stringify(txs, null, 1) + "\n");
 const cash = new Map<string, number>();
-for (const t of txs) for (const [c, v] of cashEffects(t as unknown as TransactionItem)) cash.set(c, (cash.get(c) ?? 0) + v);
+for (const t of txs)
+  for (const [c, v] of cashEffects(t as unknown as TransactionItem)) cash.set(c, (cash.get(c) ?? 0) + v);
 console.log(`${txs.length} transactions → ${out}`);
 console.log("cash at the end:", Object.fromEntries([...cash].map(([c, v]) => [c, Math.round(v * 1e6) / 1e6])));

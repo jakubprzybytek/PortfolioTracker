@@ -1,10 +1,27 @@
 import { describe, expect, it } from "vitest";
-import type { TransactionItem } from "../src/db/items.ts";
 import { moneyFlow } from "../src/cashflows/moneyFlow.ts";
+import type { TransactionItem } from "../src/db/items.ts";
 
 let n = 0;
-const tx = (account: string, date: string, type: TransactionItem["type"], amount: number, more: Partial<TransactionItem> = {}): TransactionItem =>
-  ({ PK: `ACCT#${account}`, SK: `TX#${date}#${++n}`, id: String(n), account, date, type, amount, currency: "PLN", source: "test", ...more }) as TransactionItem;
+const tx = (
+  account: string,
+  date: string,
+  type: TransactionItem["type"],
+  amount: number,
+  more: Partial<TransactionItem> = {},
+): TransactionItem =>
+  ({
+    PK: `ACCT#${account}`,
+    SK: `TX#${date}#${++n}`,
+    id: String(n),
+    account,
+    date,
+    type,
+    amount,
+    currency: "PLN",
+    source: "test",
+    ...more,
+  }) as TransactionItem;
 
 const instruments = [
   { isin: "ETF", code: "SPXS", name: "S&P 500 UCITS ETF", type: "ETF" },
@@ -13,7 +30,15 @@ const instruments = [
   { isin: "FLAT", code: "FLAT", name: "Flat", type: "FUND_MANUAL" },
   { isin: "EURO", code: "EUR", name: "Euro", type: "CURRENCY" },
 ];
-const fx = new Map([["EUR", [{ date: "2026-02-27", mid: 4.2 }, { date: "2026-03-10", mid: 4.3 }]]]);
+const fx = new Map([
+  [
+    "EUR",
+    [
+      { date: "2026-02-27", mid: 4.2 },
+      { date: "2026-03-10", mid: 4.3 },
+    ],
+  ],
+]);
 
 const txs = [
   tx("A", "2025-05-05", "DEPOSIT", 1000),
@@ -46,7 +71,10 @@ describe("money flow by asset class", () => {
   });
 
   it("lists a class's instruments, the largest turnover first", () => {
-    expect(of(r, "BONDS").instruments.map((i) => [i.code, i.total])).toEqual([["CORP", 3000], ["EDO0935", -620]]);
+    expect(of(r, "BONDS").instruments.map((i) => [i.code, i.total])).toEqual([
+      ["CORP", 3000],
+      ["EDO0935", -620],
+    ]);
   });
 
   it("keeps income and costs apart; an exchange's loss against the NBP rate is a cost, buying currency is not a flow", () => {
@@ -57,10 +85,22 @@ describe("money flow by asset class", () => {
 
   it("balances: what came in equals what went into the classes and cash, every month and year", () => {
     r.cash.net.forEach((cash, i) => {
-      expect(cash + r.classes.reduce((s, c) => s + c.net[i]!, 0)).toBeCloseTo(r.deposits.net[i]! + r.income.net[i]! + r.costs.net[i]!, 2);
+      expect(cash + r.classes.reduce((s, c) => s + c.net[i]!, 0)).toBeCloseTo(
+        r.deposits.net[i]! + r.income.net[i]! + r.costs.net[i]!,
+        2,
+      );
     });
     expect(r.byYear.map((y) => y.year)).toEqual([2025, 2026]);
-    expect(r.byYear[0]).toEqual({ year: 2025, deposits: 1000, income: 0, costs: 0, SHARES: 0, BONDS: 600, OTHER: 0, CASH: 400 });
+    expect(r.byYear[0]).toEqual({
+      year: 2025,
+      deposits: 1000,
+      income: 0,
+      costs: 0,
+      SHARES: 0,
+      BONDS: 600,
+      OTHER: 0,
+      CASH: 400,
+    });
     expect(r.byYear[1]).toMatchObject({ SHARES: 4444.3, BONDS: 2380, CASH: r.cash.total, deposits: 14500 });
   });
 

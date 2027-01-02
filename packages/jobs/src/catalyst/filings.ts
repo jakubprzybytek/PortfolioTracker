@@ -4,9 +4,22 @@
 // (the CLI's import) and the import scripts.
 
 import { createHash } from "node:crypto";
-import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { filingKey, filingRows, MAX_UPLOAD_BYTES, planYears, rowChecks, type FinancialYear } from "@portfolio/core/catalyst/index";
+import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import type { ParsedFiling } from "@portfolio/core/catalyst/filings/filingParser";
+import {
+  type FinancialYear,
+  filingKey,
+  filingRows,
+  MAX_UPLOAD_BYTES,
+  planYears,
+  rowChecks,
+} from "@portfolio/core/catalyst/index";
 import { bucketName } from "../lib/context.ts";
 import { catalystRepo, queueCatalyst } from "./context.ts";
 
@@ -49,23 +62,46 @@ export async function storeFiling(input: StoreFilingInput): Promise<StoreFilingR
   // The parser's checks, and the app's own on what it's sent; a failure the parser didn't report is the app's find.
   const ours = rows.flatMap(rowChecks).filter((c) => !filing.checks.includes(c));
   const checks = [...filing.checks, ...ours];
-  if (checks.length > 0 && !force) throw new FilingRefused(`The filing doesn't add up:\n  ${checks.join("\n  ")}\nLook at it; if it's right, import it with force`);
+  if (checks.length > 0 && !force)
+    throw new FilingRefused(
+      `The filing doesn't add up:\n  ${checks.join("\n  ")}\nLook at it; if it's right, import it with force`,
+    );
 
   // The original must be the file the figures came from.
   const data = "data" in input.original ? input.original.data : await readUpload(input.original.uploadKey);
   const actual = createHash("sha256").update(data).digest("hex");
-  if (actual !== sha256) throw new FilingRefused(`The file isn't the one read (SHA-256 ${actual.slice(0, 12)}…, expected ${sha256.slice(0, 12)}…)`);
+  if (actual !== sha256)
+    throw new FilingRefused(
+      `The file isn't the one read (SHA-256 ${actual.slice(0, 12)}…, expected ${sha256.slice(0, 12)}…)`,
+    );
 
   const stored = new Map((await catalystRepo.listYears(entityId)).map((r) => [r.period, r as FinancialYear]));
   const plan = planYears(rows, stored);
-  const result = { key, stored: plan.put.map((r) => r.period), kept: plan.kept, replaced: plan.replaced.map((r) => `${r.period} (from ${r.reportPeriodEnd})`), checks, rows: plan.put, dryRun: Boolean(input.dryRun) };
+  const result = {
+    key,
+    stored: plan.put.map((r) => r.period),
+    kept: plan.kept,
+    replaced: plan.replaced.map((r) => `${r.period} (from ${r.reportPeriodEnd})`),
+    checks,
+    rows: plan.put,
+    dryRun: Boolean(input.dryRun),
+  };
   if (input.dryRun) return result;
 
   if ("uploadKey" in input.original) {
-    await s3.send(new CopyObjectCommand({ Bucket: bucketName, CopySource: `${bucketName}/${input.original.uploadKey}`, Key: key, ContentType: input.contentType, MetadataDirective: "REPLACE" }));
+    await s3.send(
+      new CopyObjectCommand({
+        Bucket: bucketName,
+        CopySource: `${bucketName}/${input.original.uploadKey}`,
+        Key: key,
+        ContentType: input.contentType,
+        MetadataDirective: "REPLACE",
+      }),
+    );
     // The upload was only in transit (a dry run keeps it, for the import that follows).
     await s3.send(new DeleteObjectCommand({ Bucket: bucketName, Key: input.original.uploadKey }));
-  } else await s3.send(new PutObjectCommand({ Bucket: bucketName, Key: key, Body: data, ContentType: input.contentType }));
+  } else
+    await s3.send(new PutObjectCommand({ Bucket: bucketName, Key: key, Body: data, ContentType: input.contentType }));
   await catalystRepo.putYears(plan.put, plan.replaced);
   await catalystRepo.putFiling({
     entityId,
@@ -90,8 +126,12 @@ export async function storeFiling(input: StoreFilingInput): Promise<StoreFilingR
 export async function readUpload(key: string): Promise<Uint8Array> {
   const res = await s3.send(new GetObjectCommand({ Bucket: bucketName, Key: key }));
   if ((res.ContentLength ?? 0) > MAX_UPLOAD_BYTES) {
-    res.Body?.transformToWebStream().cancel().catch(() => {});
-    throw new FilingRefused(`The upload is ${((res.ContentLength ?? 0) / 1024 / 1024).toFixed(1)} MB; at most ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`);
+    res.Body?.transformToWebStream()
+      .cancel()
+      .catch(() => {});
+    throw new FilingRefused(
+      `The upload is ${((res.ContentLength ?? 0) / 1024 / 1024).toFixed(1)} MB; at most ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`,
+    );
   }
   return new Uint8Array(await res.Body!.transformToByteArray());
 }

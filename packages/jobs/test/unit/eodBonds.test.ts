@@ -1,9 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InstrumentItem } from "@portfolio/core";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const repo = { listInstruments: vi.fn(), latestPrice: vi.fn() };
 const queueValuation = vi.fn();
-vi.mock("../../src/lib/context.ts", () => ({ repo, queueValuation, runJob: (_job: string, fn: () => unknown) => fn() }));
+vi.mock("../../src/lib/context.ts", () => ({
+  repo,
+  queueValuation,
+  runJob: (_job: string, fn: () => unknown) => fn(),
+}));
 const ingest = vi.fn();
 const rebuild = vi.fn();
 vi.mock("../../src/lib/foreignMixJobs.ts", () => ({
@@ -14,8 +18,14 @@ vi.mock("../../src/lib/foreignMixJobs.ts", () => ({
 }));
 const { coveredDespiteFailure, handler } = await import("../../src/handlers/eodBonds.ts");
 
-const bond = (isin: string) => ({ isin, code: isin, venue: "FOREIGN-MIX", sourceIds: { "boerse-frankfurt": "XFRA" } }) as unknown as InstrumentItem;
-const bill = { isin: "US912797WJ22", code: "US912797WJ22", venue: "FOREIGN-MIX", sourceIds: { ibkr: "929911231" } } as unknown as InstrumentItem;
+const bond = (isin: string) =>
+  ({ isin, code: isin, venue: "FOREIGN-MIX", sourceIds: { "boerse-frankfurt": "XFRA" } }) as unknown as InstrumentItem;
+const bill = {
+  isin: "US912797WJ22",
+  code: "US912797WJ22",
+  venue: "FOREIGN-MIX",
+  sourceIds: { ibkr: "929911231" },
+} as unknown as InstrumentItem;
 const DAY = "2026-12-08"; // a Tuesday
 
 describe("eod-bonds", () => {
@@ -35,7 +45,10 @@ describe("eod-bonds", () => {
     ingest.mockResolvedValue({ date: DAY, rows: 1 });
     rebuild.mockResolvedValue({ written: 1, removed: 0, firstChanged: DAY, disagreements: [] });
     const res = await handler({ date: DAY });
-    expect(res).toEqual({ itemsWritten: 2, note: "3 bonds, 2 from Börse Frankfurt; 3 days of the composite series changed" });
+    expect(res).toEqual({
+      itemsWritten: 2,
+      note: "3 bonds, 2 from Börse Frankfurt; 3 days of the composite series changed",
+    });
     expect(rebuild.mock.calls.map((c) => [c[0].isin, c[1], c[2]])).toEqual([
       ["DE0001102523", "2026-11-24", DAY],
       ["FR0014003513", "2026-11-24", DAY],
@@ -46,7 +59,12 @@ describe("eod-bonds", () => {
 
   it("revalues from an earlier day that changed, and reports venues that disagree", async () => {
     ingest.mockResolvedValue({ date: DAY, rows: 1 });
-    rebuild.mockResolvedValueOnce({ written: 2, removed: 0, firstChanged: "2026-12-04", disagreements: ["2026-12-04: XFRA 97.4 vs IBKR 97.5"] });
+    rebuild.mockResolvedValueOnce({
+      written: 2,
+      removed: 0,
+      firstChanged: "2026-12-04",
+      disagreements: ["2026-12-04: XFRA 97.4 vs IBKR 97.5"],
+    });
     const res = await handler({ date: DAY });
     expect(queueValuation).toHaveBeenCalledWith({ reason: "foreign bond prices", from: "2026-12-04" });
     expect(res.note).toContain("venues disagree: DE0001102523 2026-12-04: XFRA 97.4 vs IBKR 97.5");
@@ -68,7 +86,9 @@ describe("eod-bonds", () => {
       return { date: DAY, rows: 1 };
     });
     repo.latestPrice.mockResolvedValue({ date: "2026-12-01" });
-    await expect(handler({ date: DAY })).rejects.toThrow("1/2 bonds failed: FR0014003513: HTTP 429 (latest price 2026-12-01)");
+    await expect(handler({ date: DAY })).rejects.toThrow(
+      "1/2 bonds failed: FR0014003513: HTTP 429 (latest price 2026-12-01)",
+    );
     expect(rebuild).toHaveBeenCalledTimes(3);
   });
 

@@ -26,9 +26,25 @@ const BUND = {
 describe("Börse Frankfurt's last price", () => {
   it("is the day's close once trading has ended (17:30 Frankfurt time)", () => {
     const p = parsePriceInformation(BUND, new Date("2026-12-14T21:10:00Z"))!;
-    expect(p).toEqual({ date: "2026-12-14", close: 97.37, high: 97.383, low: 97.34, volume: 47400, time: "2026-12-14T16:00:13.000Z", currency: "EUR", closed: true });
+    expect(p).toEqual({
+      date: "2026-12-14",
+      close: 97.37,
+      high: 97.383,
+      low: 97.34,
+      volume: 47400,
+      time: "2026-12-14T16:00:13.000Z",
+      currency: "EUR",
+      closed: true,
+    });
     const item = frankfurtPriceItem({ isin: "DE0001102523", currency: "EUR" }, p, "now");
-    expect([item.SK, item.venue, item.status, item.source, item.traded, item.quoteTime]).toEqual(["PX#XFRA#2026-12-14", "XFRA", "final", "boerse-frankfurt", true, undefined]);
+    expect([item.SK, item.venue, item.status, item.source, item.traded, item.quoteTime]).toEqual([
+      "PX#XFRA#2026-12-14",
+      "XFRA",
+      "final",
+      "boerse-frankfurt",
+      true,
+      undefined,
+    ]);
   });
 
   it("is a provisional quote during trading", () => {

@@ -7,7 +7,7 @@ export * from "./filingParser.ts";
 export * from "./ifrsTextParser.ts";
 export * from "./pdfText.ts";
 export * from "./read.ts";
+export * from "./rebuild.ts";
 export * from "./statementLines.ts";
 export * from "./transcript.ts";
 export * from "./zip.ts";
-export * from "./rebuild.ts";

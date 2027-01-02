@@ -1,35 +1,18 @@
-import {
-  createContext,
-  Fragment,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import {
-  ASSET_CLASSES,
-  assetClassOf,
-  type AssetClass,
-} from "@portfolio/core/valuation/history";
+import { ASSET_CLASSES, type AssetClass, assetClassOf } from "@portfolio/core/valuation/history";
 import { positionsXirr } from "@portfolio/core/valuation/xirr";
+import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { CLASS_LABELS } from "./Allocation.tsx";
-import { ClassDot, ClassMix, classStrip, largestMix } from "./ClassMarks.tsx";
 import { ChartPanel } from "./ChartPanel.tsx";
-import { InstrumentSettingsButton } from "./InstrumentView.tsx";
-import { DECISION_LABELS, holdSellKey, type HoldSellResponse } from "./HoldSellView.tsx";
+import { ClassDot, ClassMix, classStrip, largestMix } from "./ClassMarks.tsx";
 import {
   FilterBar,
   FilterSelect,
   FilterText,
   FilterToggle,
   matchesText,
-  uniqueOptions,
   type Option,
+  uniqueOptions,
 } from "./Filters.tsx";
-import { InstrumentLabel } from "./InstrumentLabel.tsx";
-import { SkeletonRows } from "./Placeholders.tsx";
 import {
   fmtInt,
   fmtMoney,
@@ -38,27 +21,27 @@ import {
   fmtPln,
   priceAge,
   priceAgeTitle,
+  type RangeKey,
   rangeBefore,
   rangeFrom,
   signClass,
   today,
   typeLabel,
-  type RangeKey,
 } from "./format.ts";
+import { DECISION_LABELS, type HoldSellResponse, holdSellKey } from "./HoldSellView.tsx";
+import { InstrumentLabel } from "./InstrumentLabel.tsx";
+import { InstrumentSettingsButton } from "./InstrumentView.tsx";
+import { SkeletonRows } from "./Placeholders.tsx";
+import { PositionTransactions, TransactionsButton, usePositionTransactions } from "./PositionTransactions.tsx";
 import { RangePicker } from "./RangePicker.tsx";
-import { StickyTable, useStickyToolbar } from "./sticky.tsx";
-import { useNarrow } from "./useNarrow.ts";
-import { ValueChart, type ValuePoint } from "./ValueChart.tsx";
-import type { ClosedPosition, Holding, Snapshot } from "./types.ts";
-import { useVerdicts } from "./verdicts.ts";
-import { useApi } from "./useApi.ts";
 import { RefreshPrices } from "./RefreshPrices.tsx";
 import { useShowClosed } from "./showClosed.ts";
-import {
-  PositionTransactions,
-  TransactionsButton,
-  usePositionTransactions,
-} from "./PositionTransactions.tsx";
+import { StickyTable, useStickyToolbar } from "./sticky.tsx";
+import type { ClosedPosition, Holding, Snapshot } from "./types.ts";
+import { useApi } from "./useApi.ts";
+import { useNarrow } from "./useNarrow.ts";
+import { ValueChart, type ValuePoint } from "./ValueChart.tsx";
+import { useVerdicts } from "./verdicts.ts";
 
 const GROUP_LABELS = { account: "Account", class: "Class", instrument: "Instrument" };
 
@@ -135,9 +118,7 @@ const isForeignCash = (h: Holding) => h.type === "CURRENCY";
 const shownType = (h: Holding) => (isForeignCash(h) ? "CASH" : h.type);
 /** Instruments by code, foreign cash after them. */
 const byCode = (a: Holding, b: Holding) =>
-  Number(isForeignCash(a)) - Number(isForeignCash(b)) ||
-  a.code.localeCompare(b.code) ||
-  a.name.localeCompare(b.name);
+  Number(isForeignCash(a)) - Number(isForeignCash(b)) || a.code.localeCompare(b.code) || a.name.localeCompare(b.name);
 const labelOf = (h: Holding) =>
   isForeignCash(h) ? (
     <>
@@ -162,10 +143,7 @@ const fmtPrice = (h: Holding) =>
 const fmtQty = (h: Holding, quantity = h.quantity) =>
   isForeignCash(h) ? `${fmtNum(quantity)} ${h.currency}` : fmtInt(quantity);
 const priceTitle = (h: Holding) =>
-  [
-    priceAgeTitle(h.priceDate, h.priceTime),
-    h.fx && `1 ${h.currency} = ${fmtNum(h.fx.rate, 4)} PLN (NBP, ${h.fx.date})`,
-  ]
+  [priceAgeTitle(h.priceDate, h.priceTime), h.fx && `1 ${h.currency} = ${fmtNum(h.fx.rate, 4)} PLN (NBP, ${h.fx.date})`]
     .filter(Boolean)
     .join(" · ");
 
@@ -175,9 +153,7 @@ const NewestPrice = createContext<string | undefined>(undefined);
 /** The price cell: the price, and before it the time of a price fetched during the day or the date of an older one. */
 function PriceCell({ h, show = true }: { h: Holding; show?: boolean }) {
   const newest = useContext(NewestPrice);
-  const age = isForeignCash(h)
-    ? null
-    : priceAge(h.priceDate, h.priceTime, newest);
+  const age = isForeignCash(h) ? null : priceAge(h.priceDate, h.priceTime, newest);
   return (
     <td title={priceTitle(h)}>
       {show && age && (
@@ -291,9 +267,7 @@ function HoldingRow({
 /** Accrued interest per unit; a corporate bond without a rate for its period says so (valued at the clean price). */
 function AccruedCell({ h }: { h: Holding }) {
   if (!h.noCouponRate) return <>{fmtNum(h.accruedInterest)}</>;
-  const why = h.noCouponRate.from
-    ? `no rate for the period from ${h.noCouponRate.from}`
-    : "no coupon periods";
+  const why = h.noCouponRate.from ? `no rate for the period from ${h.noCouponRate.from}` : "no coupon periods";
   return (
     <span
       className="flag warn"
@@ -306,8 +280,7 @@ function AccruedCell({ h }: { h: Holding }) {
 }
 
 /** Closed positions: units whole, or with decimals (fund units). */
-const fmtUnits = (q: number) =>
-  Number.isInteger(q) ? fmtInt(q) : fmtNum(q, 4);
+const fmtUnits = (q: number) => (Number.isInteger(q) ? fmtInt(q) : fmtNum(q, 4));
 const byClosedDate = (a: ClosedPosition, b: ClosedPosition) =>
   b.closedDate.localeCompare(a.closedDate) || a.code.localeCompare(b.code);
 
@@ -315,15 +288,7 @@ const byClosedDate = (a: ClosedPosition, b: ClosedPosition) =>
  * "Closed · n": the closed positions' header, with their realised gain and coupons (no value: nothing is held). No cost:
  * money moved from one to the next (e.g. between fund categories) would count once per position it went through.
  */
-function ClosedHeader({
-  closed,
-  testId,
-  xirr,
-}: {
-  closed: ClosedPosition[];
-  testId: string;
-  xirr?: number | null;
-}) {
+function ClosedHeader({ closed, testId, xirr }: { closed: ClosedPosition[]; testId: string; xirr?: number | null }) {
   const gain = closed.reduce((n, c) => n + c.gain, 0);
   return (
     <tr className="group closed" data-testid={testId}>
@@ -384,13 +349,8 @@ function ClosedRow({
       </td>
       <td></td>
       <td>–</td>
-      <td title="The most it cost at once (FIFO), fees included">
-        {fmtPln(c.peakCost)}
-      </td>
-      <td
-        className={signClass(c.gain)}
-        title={`Realised: ${fmtPln(c.proceeds)} received − ${fmtPln(c.cost)} cost`}
-      >
+      <td title="The most it cost at once (FIFO), fees included">{fmtPln(c.peakCost)}</td>
+      <td className={signClass(c.gain)} title={`Realised: ${fmtPln(c.proceeds)} received − ${fmtPln(c.cost)} cost`}>
         {fmtPln(c.gain)}
       </td>
       <td className={signClass(c.gainPct)}>{fmtPct(c.gainPct)}</td>
@@ -416,10 +376,7 @@ interface CashLine {
 const cashLinesOf = (info: {
   cash: number;
   baseCurrency?: string;
-  currencies?: Record<
-    string,
-    { amount: number; value: number | null; rate?: number }
-  >;
+  currencies?: Record<string, { amount: number; value: number | null; rate?: number }>;
 }): CashLine[] =>
   info.currencies
     ? Object.entries(info.currencies)
@@ -461,13 +418,7 @@ function CashRow({
       </td>
       <td className="left">{second}</td>
       <td>{foreign ? `${fmtNum(line.amount)} ${line.currency}` : ""}</td>
-      <td
-        title={
-          foreign && line.rate
-            ? `1 ${line.currency} = ${fmtNum(line.rate, 4)} PLN (NBP)`
-            : ""
-        }
-      >
+      <td title={foreign && line.rate ? `1 ${line.currency} = ${fmtNum(line.rate, 4)} PLN (NBP)` : ""}>
         {foreign && line.rate ? `${fmtNum(line.rate, 4)} PLN` : ""}
       </td>
       <td></td>
@@ -533,10 +484,7 @@ export function HoldingsView({
     () => new Map((holdSell.data?.rows ?? []).map((r) => [holdSellKey(r), r] as const)),
     [holdSell.data],
   );
-  const all = useMemo(
-    () => (snap.data?.holdings ?? []).filter((h) => h.quantity > 0),
-    [snap.data],
-  );
+  const all = useMemo(() => (snap.data?.holdings ?? []).filter((h) => h.quantity > 0), [snap.data]);
   const newestPrice = useMemo(
     () =>
       all
@@ -566,10 +514,7 @@ export function HoldingsView({
     [snap.data],
   );
   const { account = "", class: cls = "", type = "", q: text = "" } = params;
-  const closedAll = useMemo(
-    () => (showClosed ? (snap.data?.closed ?? []) : []),
-    [showClosed, snap.data],
-  );
+  const closedAll = useMemo(() => (showClosed ? (snap.data?.closed ?? []) : []), [showClosed, snap.data]);
   const closedShown = useMemo(
     () =>
       closedAll
@@ -605,8 +550,7 @@ export function HoldingsView({
   // On a phone there's no room for both: the transactions take the chart's place.
   const txsOnly = useNarrow() && showTxs;
   const openHolding = (snap.data?.holdings ?? []).find(
-    (h) =>
-      h.isin === chartIsin && (!chartAccount || h.account === chartAccount),
+    (h) => h.isin === chartIsin && (!chartAccount || h.account === chartAccount),
   );
   // A closed position's chart: the range counts back from the day it closed.
   const chartClosed = openHolding
@@ -615,9 +559,7 @@ export function HoldingsView({
   const history = useApi<ValuePoint[]>(chartIsin ? "/holdings/history" : null, {
     isin: chartIsin,
     account: chartAccount,
-    from: chartClosed
-      ? rangeBefore(range, chartClosed.closedDate, chartClosed.firstDate)
-      : rangeFrom(range),
+    from: chartClosed ? rangeBefore(range, chartClosed.closedDate, chartClosed.firstDate) : rangeFrom(range),
     to: chartClosed ? chartClosed.closedDate : today(),
   });
   const select = (isin: string, acct?: string) =>
@@ -630,12 +572,9 @@ export function HoldingsView({
     () => setParams({ ...params, chart: undefined, chartAccount: undefined }),
     [params, setParams],
   );
-  const isSelected = (isin: string, acct?: string) =>
-    chartIsin === isin && chartAccount === acct;
-  const chartHolding:
-    Pick<Holding, "isin" | "code" | "name" | "type" | "currency"> | undefined =
-    (snap.data?.holdings ?? []).find((h) => h.isin === chartIsin) ??
-    chartClosed;
+  const isSelected = (isin: string, acct?: string) => chartIsin === isin && chartAccount === acct;
+  const chartHolding: Pick<Holding, "isin" | "code" | "name" | "type" | "currency"> | undefined =
+    (snap.data?.holdings ?? []).find((h) => h.isin === chartIsin) ?? chartClosed;
 
   // A chart opened (e.g. from the URL) on one account of a multi-account instrument: show that row.
   useEffect(() => {
@@ -665,9 +604,7 @@ export function HoldingsView({
         .map(([n]) => n),
       ...closedAll.map((c) => c.account),
     ]);
-    const hasCash =
-      Object.values(accounts).some((a) => a.cash !== 0) ||
-      all.some(isForeignCash);
+    const hasCash = Object.values(accounts).some((a) => a.cash !== 0) || all.some(isForeignCash);
     const positions = [...all.filter((h) => !isForeignCash(h)), ...closedAll];
     const present = new Set(positions.map((h) => assetClassOf(h)));
     if (hasCash) present.add("CASH");
@@ -678,9 +615,7 @@ export function HoldingsView({
         (h) => ({ value: h.type, label: typeLabel(h.type) }),
       );
       return hasCash && (!c || c === "CASH")
-        ? [...types, { value: "CASH", label: typeLabel("CASH") }].sort((a, b) =>
-            a.label.localeCompare(b.label),
-          )
+        ? [...types, { value: "CASH", label: typeLabel("CASH") }].sort((a, b) => a.label.localeCompare(b.label))
         : types;
     };
     return {
@@ -727,17 +662,13 @@ export function HoldingsView({
           closed,
         };
       })
-      .filter(
-        (g) => g.holdings.length > 0 || g.cash !== null || g.closed.length > 0,
-      );
+      .filter((g) => g.holdings.length > 0 || g.cash !== null || g.closed.length > 0);
   }, [options.account, accounts, all, account, cls, type, text, closedShown]);
 
   // By instrument: the same filtered holdings, regrouped; cash becomes one group with a row per account.
   const instrumentGroups = useMemo((): InstrumentGroup[] => {
     const byIsin = new Map<string, Holding[]>();
-    for (const g of groups)
-      for (const h of g.holdings)
-        byIsin.set(h.isin, [...(byIsin.get(h.isin) ?? []), h]);
+    for (const g of groups) for (const h of g.holdings) byIsin.set(h.isin, [...(byIsin.get(h.isin) ?? []), h]);
     return [...byIsin.entries()]
       .map(([isin, hs]) => ({
         isin,
@@ -748,12 +679,8 @@ export function HoldingsView({
       .sort((a, b) => byCode(a.first, b.first));
   }, [groups]);
   // Foreign cash goes after the PLN cash.
-  const instrumentRows = instrumentGroups.filter(
-    (g) => !isForeignCash(g.first),
-  );
-  const foreignCashGroups = instrumentGroups.filter((g) =>
-    isForeignCash(g.first),
-  );
+  const instrumentRows = instrumentGroups.filter((g) => !isForeignCash(g.first));
+  const foreignCashGroups = instrumentGroups.filter((g) => isForeignCash(g.first));
   const cashRows = groups.filter((g) => g.cash !== null);
   const cashSums = sums(
     [],
@@ -781,9 +708,7 @@ export function HoldingsView({
           cash.reduce((n, g) => n + g.cash!, 0),
         ),
       };
-    }).filter(
-      (g) => g.holdings.length > 0 || g.cash.length > 0 || g.closed.length > 0,
-    );
+    }).filter((g) => g.holdings.length > 0 || g.cash.length > 0 || g.closed.length > 0);
   }, [groups, closedShown]);
 
   const groupCount = byInstrument
@@ -807,11 +732,7 @@ export function HoldingsView({
           data-testid={`instrument-${g.first.code}`}
           data-account={only.account}
           onClick={() => select(g.isin, only.account)}
-          title={
-            isForeignCash(only)
-              ? FOREIGN_CASH_TITLE
-              : "Show its value over time"
-          }
+          title={isForeignCash(only) ? FOREIGN_CASH_TITLE : "Show its value over time"}
         >
           <td className="left instrument">{label}</td>
           <td className="left">{only.account}</td>
@@ -820,10 +741,7 @@ export function HoldingsView({
           <td>
             <AccruedCell h={only} />
           </td>
-          <SumCells
-            s={g.sums}
-            xirr={xirrOf(g.holdings)}
-          />
+          <SumCells s={g.sums} xirr={xirrOf(g.holdings)} />
         </tr>
       );
     return (
@@ -853,10 +771,7 @@ export function HoldingsView({
           <td>
             <AccruedCell h={g.first} />
           </td>
-          <SumCells
-            s={g.sums}
-            xirr={xirrOf(g.holdings)}
-          />
+          <SumCells s={g.sums} xirr={xirrOf(g.holdings)} />
         </tr>
         {open &&
           g.holdings.map((h) => (
@@ -885,16 +800,9 @@ export function HoldingsView({
           <td className="left" colSpan={5}>
             <ClassDot cls={g.cls} />
             {CLASS_LABELS[g.cls]}{" "}
-            <span className="muted">
-              ·{" "}
-              {g.holdings.length +
-                g.cash.reduce((n, c) => n + c.cashLines.length, 0)}
-            </span>
+            <span className="muted">· {g.holdings.length + g.cash.reduce((n, c) => n + c.cashLines.length, 0)}</span>
           </td>
-          <SumCells
-            s={g.sums}
-            xirr={xirrOf(positions)}
-          />
+          <SumCells s={g.sums} xirr={xirrOf(positions)} />
         </tr>
         {positions.map((h) => (
           <HoldingRow
@@ -933,11 +841,7 @@ export function HoldingsView({
           />
         ))}
         {g.closed.length > 0 && (
-          <ClosedHeader
-            closed={g.closed}
-            testId={`closed-class-${g.cls}`}
-            xirr={xirrOf([], g.closed)}
-          />
+          <ClosedHeader closed={g.closed} testId={`closed-class-${g.cls}`} xirr={xirrOf([], g.closed)} />
         )}
         {g.closed.map((c) => (
           <ClosedRow
@@ -956,141 +860,138 @@ export function HoldingsView({
 
   const shownCount = groups.reduce((n, g) => n + g.holdings.length, 0);
   const total = groups.reduce((s, g) => add(s, g.sums), sums([]));
-  const set = (key: string) => (value: string) =>
-    setParams({ ...params, [key]: value || undefined });
+  const set = (key: string) => (value: string) => setParams({ ...params, [key]: value || undefined });
   const [toolbar, stickyStyle] = useStickyToolbar();
 
   return (
     <NewestPrice.Provider value={newestPrice}>
-    <HoldSellVerdicts.Provider value={verdicts}>
-    <div style={stickyStyle}>
-      <header className="view-header with-switch">
-        <h2 className="view-title">Holdings</h2>
-        {/* Group by: next to the title, as Catalyst's Bonds / Issuers (one control split in three: the chosen part filled). */}
-        {/* biome-ignore lint/a11y/useSemanticElements: a segmented control; a <fieldset> would bring its own box and legend */}
-        <span className="segmented view-switch" data-testid="group-by" role="group" aria-label="Group by" title="Group by">
-          {(["account", "class", "instrument"] as const).map((g) => {
-            const active = g === (params["group"] ?? "account");
-            return (
-              <button key={g} type="button" className={active ? "active" : ""} aria-pressed={active} title={`Group by ${GROUP_LABELS[g].toLowerCase()}`} onClick={() => setParams({ ...params, group: g === "account" ? undefined : g })}>
-                {GROUP_LABELS[g]}
-              </button>
-            );
-          })}
-        </span>
-        <span className="view-meta">
-          <span className="muted" data-testid="holdings-date">
-            {snap.data ? (
-              <>
-                <span className="wide-only">Valuation </span>as of{" "}
-                <span className="nowrap">{snap.data.date}</span>
-              </>
-            ) : snap.loading ? (
-              "Loading…"
-            ) : (
-              ""
-            )}
-          </span>
-          <RefreshPrices />
-        </span>
-      </header>
-      {snap.error && <p className="error">{snap.error}</p>}
+      <HoldSellVerdicts.Provider value={verdicts}>
+        <div style={stickyStyle}>
+          <header className="view-header with-switch">
+            <h2 className="view-title">Holdings</h2>
+            {/* Group by: next to the title, as Catalyst's Bonds / Issuers (one control split in three: the chosen part filled). */}
+            {/* biome-ignore lint/a11y/useSemanticElements: a segmented control; a <fieldset> would bring its own box and legend */}
+            <span
+              className="segmented view-switch"
+              data-testid="group-by"
+              role="group"
+              aria-label="Group by"
+              title="Group by"
+            >
+              {(["account", "class", "instrument"] as const).map((g) => {
+                const active = g === (params["group"] ?? "account");
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    className={active ? "active" : ""}
+                    aria-pressed={active}
+                    title={`Group by ${GROUP_LABELS[g].toLowerCase()}`}
+                    onClick={() => setParams({ ...params, group: g === "account" ? undefined : g })}
+                  >
+                    {GROUP_LABELS[g]}
+                  </button>
+                );
+              })}
+            </span>
+            <span className="view-meta">
+              <span className="muted" data-testid="holdings-date">
+                {snap.data ? (
+                  <>
+                    <span className="wide-only">Valuation </span>as of <span className="nowrap">{snap.data.date}</span>
+                  </>
+                ) : snap.loading ? (
+                  "Loading…"
+                ) : (
+                  ""
+                )}
+              </span>
+              <RefreshPrices />
+            </span>
+          </header>
+          {snap.error && <p className="error">{snap.error}</p>}
 
-      <div className="sticky-toolbar" ref={toolbar} data-testid="holdings-toolbar">
-      <FilterBar
-        compact
-        activeCount={[account, cls, type].filter(Boolean).length + (showClosed ? 1 : 0)}
-        search={
-          <FilterText
-            label="Instrument"
-            value={text}
-            onChange={set("q")}
-            testId="filter-text"
-          />
-        }
-        active={!!(account || cls || type || text)}
-        onReset={() =>
-          setParams({ group: params["group"], chart: chartIsin, chartAccount })
-        }
-        after={
-          <FilterToggle
-            label="Show closed"
-            checked={showClosed}
-            onChange={setShowClosed}
-            testId="show-closed"
-            title="Also the positions sold, redeemed or written off, with their realised gain"
-          />
-        }
-        summary={
-          snap.loading
-            ? "Loading…"
-            : `${shownCount} of ${all.length} holdings${showClosed ? ` + ${closedShown.length} closed` : ""}`
-        }
-      >
-        <FilterSelect
-          label="Account"
-          value={account}
-          options={options.account}
-          onChange={set("account")}
-          testId="filter-account"
-          width="13rem"
-        />
-        <FilterSelect
-          label="Asset class"
-          value={cls}
-          options={options.cls}
-          // A type outside the new class would show nothing: it's dropped.
-          onChange={(c) =>
-            setParams({
-              ...params,
-              class: c || undefined,
-              type: options.typesFor(c).some((o) => o.value === type)
-                ? type || undefined
-                : undefined,
-            })
-          }
-          testId="filter-class"
-          width="8rem"
-        />
-        <FilterSelect
-          label="Asset type"
-          value={type}
-          options={typeOptions}
-          onChange={set("type")}
-          testId="filter-type"
-        />
-      </FilterBar>
-      </div>
+          <div className="sticky-toolbar" ref={toolbar} data-testid="holdings-toolbar">
+            <FilterBar
+              compact
+              activeCount={[account, cls, type].filter(Boolean).length + (showClosed ? 1 : 0)}
+              search={<FilterText label="Instrument" value={text} onChange={set("q")} testId="filter-text" />}
+              active={!!(account || cls || type || text)}
+              onReset={() => setParams({ group: params["group"], chart: chartIsin, chartAccount })}
+              after={
+                <FilterToggle
+                  label="Show closed"
+                  checked={showClosed}
+                  onChange={setShowClosed}
+                  testId="show-closed"
+                  title="Also the positions sold, redeemed or written off, with their realised gain"
+                />
+              }
+              summary={
+                snap.loading
+                  ? "Loading…"
+                  : `${shownCount} of ${all.length} holdings${showClosed ? ` + ${closedShown.length} closed` : ""}`
+              }
+            >
+              <FilterSelect
+                label="Account"
+                value={account}
+                options={options.account}
+                onChange={set("account")}
+                testId="filter-account"
+                width="13rem"
+              />
+              <FilterSelect
+                label="Asset class"
+                value={cls}
+                options={options.cls}
+                // A type outside the new class would show nothing: it's dropped.
+                onChange={(c) =>
+                  setParams({
+                    ...params,
+                    class: c || undefined,
+                    type: options.typesFor(c).some((o) => o.value === type) ? type || undefined : undefined,
+                  })
+                }
+                testId="filter-class"
+                width="8rem"
+              />
+              <FilterSelect
+                label="Asset type"
+                value={type}
+                options={typeOptions}
+                onChange={set("type")}
+                testId="filter-type"
+              />
+            </FilterBar>
+          </div>
 
-      <StickyTable
-        testId="holdings-by-account"
-        // By class the heading says it: no strips on the rows.
-        className={`static holdings${byClass ? "" : " class-strips"}`}
-        head={
-            <tr>
-              <th className="left">Instrument ▲</th>
-              <th className="left">
-                {byInstrument || byClass ? "Account" : "Asset type"}
-              </th>
-              <th>Qty</th>
-              <th title="Bonds: % of nominal; others in their currency">
-                Price
-              </th>
-              <th>Accrued</th>
-              <th>Value</th>
-              <th>Cost</th>
-              <th>Gain</th>
-              <th>Gain %</th>
-              <th title={XIRR_TITLE}>XIRR</th>
-              <th>Coupons</th>
-            </tr>
-        }
-      >
-          <tbody>
-            {!snap.data && snap.loading && <SkeletonRows rows={10} cols={11} />}
-            {byInstrument && instrumentRows.map(renderInstrument)}
-            {byInstrument && cashRows.length === 1 && (
-              cashRows[0]!.cashLines.map((line) => (
+          <StickyTable
+            testId="holdings-by-account"
+            // By class the heading says it: no strips on the rows.
+            className={`static holdings${byClass ? "" : " class-strips"}`}
+            head={
+              <tr>
+                <th className="left">Instrument ▲</th>
+                <th className="left">{byInstrument || byClass ? "Account" : "Asset type"}</th>
+                <th>Qty</th>
+                <th title="Bonds: % of nominal; others in their currency">Price</th>
+                <th>Accrued</th>
+                <th>Value</th>
+                <th>Cost</th>
+                <th>Gain</th>
+                <th>Gain %</th>
+                <th title={XIRR_TITLE}>XIRR</th>
+                <th>Coupons</th>
+              </tr>
+            }
+          >
+            <tbody>
+              {!snap.data && snap.loading && <SkeletonRows rows={10} cols={11} />}
+              {byInstrument && instrumentRows.map(renderInstrument)}
+              {byInstrument &&
+                cashRows.length === 1 &&
+                cashRows[0]!.cashLines.map((line) => (
                   <CashRow
                     key={line.currency ?? "PLN"}
                     account={cashRows[0]!.name}
@@ -1098,80 +999,91 @@ export function HoldingsView({
                     label={<strong>Cash</strong>}
                     second={cashRows[0]!.name}
                   />
-                ))
-            )}
-            {byInstrument && cashRows.length > 1 && (
-              <Fragment key="cash">
-                <tr data-testid="instrument-cash">
-                  <td className="left">
-                    <strong>Cash</strong>
-                  </td>
-                  <td className="left">
-                    <ExpandToggle
-                      open={expanded.has("cash")}
-                      count={cashRows.length}
-                      onToggle={() => toggle("cash")}
-                      testId="expand-cash"
+                ))}
+              {byInstrument && cashRows.length > 1 && (
+                <Fragment key="cash">
+                  <tr data-testid="instrument-cash">
+                    <td className="left">
+                      <strong>Cash</strong>
+                    </td>
+                    <td className="left">
+                      <ExpandToggle
+                        open={expanded.has("cash")}
+                        count={cashRows.length}
+                        onToggle={() => toggle("cash")}
+                        testId="expand-cash"
+                      />
+                    </td>
+                    <td colSpan={3}></td>
+                    <td>{fmtPln(cashSums.value)}</td>
+                    <td colSpan={5}></td>
+                  </tr>
+                  {expanded.has("cash") &&
+                    cashRows.flatMap((g) =>
+                      g.cashLines.map((line) => (
+                        <CashRow
+                          key={`${g.name}/${line.currency ?? "PLN"}`}
+                          account={g.name}
+                          line={line}
+                          label=""
+                          second={<span className="sub">└ {g.name}</span>}
+                        />
+                      )),
+                    )}
+                </Fragment>
+              )}
+              {byInstrument && foreignCashGroups.map(renderInstrument)}
+              {byInstrument && closedShown.length > 0 && (
+                <>
+                  <ClosedHeader closed={closedShown} testId="closed-instruments" xirr={xirrOf([], closedShown)} />
+                  {closedShown.map((c) => (
+                    <ClosedRow
+                      key={`${c.account}/${c.isin}`}
+                      c={c}
+                      second={c.account}
+                      indent={false}
+                      selected={isSelected(c.isin, c.account)}
+                      onSelect={() => select(c.isin, c.account)}
+                      xirr={xirrOf([], [c])}
                     />
-                  </td>
-                  <td colSpan={3}></td>
-                  <td>{fmtPln(cashSums.value)}</td>
-                  <td colSpan={5}></td>
-                </tr>
-                {expanded.has("cash") &&
-                  cashRows.flatMap((g) =>
-                    g.cashLines.map((line) => (
+                  ))}
+                </>
+              )}
+              {byClass && classGroups.map(renderClass)}
+              {!byInstrument &&
+                !byClass &&
+                groups.map((g) => (
+                  <Fragment key={g.name}>
+                    <tr className="group account-group" data-testid={`account-${g.name}`}>
+                      <td className="left" colSpan={5}>
+                        {g.name} <span className="muted">· {g.holdings.length}</span>
+                        <ClassMix holdings={g.holdings} cash={g.cash ?? 0} largest={largestAccount} />
+                      </td>
+                      <SumCells s={g.sums} xirr={xirrOf(g.holdings)} />
+                    </tr>
+                    {g.holdings
+                      .filter((h) => !isForeignCash(h))
+                      .map((h) => (
+                        <HoldingRow
+                          key={`${g.name}/${h.isin}`}
+                          h={h}
+                          account={g.name}
+                          detail
+                          selected={isSelected(h.isin, g.name)}
+                          onSelect={() => select(h.isin, g.name)}
+                          label={labelOf(h)}
+                          xirr={xirrOf([h])}
+                        />
+                      ))}
+                    {g.cashLines.map((line) => (
                       <CashRow
-                        key={`${g.name}/${line.currency ?? "PLN"}`}
+                        key={line.currency ?? "PLN"}
                         account={g.name}
                         line={line}
-                        label=""
-                        second={<span className="sub">└ {g.name}</span>}
+                        label={<strong>Cash</strong>}
                       />
-                    )),
-                  )}
-              </Fragment>
-            )}
-            {byInstrument && foreignCashGroups.map(renderInstrument)}
-            {byInstrument && closedShown.length > 0 && (
-              <>
-                <ClosedHeader
-                  closed={closedShown}
-                  testId="closed-instruments"
-                  xirr={xirrOf([], closedShown)}
-                />
-                {closedShown.map((c) => (
-                  <ClosedRow
-                    key={`${c.account}/${c.isin}`}
-                    c={c}
-                    second={c.account}
-                    indent={false}
-                    selected={isSelected(c.isin, c.account)}
-                    onSelect={() => select(c.isin, c.account)}
-                    xirr={xirrOf([], [c])}
-                  />
-                ))}
-              </>
-            )}
-            {byClass && classGroups.map(renderClass)}
-            {!byInstrument &&
-              !byClass &&
-              groups.map((g) => (
-                <Fragment key={g.name}>
-                  <tr
-                    className="group account-group"
-                    data-testid={`account-${g.name}`}
-                  >
-                    <td className="left" colSpan={5}>
-                      {g.name}{" "}
-                      <span className="muted">· {g.holdings.length}</span>
-                      <ClassMix holdings={g.holdings} cash={g.cash ?? 0} largest={largestAccount} />
-                    </td>
-                    <SumCells s={g.sums} xirr={xirrOf(g.holdings)} />
-                  </tr>
-                  {g.holdings
-                    .filter((h) => !isForeignCash(h))
-                    .map((h) => (
+                    ))}
+                    {g.holdings.filter(isForeignCash).map((h) => (
                       <HoldingRow
                         key={`${g.name}/${h.isin}`}
                         h={h}
@@ -1180,148 +1092,107 @@ export function HoldingsView({
                         selected={isSelected(h.isin, g.name)}
                         onSelect={() => select(h.isin, g.name)}
                         label={labelOf(h)}
-                        xirr={xirrOf([h])}
                       />
                     ))}
-                  {g.cashLines.map((line) => (
-                    <CashRow
-                      key={line.currency ?? "PLN"}
-                      account={g.name}
-                      line={line}
-                      label={<strong>Cash</strong>}
-                    />
-                  ))}
-                  {g.holdings.filter(isForeignCash).map((h) => (
-                    <HoldingRow
-                      key={`${g.name}/${h.isin}`}
-                      h={h}
-                      account={g.name}
-                      detail
-                      selected={isSelected(h.isin, g.name)}
-                      onSelect={() => select(h.isin, g.name)}
-                      label={labelOf(h)}
-                    />
-                  ))}
-                  {g.closed.length > 0 && (
-                    <ClosedHeader
-                      closed={g.closed}
-                      testId={`closed-${g.name}`}
-                      xirr={xirrOf([], g.closed)}
-                    />
-                  )}
-                  {g.closed.map((c) => (
-                    <ClosedRow
-                      key={`closed/${c.isin}`}
-                      c={c}
-                      second={typeLabel(c.type)}
-                      indent
-                      selected={isSelected(c.isin, g.name)}
-                      onSelect={() => select(c.isin, g.name)}
-                      xirr={xirrOf([], [c])}
-                    />
-                  ))}
-                </Fragment>
-              ))}
-            {groupCount > 1 && (
-              <tr className="total" data-testid="holdings-total">
-                <td className="left" colSpan={5}>
-                  Total
-                </td>
-                <SumCells
-                  s={total}
-                  xirr={xirrOf(groups.flatMap((g) => g.holdings))}
-                />
-              </tr>
-            )}
-            {!snap.loading && groups.length === 0 && (
-              <tr>
-                <td className="left muted" colSpan={11}>
-                  {all.length === 0
-                    ? "No open positions. Import transactions to get started (see data/README.md)."
-                    : "No holdings match the filters."}
-                </td>
-              </tr>
-            )}
-          </tbody>
-      </StickyTable>
-      {/* Room below the list so its last rows can scroll above the docked chart. */}
-      {chartIsin && <div style={{ height: panelHeight }} aria-hidden />}
-      {chartIsin && (
-        <ChartPanel
-          actions={
-            <>
-              {/* On a phone with the transactions open there's no chart: no range either. */}
-              {!txsOnly && (
-                <RangePicker
-                  value={range}
-                  onChange={setRange}
-                  busy={history.loading}
-                  testId="holding-range"
-                />
+                    {g.closed.length > 0 && (
+                      <ClosedHeader closed={g.closed} testId={`closed-${g.name}`} xirr={xirrOf([], g.closed)} />
+                    )}
+                    {g.closed.map((c) => (
+                      <ClosedRow
+                        key={`closed/${c.isin}`}
+                        c={c}
+                        second={typeLabel(c.type)}
+                        indent
+                        selected={isSelected(c.isin, g.name)}
+                        onSelect={() => select(c.isin, g.name)}
+                        xirr={xirrOf([], [c])}
+                      />
+                    ))}
+                  </Fragment>
+                ))}
+              {groupCount > 1 && (
+                <tr className="total" data-testid="holdings-total">
+                  <td className="left" colSpan={5}>
+                    Total
+                  </td>
+                  <SumCells s={total} xirr={xirrOf(groups.flatMap((g) => g.holdings))} />
+                </tr>
               )}
-              <span className="chart-panel-actions-end">
-                <TransactionsButton
-                  open={showTxs}
-                  onToggle={() => setShowTxs(!showTxs)}
-                  count={
-                    positionTxs.loading ? undefined : positionTxs.rows.length
-                  }
-                />
-                <InstrumentSettingsButton isin={chartIsin} from="holdings" />
-              </span>
-            </>
-          }
-          onClose={closeChart}
-          onHeight={setPanelHeight}
-          title={
-            <>
-              {chartHolding?.code ?? chartIsin}{" "}
-              <span className="muted" style={{ fontWeight: 400 }}>
-                {chartHolding && chartHolding.name !== chartHolding.code
-                  ? chartHolding.name
-                  : ""}{" "}
-                · {chartAccount ?? "all accounts"} · value and cost
-                {chartClosed &&
-                  ` · held ${chartClosed.firstDate} – ${chartClosed.closedDate}`}
-              </span>
-            </>
-          }
-        >
-          <div className="chart-with-side">
-            {!txsOnly && (
-              <div
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  minHeight: 0,
-                }}
-              >
-                {history.error ? (
-                  <p className="error">{history.error}</p>
-                ) : (
-                  <ValueChart
-                    testId="holding-chart"
-                    data={history.data ?? []}
-                    loading={history.loading}
-                  />
+              {!snap.loading && groups.length === 0 && (
+                <tr>
+                  <td className="left muted" colSpan={11}>
+                    {all.length === 0
+                      ? "No open positions. Import transactions to get started (see data/README.md)."
+                      : "No holdings match the filters."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </StickyTable>
+          {/* Room below the list so its last rows can scroll above the docked chart. */}
+          {chartIsin && <div style={{ height: panelHeight }} aria-hidden />}
+          {chartIsin && (
+            <ChartPanel
+              actions={
+                <>
+                  {/* On a phone with the transactions open there's no chart: no range either. */}
+                  {!txsOnly && (
+                    <RangePicker value={range} onChange={setRange} busy={history.loading} testId="holding-range" />
+                  )}
+                  <span className="chart-panel-actions-end">
+                    <TransactionsButton
+                      open={showTxs}
+                      onToggle={() => setShowTxs(!showTxs)}
+                      count={positionTxs.loading ? undefined : positionTxs.rows.length}
+                    />
+                    <InstrumentSettingsButton isin={chartIsin} from="holdings" />
+                  </span>
+                </>
+              }
+              onClose={closeChart}
+              onHeight={setPanelHeight}
+              title={
+                <>
+                  {chartHolding?.code ?? chartIsin}{" "}
+                  <span className="muted" style={{ fontWeight: 400 }}>
+                    {chartHolding && chartHolding.name !== chartHolding.code ? chartHolding.name : ""} ·{" "}
+                    {chartAccount ?? "all accounts"} · value and cost
+                    {chartClosed && ` · held ${chartClosed.firstDate} – ${chartClosed.closedDate}`}
+                  </span>
+                </>
+              }
+            >
+              <div className="chart-with-side">
+                {!txsOnly && (
+                  <div
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      minHeight: 0,
+                    }}
+                  >
+                    {history.error ? (
+                      <p className="error">{history.error}</p>
+                    ) : (
+                      <ValueChart testId="holding-chart" data={history.data ?? []} loading={history.loading} />
+                    )}
+                  </div>
+                )}
+                {showTxs && (
+                  <div className="chart-side">
+                    <PositionTransactions
+                      rows={positionTxs.rows}
+                      loading={positionTxs.loading}
+                      error={positionTxs.error}
+                      showAccount={!chartAccount}
+                    />
+                  </div>
                 )}
               </div>
-            )}
-            {showTxs && (
-              <div className="chart-side">
-                <PositionTransactions
-                  rows={positionTxs.rows}
-                  loading={positionTxs.loading}
-                  error={positionTxs.error}
-                  showAccount={!chartAccount}
-                />
-              </div>
-            )}
-          </div>
-        </ChartPanel>
-      )}
-    </div>
-    </HoldSellVerdicts.Provider>
+            </ChartPanel>
+          )}
+        </div>
+      </HoldSellVerdicts.Provider>
     </NewestPrice.Provider>
   );
 }

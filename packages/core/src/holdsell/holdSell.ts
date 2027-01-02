@@ -9,12 +9,12 @@
 
 import { z } from "zod";
 import { couponOf } from "../bonds/accrued.ts";
-import { INTEREST_TAX, isTaxFreeAccount, type InterestPeriod } from "../bonds/couponPeriods.ts";
+import { INTEREST_TAX, type InterestPeriod, isTaxFreeAccount } from "../bonds/couponPeriods.ts";
 import { indexRatioAt, type ReferenceIndex } from "../bonds/izIndex.ts";
-import { grosz, lotSeries, publishedRatePeriods, valueRetailBond, type RetailRatePeriod } from "../bonds/retail.ts";
+import { grosz, lotSeries, publishedRatePeriods, type RetailRatePeriod, valueRetailBond } from "../bonds/retail.ts";
 import type { BondTerms } from "../bonds/terms.ts";
-import { irr, netOfTax, periodFlows, yearlyCouponFlows, yearsBetween, type BondFlow } from "../bonds/yield.ts";
-import { addDays, daysBetween, shiftMonth, type IsoDate } from "../dates.ts";
+import { type BondFlow, irr, netOfTax, periodFlows, yearlyCouponFlows, yearsBetween } from "../bonds/yield.ts";
+import { addDays, daysBetween, type IsoDate, shiftMonth } from "../dates.ts";
 import type { HoldingSnapshot, InstrumentItem, TransactionItem } from "../db/items.ts";
 import type { RetailKind, RetailTerms } from "../mf/retailRates.ts";
 import { settlementDate } from "../settlement.ts";
@@ -40,7 +40,12 @@ export interface HoldSellAssumptions {
   maxBond?: number;
 }
 
-export const DEFAULT_ASSUMPTIONS: HoldSellAssumptions = { cpi: 0.025, wibor: 0.045, nbpRate: 0.04, alternative: "retail" };
+export const DEFAULT_ASSUMPTIONS: HoldSellAssumptions = {
+  cpi: 0.025,
+  wibor: 0.045,
+  nbpRate: 0.04,
+  alternative: "retail",
+};
 
 const rateField = z.number().min(-0.05).max(0.5);
 /** The assumptions as sent by the app (PUT /hold-sell/assumptions). */
@@ -160,21 +165,43 @@ export function offerSeriesCode(kind: RetailKind, months: number, month: string)
  * COI 0,70 → 2, EDO 2 → 3). TOS, EDO, ROS and ROD never take more than the interest earned; ROR, DOR and COI only in
  * their first interest period.
  */
-export function earlyRedemptionFee(kind: RetailKind, saleStart: IsoDate, interest: number, firstPeriod: boolean): number {
+export function earlyRedemptionFee(
+  kind: RetailKind,
+  saleStart: IsoDate,
+  interest: number,
+  firstPeriod: boolean,
+): number {
   const raised = saleStart >= "2024-09-01";
-  const fee: Record<RetailKind, number> = { ROR: 0.5, DOR: 0.7, TOS: raised ? 1 : 0.7, COI: raised ? 2 : 0.7, EDO: raised ? 3 : 2, ROS: raised ? 1 : 0.7, ROD: raised ? 3 : 2 };
+  const fee: Record<RetailKind, number> = {
+    ROR: 0.5,
+    DOR: 0.7,
+    TOS: raised ? 1 : 0.7,
+    COI: raised ? 2 : 0.7,
+    EDO: raised ? 3 : 2,
+    ROS: raised ? 1 : 0.7,
+    ROD: raised ? 3 : 2,
+  };
   const capped = kind === "TOS" || kind === "EDO" || kind === "ROS" || kind === "ROD" || firstPeriod;
   return capped ? Math.min(fee[kind], Math.max(0, interest)) : fee[kind];
 }
 
 /** A series' periods with the published rates, and an assumed rate for those not published yet. */
-function projectedPeriods(terms: RetailTerms, valueDate: IsoDate, a: HoldSellAssumptions): { periods: RetailRatePeriod[]; projected: Set<RetailRatePeriod> } {
+function projectedPeriods(
+  terms: RetailTerms,
+  valueDate: IsoDate,
+  a: HoldSellAssumptions,
+): { periods: RetailRatePeriod[]; projected: Set<RetailRatePeriod> } {
   const series = lotSeries(terms, valueDate);
   const projected = new Set<RetailRatePeriod>();
   const periods = publishedRatePeriods(series, terms.rates).map((p) => {
     if (p.basis !== "unknown") return p;
     const margin = terms.margin ?? 0;
-    const rate = terms.kind === "ROR" || terms.kind === "DOR" ? a.nbpRate + margin : terms.margin === undefined ? (terms.rates[0] ?? p.rate) : Math.max(a.cpi, 0) + margin;
+    const rate =
+      terms.kind === "ROR" || terms.kind === "DOR"
+        ? a.nbpRate + margin
+        : terms.margin === undefined
+          ? (terms.rates[0] ?? p.rate)
+          : Math.max(a.cpi, 0) + margin;
     const q = { ...p, rate };
     projected.add(q);
     return q;
@@ -189,7 +216,13 @@ interface PerBond {
 }
 
 /** One retail bond bought on `valueDate`: what it still pays from `today`, and what redeeming it today brings. */
-function retailBond(terms: RetailTerms, valueDate: IsoDate, today: IsoDate, a: HoldSellAssumptions, redeemOn?: IsoDate): PerBond {
+function retailBond(
+  terms: RetailTerms,
+  valueDate: IsoDate,
+  today: IsoDate,
+  a: HoldSellAssumptions,
+  redeemOn?: IsoDate,
+): PerBond {
   const series = lotSeries(terms, valueDate);
   const { periods, projected } = projectedPeriods(terms, valueDate, a);
   const months = series.periodMonths ?? 12;
@@ -197,12 +230,24 @@ function retailBond(terms: RetailTerms, valueDate: IsoDate, today: IsoDate, a: H
   const end = redeemOn && redeemOn < series.maturity ? redeemOn : series.maturity;
   if (series.capitalises) {
     const v = valueRetailBond(series, periods, end);
-    flows.push({ date: end, kind: "redemption", perBond: v.value, taxBase: v.value - 100, projected: periods.some((p) => projected.has(p) && p.start < end) });
+    flows.push({
+      date: end,
+      kind: "redemption",
+      perBond: v.value,
+      taxBase: v.value - 100,
+      projected: periods.some((p) => projected.has(p) && p.start < end),
+    });
   } else {
     for (const p of periods) {
       if (p.end <= today || p.end > end) continue;
       const interest = grosz(100 * p.rate * (months / 12));
-      flows.push({ date: p.end, kind: "interest", perBond: interest, taxBase: interest, ...(projected.has(p) ? { projected: true } : {}) });
+      flows.push({
+        date: p.end,
+        kind: "interest",
+        perBond: interest,
+        taxBase: interest,
+        ...(projected.has(p) ? { projected: true } : {}),
+      });
     }
     if (end < series.maturity) {
       const v = valueRetailBond(series, periods, end);
@@ -217,23 +262,41 @@ function retailBond(terms: RetailTerms, valueDate: IsoDate, today: IsoDate, a: H
   const fee = earlyRedemptionFee(terms.kind, terms.saleStart, interestNow, firstPeriod);
   if (end < series.maturity) {
     const at = valueRetailBond(series, periods, end);
-    const feeThen = earlyRedemptionFee(terms.kind, terms.saleStart, at.value - 100, periods[0] ? end < periods[0].end : true);
+    const feeThen = earlyRedemptionFee(
+      terms.kind,
+      terms.saleStart,
+      at.value - 100,
+      periods[0] ? end < periods[0].end : true,
+    );
     const last = flows.at(-1)!;
     last.perBond -= feeThen;
     if (series.capitalises) last.taxBase -= feeThen;
     else flows.at(-2)!.taxBase = Math.max(0, flows.at(-2)!.taxBase - feeThen);
   }
-  return { flows, sell: { value: sell.value, fee, taxBase: Math.max(0, interestNow - fee) }, maturity: series.maturity };
+  return {
+    flows,
+    sell: { value: sell.value, fee, taxBase: Math.max(0, interestNow - fee) },
+    maturity: series.maturity,
+  };
 }
 
 /**
  * The annual after-tax yield of the alternative over `years` (from today): one bond of the series bought today, held
  * to its maturity (then the same again) or redeemed early at the horizon, with its fee.
  */
-export function retailOfferYield(terms: RetailTerms, today: IsoDate, horizon: IsoDate, taxFree: boolean, a: HoldSellAssumptions): number {
+export function retailOfferYield(
+  terms: RetailTerms,
+  today: IsoDate,
+  horizon: IsoDate,
+  taxFree: boolean,
+  a: HoldSellAssumptions,
+): number {
   const b = retailBond(terms, today, today, a, horizon);
   const tax = taxFree ? 0 : INTEREST_TAX;
-  const flows = b.flows.map((f) => ({ t: yearsBetween(today, f.date), amount: f.perBond - Math.max(0, f.taxBase) * tax }));
+  const flows = b.flows.map((f) => ({
+    t: yearsBetween(today, f.date),
+    amount: f.perBond - Math.max(0, f.taxBase) * tax,
+  }));
   return irr(100, flows);
 }
 
@@ -254,9 +317,18 @@ export function extendReferenceIndex(index: ReferenceIndex, to: IsoDate, cpi: nu
   return out;
 }
 
-function listedBond(terms: BondTerms, today: IsoDate, index: ReferenceIndex, a: HoldSellAssumptions, settle: IsoDate = settlementDate(today)): { flows: PerBond["flows"]; maturity: IsoDate } | string {
+function listedBond(
+  terms: BondTerms,
+  today: IsoDate,
+  index: ReferenceIndex,
+  a: HoldSellAssumptions,
+  settle: IsoDate = settlementDate(today),
+): { flows: PerBond["flows"]; maturity: IsoDate } | string {
   const known = [...index.keys()].sort().at(-1);
-  const ext = terms.couponType === "INDEXED" ? extendReferenceIndex(index, shiftMonth(terms.maturity.slice(0, 7), 3) + "-01", a.cpi) : index;
+  const ext =
+    terms.couponType === "INDEXED"
+      ? extendReferenceIndex(index, shiftMonth(terms.maturity.slice(0, 7), 3) + "-01", a.cpi)
+      : index;
   const flows: PerBond["flows"] = [];
   for (const p of terms.periods) {
     if (p.end <= settle) continue;
@@ -264,14 +336,26 @@ function listedBond(terms: BondTerms, today: IsoDate, index: ReferenceIndex, a: 
     if (c.problem) return `no coupon for the period from ${p.start} (${c.problem})`;
     // IZ: the index of a period's end rests on CPI 2–3 months before it; past the last published month it's assumed.
     const projected = terms.couponType === "INDEXED" && !!known && shiftMonth(p.end.slice(0, 7), -2) > known;
-    flows.push({ date: p.paymentDate, kind: "coupon", perBond: c.accruedInterest, taxBase: c.accruedInterest, ...(projected ? { projected } : {}) });
+    flows.push({
+      date: p.paymentDate,
+      kind: "coupon",
+      perBond: c.accruedInterest,
+      taxBase: c.accruedInterest,
+      ...(projected ? { projected } : {}),
+    });
   }
   let nominal = terms.nominal;
   if (terms.couponType === "INDEXED" && terms.baseRef !== undefined) {
     const ratio = indexRatioAt(ext, terms.baseRef, terms.maturity);
     if (ratio !== undefined) nominal = Math.max(terms.nominal, round(terms.nominal * ratio));
   }
-  flows.push({ date: terms.maturity, kind: "redemption", perBond: nominal, taxBase: 0, ...(terms.couponType === "INDEXED" ? { projected: true } : {}) });
+  flows.push({
+    date: terms.maturity,
+    kind: "redemption",
+    perBond: nominal,
+    taxBase: 0,
+    ...(terms.couponType === "INDEXED" ? { projected: true } : {}),
+  });
   return { flows, maturity: terms.maturity };
 }
 
@@ -281,20 +365,36 @@ export function wiborMargin(name: string): number | undefined {
   return m ? Number(m[1]!.replace(",", ".")) / 100 : undefined;
 }
 
-function corporateBond(inst: InstrumentItem, periods: InterestPeriod[], today: IsoDate, a: HoldSellAssumptions, settle: IsoDate = settlementDate(today)): { flows: PerBond["flows"]; maturity: IsoDate; floating: boolean } | string {
+function corporateBond(
+  inst: InstrumentItem,
+  periods: InterestPeriod[],
+  today: IsoDate,
+  a: HoldSellAssumptions,
+  settle: IsoDate = settlementDate(today),
+): { flows: PerBond["flows"]; maturity: IsoDate; floating: boolean } | string {
   if (!inst.nominal) return "no nominal";
   const margin = wiborMargin(inst.name);
-  const lastRate = [...periods].sort((x, y) => x.start.localeCompare(y.start)).reverse().find((p) => p.rate !== undefined)?.rate;
-  const projected = periodFlows(inst.nominal, periods, settle, () => (margin !== undefined ? a.wibor + margin : lastRate));
+  const lastRate = [...periods]
+    .sort((x, y) => x.start.localeCompare(y.start))
+    .reverse()
+    .find((p) => p.rate !== undefined)?.rate;
+  const projected = periodFlows(inst.nominal, periods, settle, () =>
+    margin !== undefined ? a.wibor + margin : lastRate,
+  );
   return typeof projected === "string" ? projected : { ...projected, floating: margin !== undefined };
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** An IBKR bond's coupon and maturity from its name ("DE Govt 0.0 Nov15'27"), or the maturity from its price path. */
-export function ibkrTerms(inst: Pick<InstrumentItem, "name" | "pricePath">): { coupon: number; maturity: IsoDate } | undefined {
+export function ibkrTerms(
+  inst: Pick<InstrumentItem, "name" | "pricePath">,
+): { coupon: number; maturity: IsoDate } | undefined {
   const m = /(\d+(?:\.\d+)?)\s+([A-Z][a-z]{2})(\d{1,2})'(\d{2})/.exec(inst.name);
-  const fromName = m && MONTHS.includes(m[2]!) ? `20${m[4]}-${String(MONTHS.indexOf(m[2]!) + 1).padStart(2, "0")}-${m[3]!.padStart(2, "0")}` : undefined;
+  const fromName =
+    m && MONTHS.includes(m[2]!)
+      ? `20${m[4]}-${String(MONTHS.indexOf(m[2]!) + 1).padStart(2, "0")}-${m[3]!.padStart(2, "0")}`
+      : undefined;
   const fromPath = inst.pricePath?.filter((p) => p.price === 100).at(-1)?.date;
   const maturity = fromName ?? fromPath;
   return maturity ? { coupon: m ? Number(m[1]) / 100 : 0, maturity } : undefined;
@@ -312,7 +412,11 @@ function ibkrBond(inst: InstrumentItem, today: IsoDate): { flows: PerBond["flows
  * just ended and whose payment is still due (a sale today wouldn't bring them, the holder gets them). Retail bonds: of
  * a lot earning interest from `valueDate`. In the bond's currency; the reason instead when it can't be projected.
  */
-export function heldBondFlows(inst: InstrumentItem, input: Pick<HoldSellInput, "today" | "couponPeriods" | "referenceIndex" | "assumptions">, valueDate?: IsoDate): BondFlow[] | string {
+export function heldBondFlows(
+  inst: InstrumentItem,
+  input: Pick<HoldSellInput, "today" | "couponPeriods" | "referenceIndex" | "assumptions">,
+  valueDate?: IsoDate,
+): BondFlow[] | string {
   const { today, assumptions: a } = input;
   const settle = addDays(today, -UNPAID_COUPON_DAYS);
   const per =
@@ -335,9 +439,21 @@ const UNPAID_COUPON_DAYS = 45;
 // --- the comparison -------------------------------------------------------------------------------------
 
 /** An account's commission on bond trades: the median fee / amount of its bond trades with a fee, else the default. */
-export function commissionRate(transactions: TransactionItem[], account: string, bondIsins: ReadonlySet<string>): number {
+export function commissionRate(
+  transactions: TransactionItem[],
+  account: string,
+  bondIsins: ReadonlySet<string>,
+): number {
   const rates = transactions
-    .filter((t) => t.account === account && (t.type === "BUY" || t.type === "SELL") && t.isin && bondIsins.has(t.isin) && t.fee && t.amount)
+    .filter(
+      (t) =>
+        t.account === account &&
+        (t.type === "BUY" || t.type === "SELL") &&
+        t.isin &&
+        bondIsins.has(t.isin) &&
+        t.fee &&
+        t.amount,
+    )
     .map((t) => t.fee! / Math.abs(t.amount))
     .sort((a, b) => a - b);
   return rates.length ? Math.round(rates[Math.floor(rates.length / 2)]! * 1e5) / 1e5 : DEFAULT_COMMISSION;
@@ -351,7 +467,10 @@ export const RETAIL_OFFER_LOOKBACK_MONTHS = 12;
  * Ministry file when this month's isn't there yet (the monthly job brings it a few days into the month; an older file,
  * such as the tests' fixture, keeps its last month's series), at most a year back. `getSeries`: a series' terms by code.
  */
-export async function retailOffers(day: IsoDate, getSeries: (code: string) => Promise<RetailTerms | undefined>): Promise<RetailTerms[]> {
+export async function retailOffers(
+  day: IsoDate,
+  getSeries: (code: string) => Promise<RetailTerms | undefined>,
+): Promise<RetailTerms[]> {
   const month = day.slice(0, 7);
   const found = await Promise.all(
     RETAIL_OFFER_TERMS.map(async ({ kind, months }) => {
@@ -374,7 +493,9 @@ export function nbpRateFromOffers(offers: RetailTerms[]): number | undefined {
 
 /** The retail series on offer with the term nearest to `years`. */
 export function nearestOffer(offers: RetailTerms[], years: number): RetailTerms | undefined {
-  return [...offers].sort((a, b) => Math.abs(a.termMonths / 12 - years) - Math.abs(b.termMonths / 12 - years) || a.termMonths - b.termMonths)[0];
+  return [...offers].sort(
+    (a, b) => Math.abs(a.termMonths / 12 - years) - Math.abs(b.termMonths / 12 - years) || a.termMonths - b.termMonths,
+  )[0];
 }
 
 /** Every bond position: kept to maturity vs sold today, with the flows and the assumptions behind the result. */
@@ -430,9 +551,20 @@ export function holdOrSell(input: HoldSellInput): { rows: HoldSellRow[]; skipped
         taxNow += b.sell.taxBase * tax * lot.quantity;
       }
       flows = [...byDate.values()].sort((x, y) => x.date.localeCompare(y.date) || (x.kind === "redemption" ? 1 : -1));
-      sellNow = { value: round(value), commission: 0, fee: round(fee), tax: round(taxNow), net: round(value - fee - taxNow) };
+      sellNow = {
+        value: round(value),
+        commission: 0,
+        fee: round(fee),
+        tax: round(taxNow),
+        net: round(value - fee - taxNow),
+      };
       notes.push("sold = redeemed early at the Ministry: nominal + interest − its fee");
-      if (flows.some((f) => f.projected)) notes.push(inst.retail.kind === "ROR" || inst.retail.kind === "DOR" ? `later rates: NBP rate ${pct(a.nbpRate)} + margin` : `later rates: CPI ${pct(a.cpi)} + margin`);
+      if (flows.some((f) => f.projected))
+        notes.push(
+          inst.retail.kind === "ROR" || inst.retail.kind === "DOR"
+            ? `later rates: NBP rate ${pct(a.nbpRate)} + margin`
+            : `later rates: CPI ${pct(a.cpi)} + margin`,
+        );
     } else {
       const per =
         h.type === "BOND_LISTED" && inst.terms
@@ -453,18 +585,32 @@ export function holdOrSell(input: HoldSellInput): { rows: HoldSellRow[]; skipped
       // IBKR bonds in their currency: at today's rate throughout.
       const fx = h.type === "BOND_IBKR" ? (h.fx?.rate ?? 1) : 1;
       maturity = per.maturity;
-      flows = per.flows.map((f) => ({ date: f.date, kind: f.kind, amount: round(f.perBond * h.quantity * fx), tax: round(f.taxBase * h.quantity * fx * tax), ...(f.projected ? { projected: true } : {}) }));
+      flows = per.flows.map((f) => ({
+        date: f.date,
+        kind: f.kind,
+        amount: round(f.perBond * h.quantity * fx),
+        tax: round(f.taxBase * h.quantity * fx * tax),
+        ...(f.projected ? { projected: true } : {}),
+      }));
       // The gain over cost is taxed at maturity (the redemption) when kept, today when sold.
       const redemption = flows.at(-1)!;
       redemption.tax = round(Math.max(0, redemption.amount - h.cost) * tax);
       const c = round(h.value * commission);
       const taxNow = round(Math.max(0, h.value - c - h.cost) * tax);
       sellNow = { value: h.value, commission: c, fee: 0, tax: taxNow, net: round(h.value - c - taxNow) };
-      notes.push(`sale: ${pct(commission)} commission${a.commission === undefined ? " (the account's, from its trades)" : ""}`);
-      if (h.type === "BOND_LISTED" && inst.terms?.couponType === "INDEXED") notes.push(`IZ indexation at CPI ${pct(a.cpi)} from the last published month`);
-      if ("floating" in per && per.floating && flows.some((f) => f.projected)) notes.push(`coupons not set yet: WIBOR ${pct(a.wibor)} + margin`);
-      else if (flows.some((f) => f.projected) && h.type === "BOND_CORPORATE") notes.push("coupons not set yet: the last known rate");
-      if (h.type === "BOND_IBKR") notes.push(`in ${h.currency} at today's rate (${h.fx?.rate ?? "?"}); against an alternative in PLN the exchange rate's moves aren't counted`);
+      notes.push(
+        `sale: ${pct(commission)} commission${a.commission === undefined ? " (the account's, from its trades)" : ""}`,
+      );
+      if (h.type === "BOND_LISTED" && inst.terms?.couponType === "INDEXED")
+        notes.push(`IZ indexation at CPI ${pct(a.cpi)} from the last published month`);
+      if ("floating" in per && per.floating && flows.some((f) => f.projected))
+        notes.push(`coupons not set yet: WIBOR ${pct(a.wibor)} + margin`);
+      else if (flows.some((f) => f.projected) && h.type === "BOND_CORPORATE")
+        notes.push("coupons not set yet: the last known rate");
+      if (h.type === "BOND_IBKR")
+        notes.push(
+          `in ${h.currency} at today's rate (${h.fx?.rate ?? "?"}); against an alternative in PLN the exchange rate's moves aren't counted`,
+        );
     }
     if (maturity <= today || flows.length === 0) {
       skip("matured");
@@ -477,11 +623,18 @@ export function holdOrSell(input: HoldSellInput): { rows: HoldSellRow[]; skipped
     let alternative: Alternative;
     if (a.alternative === "rate" || input.offers.length === 0) {
       const r = (a.altRate ?? a.nbpRate) * (1 - tax);
-      alternative = { label: `${pct(a.altRate ?? a.nbpRate)} a year${taxFree ? "" : " before tax"}`, yield: round(r, 6) };
+      alternative = {
+        label: `${pct(a.altRate ?? a.nbpRate)} a year${taxFree ? "" : " before tax"}`,
+        yield: round(r, 6),
+      };
       if (a.alternative === "retail") notes.push("no retail bond on offer found: the rate instead");
     } else {
       const offer = nearestOffer(input.offers, years)!;
-      alternative = { label: `${offer.series} (retail, ${offer.termMonths >= 12 ? `${offer.termMonths / 12} y` : `${offer.termMonths} m`})`, series: offer.series, yield: retailOfferYield(offer, today, maturity, taxFree, a) };
+      alternative = {
+        label: `${offer.series} (retail, ${offer.termMonths >= 12 ? `${offer.termMonths / 12} y` : `${offer.termMonths} m`})`,
+        series: offer.series,
+        yield: retailOfferYield(offer, today, maturity, taxFree, a),
+      };
     }
 
     const net = flows.map((f) => ({ t: yearsBetween(today, f.date), amount: f.amount - f.tax }));
@@ -567,8 +720,10 @@ export function buyMore(input: HoldSellInput & { portfolioValue?: number }): Buy
   const rows: BuyMoreRow[] = [];
   const bondIsins = new Set([...input.instruments.values()].filter((i) => BOND_TYPES.has(i.type)).map((i) => i.isin));
   const valueByIsin = new Map<string, number>();
-  for (const h of input.holdings) if (h.value !== null) valueByIsin.set(h.isin, (valueByIsin.get(h.isin) ?? 0) + h.value);
-  const weightOf = (isin: string) => (input.portfolioValue ? round((valueByIsin.get(isin) ?? 0) / input.portfolioValue, 4) : null);
+  for (const h of input.holdings)
+    if (h.value !== null) valueByIsin.set(h.isin, (valueByIsin.get(h.isin) ?? 0) + h.value);
+  const weightOf = (isin: string) =>
+    input.portfolioValue ? round((valueByIsin.get(isin) ?? 0) / input.portfolioValue, 4) : null;
   const real = (y: number) => round((1 + y) / (1 + a.cpi) - 1, 6);
   // Retail: one row per account and kind (buying more = the series on offer), weighed with all series of that kind.
   const retailKindOf = (isin: string) => input.instruments.get(isin)?.retail?.kind;
@@ -585,7 +740,15 @@ export function buyMore(input: HoldSellInput & { portfolioValue?: number }): Buy
     if (!inst) continue;
     const taxFree = isTaxFreeAccount(h.account);
     const tax = taxFree ? 0 : INTEREST_TAX;
-    const base = { account: h.account, isin: h.isin, code: h.code, name: h.name, type: h.type, taxFree, weight: weightOf(h.isin) };
+    const base = {
+      account: h.account,
+      isin: h.isin,
+      code: h.code,
+      name: h.name,
+      type: h.type,
+      taxFree,
+      weight: weightOf(h.isin),
+    };
 
     if (h.type === "BOND_RETAIL") {
       const kind = inst.retail?.kind;
@@ -595,7 +758,13 @@ export function buyMore(input: HoldSellInput & { portfolioValue?: number }): Buy
       const months = offer.termMonths;
       const maturity = lotSeries(offer, today).maturity;
       const netYield = retailOfferYield(offer, today, maturity, taxFree, a);
-      const flows = retailBond(offer, today, today, a).flows.map((f) => ({ date: f.date, kind: f.kind, amount: round(f.perBond), tax: round(Math.max(0, f.taxBase) * tax), ...(f.projected ? { projected: true } : {}) }));
+      const flows = retailBond(offer, today, today, a).flows.map((f) => ({
+        date: f.date,
+        kind: f.kind,
+        amount: round(f.perBond),
+        tax: round(Math.max(0, f.taxBase) * tax),
+        ...(f.projected ? { projected: true } : {}),
+      }));
       rows.push({
         ...base,
         code: offer.series,
@@ -612,7 +781,10 @@ export function buyMore(input: HoldSellInput & { portfolioValue?: number }): Buy
         alternative: null,
         spread: null,
         duration: null,
-        notes: [`the series on offer now (${months >= 12 ? `${months / 12} y` : `${months} m`}), 100 zł a bond, held to maturity`, offer.margin !== undefined ? `later rates: CPI ${pct(a.cpi)} + margin` : "fixed rate"],
+        notes: [
+          `the series on offer now (${months >= 12 ? `${months / 12} y` : `${months} m`}), 100 zł a bond, held to maturity`,
+          offer.margin !== undefined ? `later rates: CPI ${pct(a.cpi)} + margin` : "fixed rate",
+        ],
       });
       continue;
     }
@@ -634,35 +806,87 @@ export function buyMore(input: HoldSellInput & { portfolioValue?: number }): Buy
     const accrued = (h.accruedInterest ?? 0) / (h.type === "BOND_IBKR" ? fx : 1);
     const c = perBond * commission;
     const cost = perBond + c;
-    const flows = per.flows.map((f) => ({ t: yearsBetween(today, f.date), date: f.date, kind: f.kind, projected: !!f.projected, gross: f.perBond, net: netOfTax(f, cost, tax) }));
-    const grossYield = irr(cost, flows.map((f) => ({ t: f.t, amount: f.gross })));
-    const netYield = irr(cost, flows.map((f) => ({ t: f.t, amount: f.net })));
+    const flows = per.flows.map((f) => ({
+      t: yearsBetween(today, f.date),
+      date: f.date,
+      kind: f.kind,
+      projected: !!f.projected,
+      gross: f.perBond,
+      net: netOfTax(f, cost, tax),
+    }));
+    const grossYield = irr(
+      cost,
+      flows.map((f) => ({ t: f.t, amount: f.gross })),
+    );
+    const netYield = irr(
+      cost,
+      flows.map((f) => ({ t: f.t, amount: f.net })),
+    );
     const years = yearsBetween(today, per.maturity);
     const offer = nearestOffer(input.offers, years);
     const alternative: Alternative | null = offer
-      ? { label: `${offer.series} (retail, ${offer.termMonths >= 12 ? `${offer.termMonths / 12} y` : `${offer.termMonths} m`})`, series: offer.series, yield: retailOfferYield(offer, today, per.maturity, taxFree, a) }
+      ? {
+          label: `${offer.series} (retail, ${offer.termMonths >= 12 ? `${offer.termMonths / 12} y` : `${offer.termMonths} m`})`,
+          series: offer.series,
+          yield: retailOfferYield(offer, today, per.maturity, taxFree, a),
+        }
       : null;
     const floating = "floating" in per && per.floating;
-    const fixed = (h.type === "BOND_LISTED" && inst.terms?.couponType === "FIXED") || (h.type === "BOND_CORPORATE" && !floating) || h.type === "BOND_IBKR";
-    notes.push(`at the last price${h.priceDate ? ` (${h.priceDate})` : ""} + accrued interest; the ask can be higher, above all on Catalyst`);
-    notes.push(`purchase: ${pct(commission)} commission${a.commission === undefined ? " (the account's, from its trades)" : ""}`);
-    notes.push(taxFree ? "no tax (IKE/IKZE)" : "tax 19% on coupons (the first in full: the accrued interest paid counts only as cost) and on the gain over the price paid");
-    if (h.type === "BOND_LISTED" && inst.terms?.couponType === "INDEXED") notes.push(`IZ indexation at CPI ${pct(a.cpi)}: the real yield is the steadier figure`);
-    if (floating) notes.push(`coupons not set yet: WIBOR ${pct(a.wibor)} + margin; the margin over WIBOR is the steadier figure`);
-    if (h.type === "BOND_CORPORATE") notes.push("a corporate bond's yield is what's promised; the spread is the pay for the issuer's risk");
+    const fixed =
+      (h.type === "BOND_LISTED" && inst.terms?.couponType === "FIXED") ||
+      (h.type === "BOND_CORPORATE" && !floating) ||
+      h.type === "BOND_IBKR";
+    notes.push(
+      `at the last price${h.priceDate ? ` (${h.priceDate})` : ""} + accrued interest; the ask can be higher, above all on Catalyst`,
+    );
+    notes.push(
+      `purchase: ${pct(commission)} commission${a.commission === undefined ? " (the account's, from its trades)" : ""}`,
+    );
+    notes.push(
+      taxFree
+        ? "no tax (IKE/IKZE)"
+        : "tax 19% on coupons (the first in full: the accrued interest paid counts only as cost) and on the gain over the price paid",
+    );
+    if (h.type === "BOND_LISTED" && inst.terms?.couponType === "INDEXED")
+      notes.push(`IZ indexation at CPI ${pct(a.cpi)}: the real yield is the steadier figure`);
+    if (floating)
+      notes.push(`coupons not set yet: WIBOR ${pct(a.wibor)} + margin; the margin over WIBOR is the steadier figure`);
+    if (h.type === "BOND_CORPORATE")
+      notes.push("a corporate bond's yield is what's promised; the spread is the pay for the issuer's risk");
     if (h.type === "BOND_IBKR") notes.push(`in ${h.currency}: the exchange rate's moves aren't counted`);
     rows.push({
       ...base,
       maturity: per.maturity,
       years: round(years, 2),
-      price: { perBond: round(perBond, 4), accrued: round(accrued, 4), commission: round(c, 4), date: h.priceDate, currency: h.type === "BOND_IBKR" ? h.currency : "PLN" },
-      flows: flows.map((f) => ({ date: f.date, kind: f.kind, amount: round(f.gross), tax: round(f.gross - f.net), ...(f.projected ? { projected: true } : {}) })),
+      price: {
+        perBond: round(perBond, 4),
+        accrued: round(accrued, 4),
+        commission: round(c, 4),
+        date: h.priceDate,
+        currency: h.type === "BOND_IBKR" ? h.currency : "PLN",
+      },
+      flows: flows.map((f) => ({
+        date: f.date,
+        kind: f.kind,
+        amount: round(f.gross),
+        tax: round(f.gross - f.net),
+        ...(f.projected ? { projected: true } : {}),
+      })),
       grossYield,
       netYield,
       realYield: real(netYield),
       alternative,
       spread: alternative ? round(netYield - alternative.yield, 6) : null,
-      duration: fixed ? round(modifiedDuration(cost, flows.map((f) => ({ t: f.t, amount: f.gross })), grossYield), 2) : null,
+      duration: fixed
+        ? round(
+            modifiedDuration(
+              cost,
+              flows.map((f) => ({ t: f.t, amount: f.gross })),
+              grossYield,
+            ),
+            2,
+          )
+        : null,
       notes,
     });
   }
@@ -705,18 +929,42 @@ export interface ReviewRow {
  * "matures soon" under three months left. Within 0,2% a year of the alternative counts as neither side. Sells first,
  * then buys, then holds.
  */
-export function buyHoldOrSell(input: HoldSellInput & { portfolioValue?: number }): { rows: ReviewRow[]; skipped: HoldSellSkipped[] } {
+export function buyHoldOrSell(input: HoldSellInput & { portfolioValue?: number }): {
+  rows: ReviewRow[];
+  skipped: HoldSellSkipped[];
+} {
   const { rows: held, skipped } = holdOrSell(input);
   const bought = buyMore(input);
   const rows = held.map((h): ReviewRow => {
     const kind = h.type === "BOND_RETAIL" ? input.instruments.get(h.isin)?.retail?.kind : undefined;
-    const b = kind ? (bought.find((r) => r.type === "BOND_RETAIL" && r.account === h.account && r.offerSeries?.startsWith(kind)) ?? null) : (bought.find((r) => r.account === h.account && r.isin === h.isin) ?? null);
+    const b = kind
+      ? (bought.find((r) => r.type === "BOND_RETAIL" && r.account === h.account && r.offerSeries?.startsWith(kind)) ??
+        null)
+      : (bought.find((r) => r.account === h.account && r.isin === h.isin) ?? null);
     const alt = h.alternative.yield;
     const boughtSpread = b && !kind ? round(b.netYield - alt, 6) : null;
     const days = daysBetween(input.today, h.maturity);
     const decision: Decision =
-      days < MATURES_SOON_DAYS ? "MATURES" : h.yieldIfHeld < alt - EVEN_BAND ? "SELL" : boughtSpread !== null && boughtSpread > EVEN_BAND ? "BUY" : "HOLD";
-    return { account: h.account, isin: h.isin, code: h.code, name: h.name, type: h.type, maturity: h.maturity, years: h.years, held: h, bought: b, boughtSpread, decision };
+      days < MATURES_SOON_DAYS
+        ? "MATURES"
+        : h.yieldIfHeld < alt - EVEN_BAND
+          ? "SELL"
+          : boughtSpread !== null && boughtSpread > EVEN_BAND
+            ? "BUY"
+            : "HOLD";
+    return {
+      account: h.account,
+      isin: h.isin,
+      code: h.code,
+      name: h.name,
+      type: h.type,
+      maturity: h.maturity,
+      years: h.years,
+      held: h,
+      bought: b,
+      boughtSpread,
+      decision,
+    };
   });
   return { rows: sortReview(rows), skipped };
 }

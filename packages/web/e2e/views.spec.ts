@@ -56,13 +56,17 @@ test.describe("cached data", () => {
     // missing), so the test means the same everywhere.
     await page.addStyleTag({ content: "* { font-family: 'DejaVu Sans', 'Liberation Mono', monospace !important; }" });
     // Values as long as a real portfolio's: none overflows its card.
-    const overflowing = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>(".card .value")]
-        .map((v) => {
-          v.textContent = "1 562 317,43 zł";
-          return v.scrollWidth > v.clientWidth + 1 || v.getBoundingClientRect().right > v.closest(".card")!.getBoundingClientRect().right;
-        })
-        .filter(Boolean).length,
+    const overflowing = await page.evaluate(
+      () =>
+        [...document.querySelectorAll<HTMLElement>(".card .value")]
+          .map((v) => {
+            v.textContent = "1 562 317,43 zł";
+            return (
+              v.scrollWidth > v.clientWidth + 1 ||
+              v.getBoundingClientRect().right > v.closest(".card")!.getBoundingClientRect().right
+            );
+          })
+          .filter(Boolean).length,
     );
     expect(overflowing).toBe(0);
     // The menu's last link and the footer fit without scrolling.
@@ -70,7 +74,9 @@ test.describe("cached data", () => {
     expect(status!.y + status!.height).toBeLessThanOrEqual(657);
   });
 
-  test("the menu frame has no Reload: 'Update prices' in the view header is the one refresh button", async ({ page }) => {
+  test("the menu frame has no Reload: 'Update prices' in the view header is the one refresh button", async ({
+    page,
+  }) => {
     await page.goto("/");
     await expect(page.getByTestId("refresh-prices")).toHaveText("Update prices");
     await expect(page.getByRole("button", { name: "Reload" })).toHaveCount(0);
@@ -93,13 +99,17 @@ test.describe("transactions view", () => {
     await page.goto("/#/transactions");
     const rows = page.getByTestId("transaction-row");
     await expect(rows).toHaveCount(30);
-    const list = await rows.evaluateAll((trs) => trs.map((tr) => ({ date: tr.querySelector("td")!.textContent, band: tr.className.match(/band-(a|b)/)?.[1] })));
+    const list = await rows.evaluateAll((trs) =>
+      trs.map((tr) => ({ date: tr.querySelector("td")!.textContent, band: tr.className.match(/band-(a|b)/)?.[1] })),
+    );
     expect(list[0]!.band).toBe("a");
     for (let i = 1; i < list.length; i++) {
       const same = list[i]!.date === list[i - 1]!.date;
       expect(list[i]!.band === list[i - 1]!.band, `${list[i]!.date} after ${list[i - 1]!.date}`).toBe(same);
     }
-    const colors = await rows.evaluateAll((trs) => trs.slice(0, 2).map((tr) => getComputedStyle(tr.querySelector("td")!).backgroundColor));
+    const colors = await rows.evaluateAll((trs) =>
+      trs.slice(0, 2).map((tr) => getComputedStyle(tr.querySelector("td")!).backgroundColor),
+    );
     expect(colors[0]).not.toBe(colors[1]); // different dates (2026-09-30, 2026-06-01): visibly different
   });
 
@@ -128,7 +138,12 @@ test.describe("transactions view", () => {
     expect(Math.abs(search.y + search.height / 2 - (toggle.y + toggle.height / 2))).toBeLessThan(3);
     await expect(page.getByTestId("filter-account")).toHaveCount(0);
     await page.getByTestId("filters-toggle").click();
-    const [acc, txType, type, instr] = [await box("filter-account"), await box("filter-tx-type"), await box("filter-type"), await box("filter-instrument")];
+    const [acc, txType, type, instr] = [
+      await box("filter-account"),
+      await box("filter-tx-type"),
+      await box("filter-type"),
+      await box("filter-instrument"),
+    ];
     expect(Math.abs(acc.y - txType.y)).toBeLessThan(2);
     expect(type.y).toBeGreaterThan(acc.y + acc.height);
     expect(instr.y).toBeGreaterThan(type.y + type.height - 1);
@@ -146,7 +161,9 @@ test.describe("transactions view", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
     // Scrolled: the filters stay under the top bar; month rows in the list too.
-    await expect(page.getByTestId("transactions-list").getByTestId("month-row").first()).toHaveText(/^September 2026\s*1$/);
+    await expect(page.getByTestId("transactions-list").getByTestId("month-row").first()).toHaveText(
+      /^September 2026\s*1$/,
+    );
     await page.evaluate(() => window.scrollTo(0, 1500));
     const bar = (await page.locator(".sidebar").boundingBox())!;
     const tools = (await box("tx-toolbar"))!;
@@ -158,9 +175,19 @@ test.describe("transactions view", () => {
     // Made up: 450 deposits, a day apart, in two accounts.
     const long = Array.from({ length: 450 }, (_, i) => {
       const d = new Date(Date.UTC(2020, 0, 1) + (449 - i) * 864e5).toISOString().slice(0, 10);
-      return { id: `long-${i}`, date: d, account: i % 2 ? "long-a" : "long-b", type: "DEPOSIT", amount: 100 + i, currency: "PLN", source: "e2e" };
+      return {
+        id: `long-${i}`,
+        date: d,
+        account: i % 2 ? "long-a" : "long-b",
+        type: "DEPOSIT",
+        amount: 100 + i,
+        currency: "PLN",
+        source: "e2e",
+      };
     });
-    await page.route("**/transactions", (route) => (route.request().method() === "GET" ? route.fulfill({ json: long }) : route.continue()));
+    await page.route("**/transactions", (route) =>
+      route.request().method() === "GET" ? route.fulfill({ json: long }) : route.continue(),
+    );
     await page.goto("/#/transactions");
     const rows = page.getByTestId("transaction-row");
     await expect(rows).toHaveCount(200);
@@ -184,7 +211,11 @@ test.describe("transactions view", () => {
     const rows = page.getByTestId("transaction-row");
     await expect(rows).toHaveCount(30);
     // Account first, the search last.
-    expect(await page.locator(".filters select, .filters input").evaluateAll((ss) => ss.map((s) => s.getAttribute("data-testid")))).toEqual(["filter-account", "filter-tx-type", "filter-instrument", "filter-type", "filter-text"]);
+    expect(
+      await page
+        .locator(".filters select, .filters input")
+        .evaluateAll((ss) => ss.map((s) => s.getAttribute("data-testid"))),
+    ).toEqual(["filter-account", "filter-tx-type", "filter-instrument", "filter-type", "filter-text"]);
 
     await page.getByTestId("filter-instrument").selectOption({ label: "DS0432" });
     await expect(rows).toHaveCount(4); // broker: buy + 2 coupons, ike: buy
@@ -207,7 +238,9 @@ test.describe("transactions view", () => {
     await expect(exchange.getByTestId("tx-amount-cell")).toHaveText(/^-4\s?300,00\s*zł\s*→\s*1\s?000,00 EUR$/);
   });
 
-  test("filters by transaction type and free text (instrument, ISIN, account, type, note), kept in the URL", async ({ page }) => {
+  test("filters by transaction type and free text (instrument, ISIN, account, type, note), kept in the URL", async ({
+    page,
+  }) => {
     await page.goto("/#/transactions");
     const rows = page.getByTestId("transaction-row");
     await expect(rows).toHaveCount(30);
@@ -230,7 +263,9 @@ test.describe("transactions view", () => {
     await expect(page.getByTestId("transactions-table")).toContainText("No transactions match the filters.");
   });
 
-  test("a row per month; the filters and the header stay at the top while scrolling; tinted rows keep their divider", async ({ page }) => {
+  test("a row per month; the filters and the header stay at the top while scrolling; tinted rows keep their divider", async ({
+    page,
+  }) => {
     await page.goto("/#/transactions");
     const rows = page.getByTestId("transaction-row");
     await expect(rows).toHaveCount(30);
@@ -239,12 +274,17 @@ test.describe("transactions view", () => {
     await expect(months.first()).toHaveText(/^September 2026\s*· 1$/);
     await expect(months.nth(2)).toHaveText(/^May 2026\s*· 3$/);
     // The month row comes right before its first transaction.
-    const kinds = await page.locator("[data-testid=transactions-table] tbody tr").evaluateAll((trs) => trs.slice(0, 4).map((tr) => tr.getAttribute("data-testid")));
+    const kinds = await page
+      .locator("[data-testid=transactions-table] tbody tr")
+      .evaluateAll((trs) => trs.slice(0, 4).map((tr) => tr.getAttribute("data-testid")));
     expect(kinds).toEqual(["month-row", "transaction-row", "month-row", "transaction-row"]);
 
     // A divider between rows of one date on the tint: not the colour of the tint itself.
     const band = page.locator("tr.band-b[data-testid=transaction-row] td").first();
-    const [line, fill] = await band.evaluate((td) => [getComputedStyle(td).borderBottomColor, getComputedStyle(td).backgroundColor]);
+    const [line, fill] = await band.evaluate((td) => [
+      getComputedStyle(td).borderBottomColor,
+      getComputedStyle(td).backgroundColor,
+    ]);
     expect(line).not.toBe(fill);
 
     // Scrolled down: the filters at the top edge, the header right under them.
@@ -257,7 +297,9 @@ test.describe("transactions view", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
   });
 
-  test("a wide screen gets a wider list; a narrower one drops the least needed columns, then becomes a list, instead of scrolling sideways", async ({ page }) => {
+  test("a wide screen gets a wider list; a narrower one drops the least needed columns, then becomes a list, instead of scrolling sideways", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1900, height: 900 });
     await page.goto("/#/transactions");
     await expect(page.getByTestId("transaction-row")).toHaveCount(30);
@@ -266,7 +308,9 @@ test.describe("transactions view", () => {
     // Never wider than its box (it would be cut: the box doesn't scroll, so the header can stick).
     for (const width of [1900, 1440, 1280, 1160]) {
       await page.setViewportSize({ width, height: 900 });
-      const fits = await page.getByTestId("transactions-table").evaluate((t) => t.offsetWidth <= t.parentElement!.clientWidth + 1);
+      const fits = await page
+        .getByTestId("transactions-table")
+        .evaluate((t) => t.offsetWidth <= t.parentElement!.clientWidth + 1);
       expect(fits, `at ${width} px`).toBe(true);
     }
     await page.setViewportSize({ width: 1200, height: 900 });
@@ -317,7 +361,9 @@ test.describe("adding transactions", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("a listed bond's buy suggests the clean value plus accrued interest to settlement, and checks a typed amount", async ({ page }) => {
+  test("a listed bond's buy suggests the clean value plus accrued interest to settlement, and checks a typed amount", async ({
+    page,
+  }) => {
     await page.goto("/#/transactions");
     await expect(page.getByTestId("transaction-row").first()).toBeVisible();
     await page.getByTestId("tx-add").click();
@@ -335,7 +381,9 @@ test.describe("adding transactions", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("the instrument list waits for the account's transactions instead of showing every instrument first", async ({ page }) => {
+  test("the instrument list waits for the account's transactions instead of showing every instrument first", async ({
+    page,
+  }) => {
     // Hold back the transactions (which instruments the account has had) until released.
     let release!: () => void;
     const held = new Promise<void>((r) => {
@@ -361,7 +409,9 @@ test.describe("adding transactions", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("on a phone the instrument is chosen in a sheet: only the account's own, 'Other instrument…' for the rest, a search, Escape closes the sheet only", async ({ page }) => {
+  test("on a phone the instrument is chosen in a sheet: only the account's own, 'Other instrument…' for the rest, a search, Escape closes the sheet only", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/#/transactions");
     await page.getByTestId("tx-add").click();
@@ -382,7 +432,9 @@ test.describe("adding transactions", () => {
     await expect(sheet.locator('[data-isin="PLKRK0000713"]')).toHaveCount(0);
     await expect(sheet.getByTestId("instrument-new")).toBeVisible();
     // Every row is one line of code and one of name, however long the name.
-    const heights = await sheet.getByTestId("instrument-option").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const heights = await sheet
+      .getByTestId("instrument-option")
+      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     expect(new Set(heights).size).toBe(1);
     // Search: code, name or ISIN, accents ignored; within the account's own.
     await page.getByTestId("instrument-search").fill("kru0827");
@@ -408,7 +460,9 @@ test.describe("adding transactions", () => {
     await expect(page.getByTestId("tx-form")).toBeHidden();
   });
 
-  test("tax paid is saved with the transaction: the net as the amount, the tax in the note column, gross and tax again on edit", async ({ page }) => {
+  test("tax paid is saved with the transaction: the net as the amount, the tax in the note column, gross and tax again on edit", async ({
+    page,
+  }) => {
     // Dated far ahead in its own account, as the other saving tests.
     await page.goto("/#/transactions");
     await expect(page.getByTestId("transaction-row").first()).toBeVisible();
@@ -454,7 +508,13 @@ test.describe("adding transactions", () => {
     await page.getByTestId("tx-add-menu").click();
     const menu = page.getByTestId("tx-type-menu");
     await expect(menu).toBeVisible();
-    expect(await menu.getByRole("group").evaluateAll((gs) => gs.map((g) => g.getAttribute("aria-label")))).toEqual(["Trades", "Income", "Cash", "Costs", "Corporate events"]);
+    expect(await menu.getByRole("group").evaluateAll((gs) => gs.map((g) => g.getAttribute("aria-label")))).toEqual([
+      "Trades",
+      "Income",
+      "Cash",
+      "Costs",
+      "Corporate events",
+    ]);
     await expect(menu.getByRole("menuitem")).toHaveCount(13);
     await page.getByTestId("tx-add-type-DIVIDEND").click();
     await expect(menu).toHaveCount(0);
@@ -486,7 +546,9 @@ test.describe("adding transactions", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("on a phone '+' opens a sheet of types; a type opens the form with it chosen, Escape or a tap outside closes it", async ({ page }) => {
+  test("on a phone '+' opens a sheet of types; a type opens the form with it chosen, Escape or a tap outside closes it", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/#/transactions");
     await expect(page.getByTestId("tx-add-menu")).toHaveCount(0);
@@ -508,12 +570,20 @@ test.describe("adding transactions", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("the form groups the types and offers only accounts in use (a closed one when editing its transaction)", async ({ page }) => {
+  test("the form groups the types and offers only accounts in use (a closed one when editing its transaction)", async ({
+    page,
+  }) => {
     await page.goto("/#/transactions");
     await expect(page.getByTestId("transaction-row").first()).toBeVisible();
     await page.getByTestId("tx-add").click();
     const type = page.getByTestId("tx-type");
-    expect(await type.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.getAttribute("label")))).toEqual(["Trades", "Income", "Cash", "Costs", "Corporate events"]);
+    expect(await type.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.getAttribute("label")))).toEqual([
+      "Trades",
+      "Income",
+      "Cash",
+      "Costs",
+      "Corporate events",
+    ]);
     await expect(type.locator("option").first()).toHaveText("Buy");
     await expect(type.locator("option")).toHaveCount(13);
     const account = page.getByTestId("tx-account");
@@ -563,7 +633,8 @@ test.describe("adding transactions", () => {
     await page.getByTestId("tx-amount").fill("250");
     await expect(page.getByTestId("tx-summary")).toContainText("Cash in e2e-test: 250,00 zł");
     // A long note on two lines: the field takes several lines.
-    const note = "E2E test\nA second line, long enough to wrap in the table if it were shown in full: it isn't, only its start.";
+    const note =
+      "E2E test\nA second line, long enough to wrap in the table if it were shown in full: it isn't, only its start.";
     await expect(page.getByTestId("tx-note")).toHaveJSProperty("tagName", "TEXTAREA");
     await page.getByTestId("tx-note").fill(note);
     await page.getByTestId("tx-save").click();
@@ -597,14 +668,18 @@ test.describe("adding transactions", () => {
     await expect(row).toHaveCount(0);
   });
 
-  test("a retail bond buy has 'Interest from': it follows the date until set, and editing the row keeps it", async ({ page }) => {
+  test("a retail bond buy has 'Interest from': it follows the date until set, and editing the row keeps it", async ({
+    page,
+  }) => {
     // Dated far ahead in its own account, as above.
     await page.goto("/#/transactions");
     await expect(page.getByTestId("transaction-row").first()).toBeVisible();
     await page.getByTestId("tx-add").click();
     await page.getByTestId("tx-type").selectOption("BUY");
     await page.getByTestId("tx-account").selectOption("ike"); // has had DS0432 and EDO0935 (the list shows the account's own)
-    await page.getByTestId("tx-instrument").selectOption({ label: "DS0432 · Obligacje skarbowe DS0432 (stałe 1,75 %)" });
+    await page
+      .getByTestId("tx-instrument")
+      .selectOption({ label: "DS0432 · Obligacje skarbowe DS0432 (stałe 1,75 %)" });
     await expect(page.getByTestId("tx-interest-from")).toHaveCount(0); // a listed bond: its coupon periods decide
     await page.getByTestId("tx-instrument").selectOption("PL0000118402"); // EDO0935
     const from = page.getByTestId("tx-interest-from");
@@ -647,13 +722,17 @@ test.describe("adding transactions", () => {
     await expect(row).toHaveCount(0);
   });
 
-  test("suggests a bond buy's amount and finds a new treasury series by code; the server's objections show", async ({ page }) => {
+  test("suggests a bond buy's amount and finds a new treasury series by code; the server's objections show", async ({
+    page,
+  }) => {
     await page.goto("/#/transactions");
     await page.getByTestId("tx-add").click();
     await page.getByTestId("tx-date").fill("2026-11-16"); // accrued interest to the settlement on 18 Nov: 9,92 a bond
     await page.getByTestId("tx-type").selectOption("BUY");
     await page.getByTestId("tx-account").selectOption("ike"); // has had DS0432 and EDO0935 (the list shows the account's own)
-    await page.getByTestId("tx-instrument").selectOption({ label: "DS0432 · Obligacje skarbowe DS0432 (stałe 1,75 %)" });
+    await page
+      .getByTestId("tx-instrument")
+      .selectOption({ label: "DS0432 · Obligacje skarbowe DS0432 (stałe 1,75 %)" });
     await page.getByTestId("tx-quantity").fill("10");
     await page.getByTestId("tx-price").fill("80,5");
     await expect(page.getByTestId("tx-amount")).toHaveValue("8149,2"); // 10 × (80.5% × 1000 + 9.92)
@@ -663,7 +742,9 @@ test.describe("adding transactions", () => {
     await page.getByTestId("tx-instrument").selectOption("__new__");
     await page.getByTestId("tx-new-code").fill("EDO1036");
     await page.getByTestId("tx-lookup").click();
-    await expect(page.getByTestId("tx-new-instrument")).toContainText("Obligacje skarbowe EDO1036 (emerytalne 10-letnie)");
+    await expect(page.getByTestId("tx-new-instrument")).toContainText(
+      "Obligacje skarbowe EDO1036 (emerytalne 10-letnie)",
+    );
     // The series found (not saved yet) prices the buy as a tracked one would: a rollover at 99,90 a bond.
     await expect(page.getByTestId("tx-interest-from")).toBeVisible();
     await page.getByTestId("tx-quantity").fill("243");
@@ -688,7 +769,9 @@ test.describe("adding transactions", () => {
     await page.getByTestId("tx-type").selectOption("SELL");
     await expect(page.getByTestId("tx-interest")).toBeVisible();
     await expect(page.getByTestId("info-redemption")).toBeVisible();
-    await page.getByTestId("tx-instrument").selectOption({ label: "DS0432 · Obligacje skarbowe DS0432 (stałe 1,75 %)" });
+    await page
+      .getByTestId("tx-instrument")
+      .selectOption({ label: "DS0432 · Obligacje skarbowe DS0432 (stałe 1,75 %)" });
     await expect(page.getByTestId("tx-interest")).toHaveCount(0);
 
     // Server-side check: a deposit with nothing in it.
@@ -703,13 +786,17 @@ test.describe("adding transactions", () => {
 });
 
 test.describe("adding transactions in other currencies", () => {
-  test("in an account kept in EUR the form starts in EUR, a trade in its instrument's currency; an exchange shows both sides", async ({ page }) => {
+  test("in an account kept in EUR the form starts in EUR, a trade in its instrument's currency; an exchange shows both sides", async ({
+    page,
+  }) => {
     await page.goto("/#/transactions");
     await expect(page.getByTestId("transaction-row").first()).toBeVisible();
     await page.getByTestId("tx-add").click();
     await page.getByTestId("tx-account").selectOption("eur");
     await page.getByTestId("tx-type").selectOption("BUY");
-    await page.getByTestId("tx-instrument").selectOption({ label: "DE0001102523 · DE Govt 0.0 Nov15'27 (sample holding)" });
+    await page
+      .getByTestId("tx-instrument")
+      .selectOption({ label: "DE0001102523 · DE Govt 0.0 Nov15'27 (sample holding)" });
     await expect(page.getByTestId("tx-currency")).toHaveValue("EUR");
     await expect(page.getByTestId("tx-fx")).toHaveCount(0); // paid in the bond's own currency: no rate
     await page.getByTestId("tx-quantity").fill("2");
@@ -739,8 +826,17 @@ test.describe("holdings view", () => {
     await expect(page.getByTestId("account-ike")).toBeVisible();
     await expect(page.getByTestId("holdings-total")).toBeVisible();
 
-    const groupOrder = await table.locator("tr.group").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
-    expect(groupOrder).toEqual(["account-bonds", "account-broker", "account-eur", "account-foreign", "account-ibkr", "account-ike"]);
+    const groupOrder = await table
+      .locator("tr.group")
+      .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
+    expect(groupOrder).toEqual([
+      "account-bonds",
+      "account-broker",
+      "account-eur",
+      "account-foreign",
+      "account-ibkr",
+      "account-ike",
+    ]);
     // each account ends with its cash
     await expect(table.locator('tr[data-testid="cash-row"][data-account="broker"]')).toContainText("5 420,86");
     const broker = table.locator('tr[data-testid="holding-row"][data-account="broker"]');
@@ -750,11 +846,17 @@ test.describe("holdings view", () => {
     await expect(broker.nth(1).locator("td").nth(4)).toHaveText(/^\d+,\d{2}$/);
     const ike = table.locator('tr[data-testid="holding-row"][data-account="ike"]');
     await expect(ike).toHaveCount(3);
-    expect(await ike.locator("td:first-child strong").allTextContents()).toEqual(["DS0432", "EDO0935", "SAMPLE-APARTMENT"]);
+    expect(await ike.locator("td:first-child strong").allTextContents()).toEqual([
+      "DS0432",
+      "EDO0935",
+      "SAMPLE-APARTMENT",
+    ]);
     await expect(ike.first().locator("td").nth(2)).toHaveText("5");
     await expect(ike.nth(1).locator("td").nth(1)).toHaveText(/^Retail bond/); // and its hold-or-sell badge
     // ibkr: the bond, then the PLN cash, then the foreign cash as cash (amount in EUR, the NBP rate as its price)
-    const ibkr = await table.locator('tr[data-account="ibkr"]').evaluateAll((rows) => rows.map((r) => r.querySelector("td")!.textContent!.trim()));
+    const ibkr = await table
+      .locator('tr[data-account="ibkr"]')
+      .evaluateAll((rows) => rows.map((r) => r.querySelector("td")!.textContent!.trim()));
     expect(ibkr).toEqual(["DE0001102523 DE Govt 0.0 Nov15'27 (sample holding)", "Cash", "Cash EUR"]);
     const eur = table.locator('tr[data-testid="holding-row"][data-isin="ZZWALUTYEUR0"]');
     await expect(eur.locator("td").nth(1)).toHaveText("Cash");
@@ -762,7 +864,11 @@ test.describe("holdings view", () => {
     await expect(eur.locator("td").nth(3)).toHaveText(/^\d,\d{4} PLN$/);
     // eur, an account in several currencies: a cash row per currency, each amount in it and its PLN value
     const eurCash = table.locator('tr[data-testid="cash-row"][data-account="eur"]');
-    expect(await eurCash.evaluateAll((rows) => rows.map((r) => r.getAttribute("data-currency")))).toEqual(["EUR", "PLN", "USD"]); // its own currency first
+    expect(await eurCash.evaluateAll((rows) => rows.map((r) => r.getAttribute("data-currency")))).toEqual([
+      "EUR",
+      "PLN",
+      "USD",
+    ]); // its own currency first
     await expect(eurCash.nth(0).locator("td").nth(0)).toHaveText("Cash EUR");
     await expect(eurCash.nth(0).locator("td").nth(2)).toHaveText("116,75 EUR");
     await expect(eurCash.nth(2).locator("td").nth(2)).toHaveText("23,20 USD");
@@ -777,7 +883,9 @@ test.describe("holdings view", () => {
     await page.goto("/#/holdings");
     const row = page.locator('tr[data-testid="holding-row"][data-account="broker"]').nth(1); // IZ0836, a long name
     await expect(row.locator(".name")).toHaveAttribute("title", /indeksowane inflacją/);
-    const heights = await page.getByTestId("holding-row").evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height));
+    const heights = await page
+      .getByTestId("holding-row")
+      .evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height));
     expect(Math.max(...heights)).toBeLessThan(Math.min(...heights) + 2);
   });
 
@@ -811,7 +919,11 @@ test.describe("holdings view", () => {
     const rows = page.getByTestId("holding-row");
     await expect(rows).toHaveCount(10);
     // in the order of the bar: account, class, type, instrument
-    expect(await page.locator(".filters select, .filters input").evaluateAll((ss) => ss.map((s) => s.getAttribute("data-testid")))).toEqual(["filter-account", "filter-class", "filter-type", "filter-text"]);
+    expect(
+      await page
+        .locator(".filters select, .filters input")
+        .evaluateAll((ss) => ss.map((s) => s.getAttribute("data-testid"))),
+    ).toEqual(["filter-account", "filter-class", "filter-type", "filter-text"]);
     await page.getByTestId("filter-type").selectOption({ label: "ETF" });
     await expect(rows).toHaveCount(1);
     // bonds: no cash, only bond types; the ETF type is dropped
@@ -821,7 +933,13 @@ test.describe("holdings view", () => {
     await expect(rows).toHaveCount(7);
     await expect(page.getByTestId("cash-row")).toHaveCount(0);
     await expect(page.getByTestId("filters-summary")).toHaveText("7 of 10 holdings");
-    expect(await page.getByTestId("filter-type").locator("option").allTextContents()).toEqual(["All", "Corporate bond", "Foreign bond", "Listed bond", "Retail bond"]);
+    expect(await page.getByTestId("filter-type").locator("option").allTextContents()).toEqual([
+      "All",
+      "Corporate bond",
+      "Foreign bond",
+      "Listed bond",
+      "Retail bond",
+    ]);
     await page.getByTestId("filter-class").selectOption({ label: "Shares" });
     await expect(rows).toHaveCount(1);
     // cash: the cash rows and the foreign cash
@@ -834,7 +952,9 @@ test.describe("holdings view", () => {
     await expect(rows).toHaveCount(10);
   });
 
-  test("on a phone: the search and Filters on one line; account and class, then type and Show closed", async ({ page }) => {
+  test("on a phone: the search and Filters on one line; account and class, then type and Show closed", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/#/holdings");
     await expect(page.getByTestId("holding-row")).toHaveCount(10);
@@ -842,7 +962,12 @@ test.describe("holdings view", () => {
     const [search, toggle] = [await box("filter-text"), await box("filters-toggle")];
     expect(Math.abs(search.y + search.height / 2 - (toggle.y + toggle.height / 2))).toBeLessThan(3);
     await page.getByTestId("filters-toggle").click();
-    const [acc, cls, type, closed] = [await box("filter-account"), await box("filter-class"), await box("filter-type"), await box("show-closed")];
+    const [acc, cls, type, closed] = [
+      await box("filter-account"),
+      await box("filter-class"),
+      await box("filter-type"),
+      await box("show-closed"),
+    ];
     expect(Math.abs(acc.y - cls.y)).toBeLessThan(2);
     expect(type.y).toBeGreaterThan(acc.y + acc.height);
     expect(Math.abs(type.y + type.height / 2 - (closed.y + closed.height / 2))).toBeLessThan(3);
@@ -857,7 +982,9 @@ test.describe("holdings view", () => {
 });
 
 test.describe("free-text filter", () => {
-  test("holdings and prices: instruments whose name or code contains the text, case and accents ignored; in the URL", async ({ page }) => {
+  test("holdings and prices: instruments whose name or code contains the text, case and accents ignored; in the URL", async ({
+    page,
+  }) => {
     await page.goto("/#/holdings");
     await expect(page.getByTestId("holding-row")).toHaveCount(10);
     await page.getByTestId("filter-text").fill("INFLACJA"); // IZ0836: "… indeksowane inflacją"
@@ -886,7 +1013,15 @@ test.describe("prices view", () => {
     await expect(page).toHaveURL(/#\/prices$/);
     const rows = page.getByTestId("prices-table").locator("tbody tr");
     await expect(rows).toHaveCount(7);
-    expect(await rows.locator("td:first-child strong").allTextContents()).toEqual(["DE0001102523", "DS0432", "EDO0935", "IZ0836", "KRU0827", "SAMPLE-APARTMENT", "SPXS"]);
+    expect(await rows.locator("td:first-child strong").allTextContents()).toEqual([
+      "DE0001102523",
+      "DS0432",
+      "EDO0935",
+      "IZ0836",
+      "KRU0827",
+      "SAMPLE-APARTMENT",
+      "SPXS",
+    ]);
     await expect(page.getByTestId("price-KRU0827").locator("td").nth(3)).toHaveText(/^\d+,\d{2}%$/); // corporate bond: clean, % of nominal
     await expect(page.getByTestId("price-SPXS").locator("td").nth(3)).toHaveText(/^\d+,\d{2} EUR$/); // ETF: in its currency
     const manual = page.getByTestId("price-SAMPLE-APARTMENT");
@@ -964,7 +1099,9 @@ test.describe("prices view", () => {
     await expect(rows).toHaveCount(7);
   });
 
-  test("the cog in a chart panel opens the instrument's settings (asset class); back returns to the panel", async ({ page }) => {
+  test("the cog in a chart panel opens the instrument's settings (asset class); back returns to the panel", async ({
+    page,
+  }) => {
     await page.goto("/#/prices?chart=IE00B3YCGJ38");
     await expect(page.getByTestId("price-title")).toContainText("SPXS");
     await page.getByTestId("instrument-settings").click();
@@ -1016,7 +1153,9 @@ test.describe("prices view", () => {
     await expect(page.getByTestId("instrument-values")).toHaveCount(0);
   });
 
-  test("a corporate bond's coupon periods are in its settings; a period is added, given a rate and deleted", async ({ page }) => {
+  test("a corporate bond's coupon periods are in its settings; a period is added, given a rate and deleted", async ({
+    page,
+  }) => {
     await page.goto("/#/prices?chart=PLKRK0000713");
     await expect(page.getByTestId("price-title")).toContainText("KRU0827");
     await page.getByTestId("instrument-settings").click();
@@ -1050,14 +1189,28 @@ test.describe("prices view", () => {
 });
 
 test.describe("holdings grouped by instrument", () => {
-  test("one row per instrument with its account; several accounts expand on demand; cash last; in the URL, works with filters", async ({ page }) => {
+  test("one row per instrument with its account; several accounts expand on demand; cash last; in the URL, works with filters", async ({
+    page,
+  }) => {
     await page.goto("/#/holdings");
     await page.getByTestId("group-by").getByRole("button", { name: "Instrument" }).click();
     await expect(page).toHaveURL(/group=instrument/);
     const table = page.getByTestId("holdings-by-account");
     await expect(page.getByTestId("instrument-cash")).toBeVisible(); // data loaded
-    const order = await table.locator('tr[data-testid^="instrument-"]').evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
-    expect(order).toEqual(["instrument-DE0001102523", "instrument-DS0432", "instrument-EDO0935", "instrument-IZ0836", "instrument-KRU0827", "instrument-SAMPLE-APARTMENT", "instrument-SPXS", "instrument-cash", "instrument-EUR"]); // foreign cash after the PLN cash
+    const order = await table
+      .locator('tr[data-testid^="instrument-"]')
+      .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
+    expect(order).toEqual([
+      "instrument-DE0001102523",
+      "instrument-DS0432",
+      "instrument-EDO0935",
+      "instrument-IZ0836",
+      "instrument-KRU0827",
+      "instrument-SAMPLE-APARTMENT",
+      "instrument-SPXS",
+      "instrument-cash",
+      "instrument-EUR",
+    ]); // foreign cash after the PLN cash
     await expect(page.getByTestId("holding-row")).toHaveCount(0); // nothing expanded: one row per instrument
 
     // Held in one account: the account in its own column, no sub-rows
@@ -1098,7 +1251,9 @@ test.describe("holdings grouped by instrument", () => {
 });
 
 test.describe("holdings XIRR and grouped by class", () => {
-  test("XIRR per position, account, instrument and the total, from the positions' own flows (cash left out); by class: shares, bonds, cash, other", async ({ page }) => {
+  test("XIRR per position, account, instrument and the total, from the positions' own flows (cash left out); by class: shares, bonds, cash, other", async ({
+    page,
+  }) => {
     await page.goto("/#/holdings");
     const table = page.getByTestId("holdings-by-account");
     await expect(table.locator("th").nth(9)).toHaveText("XIRR");
@@ -1107,9 +1262,15 @@ test.describe("holdings XIRR and grouped by class", () => {
     const apartment = table.locator('tr[data-testid="holding-row"][data-account="ike"][data-isin="ZZSAMPLEAPA0"]');
     await expect(apartment.getByTestId("xirr")).toHaveText(pct);
     await expect(apartment.getByTestId("xirr")).toHaveText(/^\+/); // worth 950 + 12,50 income for 900
-    for (const id of ["account-broker", "account-ike", "holdings-total"]) await expect(page.getByTestId(id).getByTestId("xirr")).toHaveText(pct);
+    for (const id of ["account-broker", "account-ike", "holdings-total"])
+      await expect(page.getByTestId(id).getByTestId("xirr")).toHaveText(pct);
     await expect(page.getByTestId("cash-row").first().getByTestId("xirr")).toHaveCount(0); // cash has none
-    await expect(table.locator('tr[data-testid="holding-row"][data-account="ibkr"]').filter({ hasText: "Cash" }).getByTestId("xirr")).toHaveCount(0); // foreign cash neither
+    await expect(
+      table
+        .locator('tr[data-testid="holding-row"][data-account="ibkr"]')
+        .filter({ hasText: "Cash" })
+        .getByTestId("xirr"),
+    ).toHaveCount(0); // foreign cash neither
 
     // Filtered to one account, the total is that account's
     await page.getByTestId("filter-account").selectOption("ike");
@@ -1120,7 +1281,11 @@ test.describe("holdings XIRR and grouped by class", () => {
     await page.getByTestId("filters-reset").click();
 
     // The row's left edge shows its class (a strip), a selected row the accent instead
-    const strip = () => table.locator("tr.cls-BONDS td:first-child").first().evaluate((td) => getComputedStyle(td).boxShadow);
+    const strip = () =>
+      table
+        .locator("tr.cls-BONDS td:first-child")
+        .first()
+        .evaluate((td) => getComputedStyle(td).boxShadow);
     expect(await strip()).toMatch(/3px 0px 0px.*inset/);
     expect(await strip()).not.toMatch(/ \/ 0\)|rgba\(0, 0, 0, 0\)/);
 
@@ -1128,7 +1293,9 @@ test.describe("holdings XIRR and grouped by class", () => {
     await page.getByTestId("group-by").getByRole("button", { name: "Class" }).click();
     await expect(page).toHaveURL(/group=class/);
     await expect(page.getByTestId("class-BONDS")).toBeVisible();
-    const order = await table.locator('tr[data-testid^="class-"]').evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
+    const order = await table
+      .locator('tr[data-testid^="class-"]')
+      .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
     expect(order).toEqual(["class-SHARES", "class-BONDS", "class-CASH", "class-OTHER"]);
     await expect(table.locator("th").nth(1)).toHaveText("Account");
     await expect(page.getByTestId("class-SHARES")).toContainText("Shares · 1");
@@ -1182,7 +1349,9 @@ test.describe("holdings row chart", () => {
     await page.evaluate(() => window.localStorage.removeItem("portfolio-tracker.chartPanel.height"));
   });
 
-  test("the position's transactions open next to its chart, collapsed by default, and stay open from one row to the next", async ({ page }) => {
+  test("the position's transactions open next to its chart, collapsed by default, and stay open from one row to the next", async ({
+    page,
+  }) => {
     await page.goto("/#/holdings");
     await page.locator('tr[data-testid="holding-row"][data-account="broker"][data-isin="PL0000113783"]').click();
     const toggle = page.getByTestId("position-tx-toggle");
@@ -1263,16 +1432,25 @@ const closedPosition = {
   gainPct: -100,
   couponsReceived: 50,
 };
-const withClosed = (path: string) => (url: URL) => url.pathname.endsWith(path) && url.searchParams.get("closed") === "1";
+const withClosed = (path: string) => (url: URL) =>
+  url.pathname.endsWith(path) && url.searchParams.get("closed") === "1";
 
 test.describe("show closed", () => {
-  test("holdings: closed positions greyed after the open ones, with the realised gain, not in the sums; their chart ranges count back from the close", async ({ page }) => {
+  test("holdings: closed positions greyed after the open ones, with the realised gain, not in the sums; their chart ranges count back from the close", async ({
+    page,
+  }) => {
     await page.route(withClosed("/holdings"), async (route) => {
       const res = await fetchFresh(route);
       const body = await res.json();
       expect(body.closed).toEqual([]); // the sample's own: none
       // Its flows: bought for 700, written off (nothing came back).
-      const flows = { ...body.flows, [`old-broker|${OLD_BOND}`]: [["2012-03-01", -700], ["2013-05-31", 0]] };
+      const flows = {
+        ...body.flows,
+        [`old-broker|${OLD_BOND}`]: [
+          ["2012-03-01", -700],
+          ["2013-05-31", 0],
+        ],
+      };
       await route.fulfill({ response: res, json: { ...body, flows, closed: [closedPosition] } });
     });
     let historyAsked: URL | undefined;
@@ -1280,7 +1458,12 @@ test.describe("show closed", () => {
       (url) => url.pathname.endsWith("/holdings/history") && url.searchParams.get("isin") === OLD_BOND,
       async (route) => {
         historyAsked = new URL(route.request().url());
-        await route.fulfill({ json: [{ date: "2012-03-01", value: 700, cost: 700, quantity: 7 }, { date: "2013-05-30", value: 350, cost: 700, quantity: 7 }] });
+        await route.fulfill({
+          json: [
+            { date: "2012-03-01", value: 700, cost: 700, quantity: 7 },
+            { date: "2013-05-30", value: 350, cost: 700, quantity: 7 },
+          ],
+        });
       },
     );
     await page.goto("/#/holdings");
@@ -1307,7 +1490,10 @@ test.describe("show closed", () => {
     await expect(page.getByTestId("closed-old-broker").getByTestId("xirr")).toHaveText(/^[-−]100(,0+)?\s*%$/);
     await expect(row.locator("td").nth(10)).toHaveText("50,00 zł");
     // The account with only a closed position is a group of its own, after the others; the total is unchanged.
-    const groups = await page.getByTestId("holdings-by-account").locator("tr.account-group").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
+    const groups = await page
+      .getByTestId("holdings-by-account")
+      .locator("tr.account-group")
+      .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
     expect(groups.at(-2)).toBe("account-ike");
     expect(groups.at(-1)).toBe("account-old-broker");
     await expect(page.getByTestId("holdings-total").locator("td").nth(1)).toHaveText(totalBefore!);
@@ -1347,8 +1533,24 @@ test.describe("show closed", () => {
     await expect(page.getByTestId("closed-row")).toHaveCount(0);
   });
 
-  test("prices: instruments held no more greyed after the others, with their last price; their chart ranges count back from the last trade", async ({ page }) => {
-    const oldRow = { isin: OLD_BOND, code: "OLD0513", name: "Old bond (made up)", type: "BOND_CORPORATE", currency: "PLN", price: 48.5, priceDate: "2013-05-30", stale: false, manual: true, yearAgo: { date: "2012-05-30", price: 97 }, change1y: -0.5, closed: { firstDate: "2012-03-01", lastDate: "2013-05-31" }, assetClass: "BONDS" };
+  test("prices: instruments held no more greyed after the others, with their last price; their chart ranges count back from the last trade", async ({
+    page,
+  }) => {
+    const oldRow = {
+      isin: OLD_BOND,
+      code: "OLD0513",
+      name: "Old bond (made up)",
+      type: "BOND_CORPORATE",
+      currency: "PLN",
+      price: 48.5,
+      priceDate: "2013-05-30",
+      stale: false,
+      manual: true,
+      yearAgo: { date: "2012-05-30", price: 97 },
+      change1y: -0.5,
+      closed: { firstDate: "2012-03-01", lastDate: "2013-05-31" },
+      assetClass: "BONDS",
+    };
     await page.route(withClosed("/prices"), async (route) => {
       const res = await fetchFresh(route);
       const body = (await res.json()) as { code: string; closed?: unknown }[];
@@ -1358,7 +1560,12 @@ test.describe("show closed", () => {
     let pricesAsked: URL | undefined;
     await page.route(`**/instruments/${OLD_BOND}/prices**`, async (route) => {
       pricesAsked = new URL(route.request().url());
-      await route.fulfill({ json: [{ isin: OLD_BOND, venue: "MANUAL", date: "2012-03-01", close: 100, traded: true, currency: "PLN" }, { isin: OLD_BOND, venue: "MANUAL", date: "2013-05-30", close: 48.5, traded: true, currency: "PLN" }] });
+      await route.fulfill({
+        json: [
+          { isin: OLD_BOND, venue: "MANUAL", date: "2012-03-01", close: 100, traded: true, currency: "PLN" },
+          { isin: OLD_BOND, venue: "MANUAL", date: "2013-05-30", close: 48.5, traded: true, currency: "PLN" },
+        ],
+      });
     });
     await page.route(`**/instruments/${OLD_BOND}/transactions`, (route) => route.fulfill({ json: [] }));
     await page.goto("/#/prices");
@@ -1370,7 +1577,10 @@ test.describe("show closed", () => {
     await expect(row.getByTestId("closed-flag")).toHaveText("closed 2013-05-31");
     await expect(row.locator("td").nth(4)).not.toContainText("stale");
     await expect(row.locator("td").nth(5)).toHaveText(/^[-−]50\s*%$/);
-    const codes = await page.getByTestId("prices-table").locator("tbody tr").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
+    const codes = await page
+      .getByTestId("prices-table")
+      .locator("tbody tr")
+      .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
     expect(codes.at(-1)).toBe("price-OLD0513"); // after the held ones
     await expect(page.getByTestId("prices-date")).not.toContainText("2013"); // "as of" the held ones
 
@@ -1384,7 +1594,9 @@ test.describe("show closed", () => {
 });
 
 test.describe("buy, hold or sell", () => {
-  test("every bond against the alternative if held and if bought, a verdict each; a row opens its breakdown; Holdings links to it", async ({ page }) => {
+  test("every bond against the alternative if held and if bought, a verdict each; a row opens its breakdown; Holdings links to it", async ({
+    page,
+  }) => {
     await page.goto("/#/");
     const nav = page.getByTestId("nav-holdsell");
     await expect(nav).toContainText("Buy, hold or sell");
@@ -1396,11 +1608,14 @@ test.describe("buy, hold or sell", () => {
     // The sample's bonds: DS0432 and the Bund in two accounts each, IZ0836, EDO0935, KRU0827.
     await expect(rows).toHaveCount(7);
     await expect(page.getByTestId("hs-cpi")).toHaveValue(/^\d+,\d{2}$/);
-    for (const v of await rows.getByTestId("hs-verdict").allTextContents()) expect(["buy more", "hold", "sell", "matures soon"]).toContain(v);
+    for (const v of await rows.getByTestId("hs-verdict").allTextContents())
+      expect(["buy more", "hold", "sell", "matures soon"]).toContain(v);
     // Sells first, then buys, holds, maturing soon.
     const order = ["SELL", "BUY", "HOLD", "MATURES"];
     const decisions = await rows.evaluateAll((trs) => trs.map((tr) => tr.getAttribute("data-decision")));
-    expect(decisions.map((d) => order.indexOf(d!))).toEqual([...decisions.map((d) => order.indexOf(d!))].sort((x, y) => x - y));
+    expect(decisions.map((d) => order.indexOf(d!))).toEqual(
+      [...decisions.map((d) => order.indexOf(d!))].sort((x, y) => x - y),
+    );
     await expect(page.getByTestId("hs-summary")).toContainText("7 bond positions");
     // Both yields on a listed bond's row
     const ds = page.locator('[data-testid="hs-row"][data-code="DS0432"]').first();
@@ -1416,7 +1631,12 @@ test.describe("buy, hold or sell", () => {
     await expect(page.getByTestId("bm-cost")).toContainText("Accrued interest");
     await expect(page.getByTestId("bm-cost")).toContainText("Over the alternative");
     await expect(page.getByTestId("hs-breakdown")).toContainText("IZ indexation at CPI");
-    expect(await page.getByTestId("hs-breakdown").locator(".hs-notes").evaluate((ul) => parseFloat(getComputedStyle(ul).paddingLeft))).toBeLessThan(24);
+    expect(
+      await page
+        .getByTestId("hs-breakdown")
+        .locator(".hs-notes")
+        .evaluate((ul) => parseFloat(getComputedStyle(ul).paddingLeft)),
+    ).toBeLessThan(24);
     await iz.click();
     await expect(page.getByTestId("hs-breakdown")).toHaveCount(0);
     // A retail row: if bought = the series of its kind on offer
@@ -1433,7 +1653,9 @@ test.describe("buy, hold or sell", () => {
 });
 
 test.describe("risk in the verdicts, and what's coming up", () => {
-  test("a corporate or foreign bond shows its risk and why it isn't 'buy more'; Holdings' badge agrees", async ({ page }) => {
+  test("a corporate or foreign bond shows its risk and why it isn't 'buy more'; Holdings' badge agrees", async ({
+    page,
+  }) => {
     await page.goto("/#/hold-sell");
     await expect(page.getByTestId("hs-corporateExtra")).toHaveValue("1,00");
     await expect(page.getByTestId("hs-maxIssuer")).toHaveValue("5,00");
@@ -1447,11 +1669,15 @@ test.describe("risk in the verdicts, and what's coming up", () => {
     await expect(page.getByTestId("hs-cautions")).toContainText("5,0%");
     const verdict = await kruk.getByTestId("hs-verdict").textContent();
     await page.goto("/#/holdings");
-    await expect(page.locator('[data-testid="holding-row"][data-isin="PLKRK0000713"]').getByTestId("hs-badge")).toHaveText(verdict!);
+    await expect(
+      page.locator('[data-testid="holding-row"][data-isin="PLKRK0000713"]').getByTestId("hs-badge"),
+    ).toHaveText(verdict!);
   });
 
   test("a verdict without Catalyst: corporate bonds aren't 'buy more', the rest still shows", async ({ page }) => {
-    await page.route("**/catalyst/signals**", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"down"}' }));
+    await page.route("**/catalyst/signals**", (r) =>
+      r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"down"}' }),
+    );
     await page.goto("/#/hold-sell");
     await expect(page.getByTestId("hs-row")).toHaveCount(7);
     const kruk = page.locator('[data-testid="hs-row"][data-code="KRU0827"]');
@@ -1459,7 +1685,9 @@ test.describe("risk in the verdicts, and what's coming up", () => {
     await expect(kruk).not.toHaveAttribute("data-decision", "BUY");
   });
 
-  test("Dashboard: what needs you, then the main payments, then the cards; Coming up month by month", async ({ page }) => {
+  test("Dashboard: what needs you, then the main payments, then the cards; Coming up month by month", async ({
+    page,
+  }) => {
     await page.goto("/");
     await expect(page.getByTestId("attention-skeleton")).toHaveCount(0);
     await expect(page.getByTestId("attention-item").or(page.getByTestId("attention-none")).first()).toBeVisible();
@@ -1473,7 +1701,10 @@ test.describe("risk in the verdicts, and what's coming up", () => {
     await expect(page.getByRole("button", { name: /^(1 day|7 days|30 days)$/ })).toHaveCount(0);
     await page.getByTestId("upcoming-all").click();
     await expect(page).toHaveURL(/by=upcoming/);
-    await expect(page.getByTestId("cf-by").getByRole("button", { name: "Coming up" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("cf-by").getByRole("button", { name: "Coming up" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     const all = page.getByTestId("upcoming").getByTestId("up-payment");
     await expect(all.first()).toBeVisible();
     const count = await all.count();
@@ -1485,7 +1716,9 @@ test.describe("risk in the verdicts, and what's coming up", () => {
     await expect(page.getByTestId("cf-years-chart")).toBeVisible(); // (not the year's total: none early in a new year)
   });
 
-  test("Dashboard: a usual day says nothing needs you and when money comes back; a check that fails says so", async ({ page }) => {
+  test("Dashboard: a usual day says nothing needs you and when money comes back; a check that fails says so", async ({
+    page,
+  }) => {
     const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
     await page.route("**/api/quality", (r) => r.fulfill(json(null)));
     await page.route("**/api/limits", (r) => r.fulfill(json({ years: [], accounts: { IKE: [], IKZE: [] } })));
@@ -1494,13 +1727,36 @@ test.describe("risk in the verdicts, and what's coming up", () => {
       const res = await r.fetch();
       await r.fulfill({ response: res, json: { ...(await res.json()), rows: [] } });
     });
-    const back = { date: "2099-08-12", kind: "redemption", account: "a", isin: "X", code: "AAA0899", name: "Aaa", gross: 4000, tax: 0, net: 4000 };
-    await page.route("**/api/upcoming", (r) => r.fulfill(json({ from: "2099-01-01", months: [{ month: "2099-08", income: 0, back: 4000 }], payments: [back], unknown: [] })));
+    const back = {
+      date: "2099-08-12",
+      kind: "redemption",
+      account: "a",
+      isin: "X",
+      code: "AAA0899",
+      name: "Aaa",
+      gross: 4000,
+      tax: 0,
+      net: 4000,
+    };
+    await page.route("**/api/upcoming", (r) =>
+      r.fulfill(
+        json({
+          from: "2099-01-01",
+          months: [{ month: "2099-08", income: 0, back: 4000 }],
+          payments: [back],
+          unknown: [],
+        }),
+      ),
+    );
     await page.goto("/");
     await expect(page.getByTestId("attention-none")).toContainText("Nothing needs you now");
-    await expect(page.getByTestId("attention-next")).toHaveText("Next: 12 August 2099, when AAA0899 repays 4 000 zł to reinvest.");
+    await expect(page.getByTestId("attention-next")).toHaveText(
+      "Next: 12 August 2099, when AAA0899 repays 4 000 zł to reinvest.",
+    );
     await page.unroute("**/api/targets");
-    await page.route("**/api/targets", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"down"}' }));
+    await page.route("**/api/targets", (r) =>
+      r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"down"}' }),
+    );
     await page.reload();
     await expect(page.getByTestId("attention")).toContainText("may be incomplete");
     await expect(page.getByTestId("attention")).not.toContainText("Nothing needs you now");
@@ -1508,7 +1764,11 @@ test.describe("risk in the verdicts, and what's coming up", () => {
 
   test("on a phone the Dashboard's top, Coming up and the verdicts fit the screen", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const [url, id] of [["/#/", "now-upcoming"], ["/#/cash-flows?by=upcoming", "upcoming"], ["/#/hold-sell", "hs-row"]] as const) {
+    for (const [url, id] of [
+      ["/#/", "now-upcoming"],
+      ["/#/cash-flows?by=upcoming", "upcoming"],
+      ["/#/hold-sell", "hs-row"],
+    ] as const) {
       await page.goto(url);
       await expect(page.getByTestId(id).first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -1525,7 +1785,9 @@ test.describe("indicators view", () => {
     await expect(mom.locator("td").nth(2)).toHaveText(/^\d{4}-\d{2}$/); // the latest month
     await expect(page.getByTestId("indicator-cpi-index")).toContainText("CPI reference index");
     // GUS's own inflation figures, first: 12 months, per year, since December
-    await expect(page.getByTestId("indicator-group-Inflation").locator("xpath=following-sibling::tr[1]")).toHaveAttribute("data-testid", "indicator-cpi-yoy");
+    await expect(
+      page.getByTestId("indicator-group-Inflation").locator("xpath=following-sibling::tr[1]"),
+    ).toHaveAttribute("data-testid", "indicator-cpi-yoy");
     await expect(page.getByTestId("indicator-cpi-yoy").locator("td").nth(1)).toHaveText(/^-?\d+,\d%$/);
     const annual = page.getByTestId("indicator-cpi-annual");
     await expect(annual).toContainText("Inflation per year");
@@ -1559,7 +1821,9 @@ test.describe("indicators view", () => {
     await eur.click();
     await expect(page).toHaveURL(/chart=fx-eur/);
     await expect(page.getByTestId("indicator-chart").locator("path.recharts-line-curve")).toHaveCount(1);
-    await expect.poll(async () => Number(await page.getByTestId("indicator-chart").getAttribute("data-points"))).toBeGreaterThan(240); // ~250 business days in 1Y
+    await expect
+      .poll(async () => Number(await page.getByTestId("indicator-chart").getAttribute("data-points")))
+      .toBeGreaterThan(240); // ~250 business days in 1Y
   });
 });
 
@@ -1573,7 +1837,10 @@ test.describe("wiki", () => {
     await expect(page.getByTestId("wiki-title")).toHaveText("Tax on coupons");
     await page.getByTestId("wiki-article").getByRole("link", { name: "accrued interest" }).first().click();
     await expect(page).toHaveURL(/page=accrued-interest$/);
-    await expect(page.getByTestId("wiki-item").filter({ hasText: "Accrued interest" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("wiki-item").filter({ hasText: "Accrued interest" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     await page.goBack();
     await expect(page.getByTestId("wiki-title")).toHaveText("Tax on coupons");
 
@@ -1585,7 +1852,9 @@ test.describe("wiki", () => {
     await page.getByTestId("wiki-item").filter({ hasText: "Interest period" }).click();
     await expect(page.getByTestId("wiki-title")).toBeVisible();
     await expect(page.getByTestId("wiki-item").first()).toBeHidden();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+      0,
+    );
   });
 
   test("the Dashboard's XIRR explains itself and links to its article", async ({ page }) => {
@@ -1598,7 +1867,9 @@ test.describe("wiki", () => {
 });
 
 test.describe("notes view", () => {
-  test("opens the first note when you come to Notes, and the one open last time when you come back", async ({ page }) => {
+  test("opens the first note when you come to Notes, and the one open last time when you come back", async ({
+    page,
+  }) => {
     const stamp = Date.now();
     const ids: string[] = [];
     await page.goto("/#/notes");
@@ -1620,7 +1891,10 @@ test.describe("notes view", () => {
     await expect(page.getByTestId("note-title")).toHaveText(`E2E newer ${stamp}`);
 
     // Another view and back: the note open when leaving
-    await page.getByTestId("note-item").filter({ hasText: `E2E older ${stamp}` }).click();
+    await page
+      .getByTestId("note-item")
+      .filter({ hasText: `E2E older ${stamp}` })
+      .click();
     await page.getByTestId("nav-holdings").click();
     await page.getByTestId("nav-notes").click();
     await expect(page).toHaveURL(new RegExp(`#/notes\\?note=${older}$`));
@@ -1641,7 +1915,11 @@ test.describe("notes view", () => {
     await page.getByTestId("note-new").click();
     await expect(page).toHaveURL(/#\/notes\?note=new$/);
     await page.getByTestId("note-title-input").fill(title);
-    await page.getByTestId("note-body-input").fill("## Checklist\n\n- **bold** item\n- [x] done\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n<script>window.hacked = 1</script>");
+    await page
+      .getByTestId("note-body-input")
+      .fill(
+        "## Checklist\n\n- **bold** item\n- [x] done\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n<script>window.hacked = 1</script>",
+      );
     await expect(page.getByLabel("Preview").getByRole("heading", { name: "Checklist" })).toBeVisible();
     await page.getByTestId("note-save").click();
 
@@ -1674,7 +1952,24 @@ test.describe("notes view", () => {
 // The sample has no sales: the API's answer is made up (one sale across two buys, a redemption in an IKE, a write-off).
 const salesResponse = {
   sales: [
-    { id: "s3", type: "WRITE_OFF", account: "old-broker", isin: "PLZZOLDBOND1", code: "OLD0513", name: "Old bond (made up)", instrumentType: "BOND_CORPORATE", date: "2026-02-01", quantity: 3, proceeds: 0, cost: 300, gain: -300, gainPct: -100, pit: false, notPit: "write-off", pairs: [{ buyDate: "2024-02-01", quantity: 3, cost: 300, proceeds: 0, gain: -300, days: 731 }] },
+    {
+      id: "s3",
+      type: "WRITE_OFF",
+      account: "old-broker",
+      isin: "PLZZOLDBOND1",
+      code: "OLD0513",
+      name: "Old bond (made up)",
+      instrumentType: "BOND_CORPORATE",
+      date: "2026-02-01",
+      quantity: 3,
+      proceeds: 0,
+      cost: 300,
+      gain: -300,
+      gainPct: -100,
+      pit: false,
+      notPit: "write-off",
+      pairs: [{ buyDate: "2024-02-01", quantity: 3, cost: 300, proceeds: 0, gain: -300, days: 731 }],
+    },
     {
       id: "s1",
       type: "SELL",
@@ -1695,13 +1990,32 @@ const salesResponse = {
         { buyDate: "2024-06-02", quantity: 40, cost: 4048, proceeds: 4120, gain: 72, days: 347 },
       ],
     },
-    { id: "s2", type: "REDEMPTION", account: "ike", isin: "PL0000113783", code: "DS0432", name: "DS0432", instrumentType: "BOND_LISTED", date: "2025-02-05", quantity: 5, proceeds: 520, cost: 500, gain: 20, gainPct: 4, pit: false, notPit: "IKE/IKZE", pairs: [{ buyDate: "2024-01-05", quantity: 5, cost: 500, proceeds: 520, gain: 20, days: 397 }] },
+    {
+      id: "s2",
+      type: "REDEMPTION",
+      account: "ike",
+      isin: "PL0000113783",
+      code: "DS0432",
+      name: "DS0432",
+      instrumentType: "BOND_LISTED",
+      date: "2025-02-05",
+      quantity: 5,
+      proceeds: 520,
+      cost: 500,
+      gain: 20,
+      gainPct: 4,
+      pit: false,
+      notPit: "IKE/IKZE",
+      pairs: [{ buyDate: "2024-01-05", quantity: 5, cost: 500, proceeds: 520, gain: 20, days: 397 }],
+    },
   ],
   years: [{ year: 2025, count: 1, proceeds: 10300, cost: 9958, gain: 342 }],
 };
 
 test.describe("sales", () => {
-  test("the PIT-38 summary per year; sales newest first, folding out into their FIFO buys; filters in the URL", async ({ page }) => {
+  test("the PIT-38 summary per year; sales newest first, folding out into their FIFO buys; filters in the URL", async ({
+    page,
+  }) => {
     await page.route("**/sales", async (route) => {
       const res = await fetchFresh(route);
       expect(await res.json()).toEqual({ sales: [], years: [] }); // the sample's own: none
@@ -1770,7 +2084,9 @@ test.describe("sales", () => {
 });
 
 test.describe("cash flows", () => {
-  test("deposits and withdrawals per account and month of a year; a row folds out; the year in the URL", async ({ page }) => {
+  test("deposits and withdrawals per account and month of a year; a row folds out; the year in the URL", async ({
+    page,
+  }) => {
     await page.goto("/");
     await page.getByTestId("nav-cashflows").click();
     await expect(page).toHaveURL(/#\/cash-flows$/);
@@ -1788,7 +2104,9 @@ test.describe("cash flows", () => {
     await expect(page.getByTestId("cf-withdrawals")).toContainText("-1 020");
   });
 
-  test("by asset class: an account's money balances, a class folds out into its instruments, the filter in the URL", async ({ page }) => {
+  test("by asset class: an account's money balances, a class folds out into its instruments, the filter in the URL", async ({
+    page,
+  }) => {
     await page.goto("/#/cash-flows?year=2025");
     await page.getByTestId("cf-by").getByRole("button", { name: "By asset class" }).click();
     await expect(page).toHaveURL(/by=class/);
@@ -1813,10 +2131,14 @@ test.describe("cash flows", () => {
     await page.goto("/#/cash-flows?year=2025&account=foreign");
     await page.getByTestId("cf-account-classes").click();
     await expect(page.getByTestId("cf-account")).toHaveValue("foreign");
-    await expect(page.locator('[data-testid="cf-row"][data-account="SHARES"]').getByTestId("cf-year-net")).toHaveText("9 337");
+    await expect(page.locator('[data-testid="cf-row"][data-account="SHARES"]').getByTestId("cf-year-net")).toHaveText(
+      "9 337",
+    );
   });
 
-  test("a chart of every year's net deposits, a bar and its value each; a click on a year shows it", async ({ page }) => {
+  test("a chart of every year's net deposits, a bar and its value each; a click on a year shows it", async ({
+    page,
+  }) => {
     await page.goto("/#/cash-flows?year=2025");
     const chart = page.getByTestId("cf-years-chart");
     await expect(chart).toBeVisible();
@@ -1831,7 +2153,9 @@ test.describe("cash flows", () => {
     await expect(page).toHaveURL(/#\/cash-flows$/);
   });
 
-  test("the spreadsheet link: made in the app, shown once as an IMPORTDATA formula, revoked after asking", async ({ page }) => {
+  test("the spreadsheet link: made in the app, shown once as an IMPORTDATA formula, revoked after asking", async ({
+    page,
+  }) => {
     await page.goto("/#/cash-flows?year=2025");
     const state = page.getByTestId("cf-feed-state");
     await expect(state).toBeVisible();
@@ -1844,7 +2168,9 @@ test.describe("cash flows", () => {
 
     await page.getByTestId("cf-create").click();
     const formula = page.getByTestId("cf-formula");
-    await expect(formula).toHaveValue(/^=IMPORTDATA\("https?:\/\/.+\/feeds\/cash-flows\.csv\?year=2025&token=[A-Za-z0-9_-]{43}"\)$/);
+    await expect(formula).toHaveValue(
+      /^=IMPORTDATA\("https?:\/\/.+\/feeds\/cash-flows\.csv\?year=2025&token=[A-Za-z0-9_-]{43}"\)$/,
+    );
     await expect(state).toContainText("not used yet");
     const url = /IMPORTDATA\("(.+)"\)/.exec(await formula.inputValue())![1]!;
     const csv = await page.request.get(url);
@@ -1878,7 +2204,9 @@ test.describe("sticky filters and header (Holdings, Prices)", () => {
     ["prices", "prices-table"],
   ] as const)
     for (const width of [1280, 390])
-      test(`${view} at ${width} px: scrolled down, the filters stay at the top and the header right under them, its columns over the table's`, async ({ page }) => {
+      test(`${view} at ${width} px: scrolled down, the filters stay at the top and the header right under them, its columns over the table's`, async ({
+        page,
+      }) => {
         await page.setViewportSize({ width, height: 420 });
         await page.goto(`/#/${view}`);
         await expect(page.getByTestId(id).locator("tbody tr").nth(3)).toBeVisible();
@@ -1899,11 +2227,15 @@ test.describe("sticky filters and header (Holdings, Prices)", () => {
         expect(Math.abs((await head.boundingBox())!.y - (tools.y + tools.height))).toBeLessThan(3);
         // Scrolled sideways: the header follows the table.
         await page.getByTestId(id).evaluate((t) => (t.parentElement!.scrollLeft = 150));
-        const xs = (sel: string) => page.locator(sel).evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().x)));
+        const xs = (sel: string) =>
+          page.locator(sel).evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().x)));
         // Both read on every try: the table's columns can still change width while data arrives.
         await expect
           .poll(async () => {
-            const [floating, table] = [await xs(`[data-testid=${id}-head] th`), await xs(`[data-testid=${id}] thead th`)];
+            const [floating, table] = [
+              await xs(`[data-testid=${id}-head] th`),
+              await xs(`[data-testid=${id}] thead th`),
+            ];
             return floating.join() === table.join() ? "aligned" : `header ${floating} vs table ${table}`;
           })
           .toBe("aligned");
@@ -1912,7 +2244,9 @@ test.describe("sticky filters and header (Holdings, Prices)", () => {
 });
 
 test.describe("sorting by a column", () => {
-  test("prices: a header click sorts, again reverses, a third goes back; kept in the URL; empty values last", async ({ page }) => {
+  test("prices: a header click sorts, again reverses, a third goes back; kept in the URL; empty values last", async ({
+    page,
+  }) => {
     await page.goto("/#/prices");
     const codes = () => page.getByTestId("prices-table").locator("tbody tr td:first-child strong").allTextContents();
     const byCode = ["DE0001102523", "DS0432", "EDO0935", "IZ0836", "KRU0827", "SAMPLE-APARTMENT", "SPXS"];
@@ -1921,7 +2255,10 @@ test.describe("sorting by a column", () => {
 
     await page.getByTestId("sort-instrument").click();
     await expect(page).toHaveURL(/#\/prices\?sort=instrument$/);
-    await expect(page.getByTestId("prices-table").getByRole("columnheader", { name: /Instrument/ })).toHaveAttribute("aria-sort", "ascending");
+    await expect(page.getByTestId("prices-table").getByRole("columnheader", { name: /Instrument/ })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
     expect(await codes()).toEqual(byCode);
 
     await page.getByTestId("sort-instrument").click();
@@ -1937,7 +2274,16 @@ test.describe("sorting by a column", () => {
     await expect(page).toHaveURL(/#\/prices\?sort=-change$/);
     const changes = await page.getByTestId("prices-table").locator("tbody tr td:nth-child(6)").allTextContents();
     // A change reads "+1,23%"; "–" (none) and a retail bond's "6,00% before" (its rate, not a change) have no value.
-    const values = changes.map((t) => (/^[+−-]?[\d\s]+,\d+\s%$/.test(t.trim()) ? Number(t.replace(/[^\d,−-]/g, "").replace(",", ".").replace("−", "-")) : null));
+    const values = changes.map((t) =>
+      /^[+−-]?[\d\s]+,\d+\s%$/.test(t.trim())
+        ? Number(
+            t
+              .replace(/[^\d,−-]/g, "")
+              .replace(",", ".")
+              .replace("−", "-"),
+          )
+        : null,
+    );
     const known = values.filter((v): v is number => v !== null);
     expect(known).toEqual([...known].sort((a, b) => b - a));
     expect(values.slice(known.length).every((v) => v === null)).toBe(true);
@@ -1950,7 +2296,16 @@ test.describe("sorting by a column", () => {
 
 test.describe("catalyst view", () => {
   // The screen as the API serves it (int holds no Catalyst data): three listed bonds and a stale one.
-  const liq = (level: string, traded30: number) => ({ level, traded30, traded90: traded30, medianTurnover30: 25_000, trades30: 12, medianSpread30: 0.4, bid: { price: 100, volume: 50 }, daysToSell10k: 2 });
+  const liq = (level: string, traded30: number) => ({
+    level,
+    traded30,
+    traded90: traded30,
+    medianTurnover30: 25_000,
+    trades30: 12,
+    medianSpread30: 0.4,
+    bid: { price: 100, volume: 50 },
+    daysToSell10k: 2,
+  });
   const row = (code: string, over: Record<string, unknown>) => ({
     isin: `PL${code}`.padEnd(11, "0") + "1",
     code,
@@ -1980,46 +2335,187 @@ test.describe("catalyst view", () => {
     ...over,
   });
   const DIMS = ["Debt Burden", "Debt Service", "Liquidity", "Profitability", "Asset Coverage", "Refinancing"];
-  const signals = { state: "scored", ruleSet: "collector", confidence: "high", latestPeriodEnd: "2025-12-31", dimensions: DIMS.map((name) => ({ name, signal: name === "Asset Coverage" ? "red" : "green", ...(name === "Debt Burden" ? { arrow: "up" } : {}) })) };
+  const signals = {
+    state: "scored",
+    ruleSet: "collector",
+    confidence: "high",
+    latestPeriodEnd: "2025-12-31",
+    dimensions: DIMS.map((name) => ({
+      name,
+      signal: name === "Asset Coverage" ? "red" : "green",
+      ...(name === "Debt Burden" ? { arrow: "up" } : {}),
+    })),
+  };
   const screen = {
     date: "2026-11-05",
     computedAt: "2026-11-05T20:00:00Z",
-    curve: { fixed: [{ years: 1, value: 0.04, code: "PS1127" }, { years: 5, value: 0.055, code: "DS1031" }], wz: [] },
+    curve: {
+      fixed: [
+        { years: 1, value: 0.04, code: "PS1127" },
+        { years: 5, value: 0.055, code: "DS1031" },
+      ],
+      wz: [],
+    },
     rows: [
       // Kruk: linked, AI analysis on, scored (red only in asset coverage). Abc: linked, AI analysis off.
       // Kruk past its record day, Abc before it (it pays accrued interest).
-      row("KRU0829", { entityId: "0000533217", issuerShort: "Kruk", issuerLegal: "Kruk S.A.", aiAnalysis: true, industry: "Finance", scorecard: signals, period: { start: "2026-08-12", end: "2026-11-12", recordDate: "2026-11-04", paymentDate: "2026-11-12", settle: "2026-11-09" } }),
-      row("ABC1227", { entityId: "0000000001", issuerShort: "Abc", issuerLegal: "Abc S.A.", aiAnalysis: false, issuer: "Abc S.A.", coupon: { kind: "FIXED", rate: 0.09 }, couponText: "stałe 9%", years: 1.1, yieldNet: 0.074, vsAlternative: 0.035, premium: 0.045, premiumBasis: "fixed-curve", projected: false, liquidity: liq("low", 0.1), nominal: 100, period: { start: "2026-06-30", end: "2026-12-30", recordDate: "2026-12-22", paymentDate: "2026-12-30", settle: "2026-11-09" } }),
-      row("WAW0130", { segment: "municipal", issuer: null, coupon: undefined, couponText: null, yieldNet: null, yieldGross: null, vsAlternative: null, premium: null, liquidity: liq("medium", 0.5), flags: ["no-terms"] }),
+      row("KRU0829", {
+        entityId: "0000533217",
+        issuerShort: "Kruk",
+        issuerLegal: "Kruk S.A.",
+        aiAnalysis: true,
+        industry: "Finance",
+        scorecard: signals,
+        period: {
+          start: "2026-08-12",
+          end: "2026-11-12",
+          recordDate: "2026-11-04",
+          paymentDate: "2026-11-12",
+          settle: "2026-11-09",
+        },
+      }),
+      row("ABC1227", {
+        entityId: "0000000001",
+        issuerShort: "Abc",
+        issuerLegal: "Abc S.A.",
+        aiAnalysis: false,
+        issuer: "Abc S.A.",
+        coupon: { kind: "FIXED", rate: 0.09 },
+        couponText: "stałe 9%",
+        years: 1.1,
+        yieldNet: 0.074,
+        vsAlternative: 0.035,
+        premium: 0.045,
+        premiumBasis: "fixed-curve",
+        projected: false,
+        liquidity: liq("low", 0.1),
+        nominal: 100,
+        period: {
+          start: "2026-06-30",
+          end: "2026-12-30",
+          recordDate: "2026-12-22",
+          paymentDate: "2026-12-30",
+          settle: "2026-11-09",
+        },
+      }),
+      row("WAW0130", {
+        segment: "municipal",
+        issuer: null,
+        coupon: undefined,
+        couponText: null,
+        yieldNet: null,
+        yieldGross: null,
+        vsAlternative: null,
+        premium: null,
+        liquidity: liq("medium", 0.5),
+        flags: ["no-terms"],
+      }),
       row("OLD0828", { issuer: "Old S.A.", yieldNet: 0.2, liquidity: liq("none", 0), flags: ["stale"] }),
     ],
   };
   let views: { name: string; params: Record<string, string> }[] = [];
   test.beforeEach(async ({ page }) => {
     views = [];
-    await page.route("**/catalyst/bonds", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(screen) }));
+    await page.route("**/catalyst/bonds", (r) =>
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(screen) }),
+    );
     await page.route("**/catalyst/bonds/PL*", (r) =>
-      r.fulfill({ contentType: "application/json", body: JSON.stringify({ bond: { isin: "x", code: "KRU0829", maturity: "2029-08-12", firstSeen: "2024-01-02", markets: ["GPW ASO"] }, terms: { issuer: "Kruk S.A.", secured: false }, coupons: [{ start: "2020-08-12", end: "2020-11-12", recordDate: "2020-11-04", paymentDate: "2020-11-16", rate: 0.07 }, { start: "2020-11-12", end: "2099-11-12", paymentDate: "2099-11-12", rate: 0.0713 }], market: "GPW ASO", sessions: [{ date: "2026-11-04", close: 100.9, trades: 2, turnover: 20000, nominal: 1000 }, { date: "2026-11-05", close: 101, trades: 1, turnover: 10000, nominal: 1000 }], quotes: [{ date: "2026-11-05", bid: { price: 100.8, volume: 50 }, ask: { price: 101.2, volume: 12 } }],
-            events: [{ published: "2026-05-04T08:30:00", action: "suspension", reason: "na wniosek emitenta", signal: "routine", from: "2026-05-05T00:00:00", to: null, inForce: false }],
-            track: {
-              company: null,
-              prefix: "KRU",
-              since: "2020-01-02",
-              counts: { repaid: 1, early: 1, "below-par": 0, "past-maturity": 0, listed: 1, unknown: 0 },
-              bonds: [
-                { isin: "x", code: "KRU0829", maturity: "2029-08-12", status: "listed", lastSeen: "2026-11-05", lastClose: null, outcome: "listed", inferred: false, note: "trading", flags: [], attention: [] },
-                { isin: "y", code: "KRU0226", maturity: "2026-02-10", status: "ended", lastSeen: "2026-02-02", lastClose: 100.1, outcome: "repaid", inferred: true, note: "left at maturity (2026-02-10), last price 100.10", flags: [], attention: [] },
-                { isin: "z", code: "KRU0625", maturity: "2025-06-20", status: "ended", lastSeen: "2024-11-05", lastClose: 100.5, outcome: "early", inferred: false, note: "excluded 2024-11-06: przedterminowy wykup obligacji", flags: [], attention: [] },
-              ],
-              flags: [],
-              attention: ["KRU0829: 2026-03-02: bondholders' meeting: meeting called to change the security (ESPI 9/2026)"],
-              reported: [{ id: "ab12cd34", kind: "bondholders-meeting", date: "2026-03-02", codes: ["KRU0829"], text: "meeting called to change the security", source: "ESPI 9/2026", sourceUrl: "https://example.com/espi-9", quote: "Zarząd zwołuje zgromadzenie obligatariuszy" }],
-              reviewedTo: "2026-10-31",
+      r.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          bond: { isin: "x", code: "KRU0829", maturity: "2029-08-12", firstSeen: "2024-01-02", markets: ["GPW ASO"] },
+          terms: { issuer: "Kruk S.A.", secured: false },
+          coupons: [
+            { start: "2020-08-12", end: "2020-11-12", recordDate: "2020-11-04", paymentDate: "2020-11-16", rate: 0.07 },
+            { start: "2020-11-12", end: "2099-11-12", paymentDate: "2099-11-12", rate: 0.0713 },
+          ],
+          market: "GPW ASO",
+          sessions: [
+            { date: "2026-11-04", close: 100.9, trades: 2, turnover: 20000, nominal: 1000 },
+            { date: "2026-11-05", close: 101, trades: 1, turnover: 10000, nominal: 1000 },
+          ],
+          quotes: [{ date: "2026-11-05", bid: { price: 100.8, volume: 50 }, ask: { price: 101.2, volume: 12 } }],
+          events: [
+            {
+              published: "2026-05-04T08:30:00",
+              action: "suspension",
+              reason: "na wniosek emitenta",
+              signal: "routine",
+              from: "2026-05-05T00:00:00",
+              to: null,
+              inForce: false,
             },
-          }) }),
+          ],
+          track: {
+            company: null,
+            prefix: "KRU",
+            since: "2020-01-02",
+            counts: { repaid: 1, early: 1, "below-par": 0, "past-maturity": 0, listed: 1, unknown: 0 },
+            bonds: [
+              {
+                isin: "x",
+                code: "KRU0829",
+                maturity: "2029-08-12",
+                status: "listed",
+                lastSeen: "2026-11-05",
+                lastClose: null,
+                outcome: "listed",
+                inferred: false,
+                note: "trading",
+                flags: [],
+                attention: [],
+              },
+              {
+                isin: "y",
+                code: "KRU0226",
+                maturity: "2026-02-10",
+                status: "ended",
+                lastSeen: "2026-02-02",
+                lastClose: 100.1,
+                outcome: "repaid",
+                inferred: true,
+                note: "left at maturity (2026-02-10), last price 100.10",
+                flags: [],
+                attention: [],
+              },
+              {
+                isin: "z",
+                code: "KRU0625",
+                maturity: "2025-06-20",
+                status: "ended",
+                lastSeen: "2024-11-05",
+                lastClose: 100.5,
+                outcome: "early",
+                inferred: false,
+                note: "excluded 2024-11-06: przedterminowy wykup obligacji",
+                flags: [],
+                attention: [],
+              },
+            ],
+            flags: [],
+            attention: [
+              "KRU0829: 2026-03-02: bondholders' meeting: meeting called to change the security (ESPI 9/2026)",
+            ],
+            reported: [
+              {
+                id: "ab12cd34",
+                kind: "bondholders-meeting",
+                date: "2026-03-02",
+                codes: ["KRU0829"],
+                text: "meeting called to change the security",
+                source: "ESPI 9/2026",
+                sourceUrl: "https://example.com/espi-9",
+                quote: "Zarząd zwołuje zgromadzenie obligatariuszy",
+              },
+            ],
+            reviewedTo: "2026-10-31",
+          },
+        }),
+      }),
     );
     await page.route("**/catalyst/views", async (r) => {
-      if (r.request().method() === "PUT") views = (JSON.parse(r.request().postData() ?? "{}") as { views: typeof views }).views;
+      if (r.request().method() === "PUT")
+        views = (JSON.parse(r.request().postData() ?? "{}") as { views: typeof views }).views;
       await r.fulfill({ contentType: "application/json", body: JSON.stringify({ views }) });
     });
     // The companies: Kruk (scored, one year) and Abc (AI analysis off). Writes are recorded.
@@ -2031,7 +2527,10 @@ test.describe("catalyst view", () => {
     await page.route(/\/catalyst\/names\//, async (r) => {
       writes.push(`${new URL(r.request().url()).pathname.replace(/^.*\/catalyst/, "")} ${r.request().postData()}`);
       abcName = "confirmed";
-      await r.fulfill({ contentType: "application/json", body: JSON.stringify({ name: "ABC SPÓŁKA AKCYJNA", entityId: "0000000001", status: "confirmed" }) });
+      await r.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ name: "ABC SPÓŁKA AKCYJNA", entityId: "0000000001", status: "confirmed" }),
+      });
     });
     await page.route(/\/catalyst\/entities/, async (r) => {
       const url = new URL(r.request().url());
@@ -2046,48 +2545,223 @@ test.describe("catalyst view", () => {
           abcKind = (data as { financeRuleSet?: string | null }).financeRuleSet ?? null;
           return body({ ...company("0000000001", "Abc", abcAi, null), financeRuleSet: abcKind });
         }
-        return body(url.pathname.endsWith("/ai") ? { aiAnalysis: { on: data.on, by: "test", at: "2026-11-08T10:00:00Z" } } : { review: { status: data.status } });
+        return body(
+          url.pathname.endsWith("/ai")
+            ? { aiAnalysis: { on: data.on, by: "test", at: "2026-11-08T10:00:00Z" } }
+            : { review: { status: data.status } },
+        );
       }
-      if (url.pathname.endsWith("/catalyst/entities")) return body({ entities: [company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"), company("0000000001", "Abc", abcAi, null), { ...company("0000299407", "Fast Finance", false, null), bonds: 2, listed: 0 }] });
+      if (url.pathname.endsWith("/catalyst/entities"))
+        return body({
+          entities: [
+            company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"),
+            company("0000000001", "Abc", abcAi, null),
+            { ...company("0000299407", "Fast Finance", false, null), bonds: 2, listed: 0 },
+          ],
+        });
       if (url.pathname.endsWith("/prices"))
         return body({
           company: "Kruk",
           bonds: [
-            { isin: "PLKRK0000001", code: "KRU0829", maturity: "2029-08-12", status: "listed", points: [{ date: "2026-01-05", close: 100.5 }, { date: "2026-02-02", close: 100.2 }, { date: "2026-03-02", close: 92 }, { date: "2026-03-20", close: 85 }] },
-            { isin: "PLKRK0000002", code: "KRU0128", maturity: "2028-01-20", status: "listed", points: [{ date: "2026-02-03", close: 99.8 }, { date: "2026-03-03", close: 90 }] },
+            {
+              isin: "PLKRK0000001",
+              code: "KRU0829",
+              maturity: "2029-08-12",
+              status: "listed",
+              points: [
+                { date: "2026-01-05", close: 100.5 },
+                { date: "2026-02-02", close: 100.2 },
+                { date: "2026-03-02", close: 92 },
+                { date: "2026-03-20", close: 85 },
+              ],
+            },
+            {
+              isin: "PLKRK0000002",
+              code: "KRU0128",
+              maturity: "2028-01-20",
+              status: "listed",
+              points: [
+                { date: "2026-02-03", close: 99.8 },
+                { date: "2026-03-03", close: 90 },
+              ],
+            },
           ],
-          events: [{ id: "pay:e1", source: "issuer", day: "2026-02-27", date: "2026-02-27", label: "auditor-opinion", weight: "flag", text: "Auditor refused an opinion", ref: "ESPI 4/2026", codes: [], tags: ["auditor-opinion"], reaction: { bonds: 2, before: 100, week: -9, month: -12.6 } }],
+          events: [
+            {
+              id: "pay:e1",
+              source: "issuer",
+              day: "2026-02-27",
+              date: "2026-02-27",
+              label: "auditor-opinion",
+              weight: "flag",
+              text: "Auditor refused an opinion",
+              ref: "ESPI 4/2026",
+              codes: [],
+              tags: ["auditor-opinion"],
+              reaction: { bonds: 2, before: 100, week: -9, month: -12.6 },
+            },
+          ],
         });
-      if (url.pathname.includes("/years/")) return body({ period: "2025-12-31#group", currency: "PLN", presentedUnit: 1000, figures: { revenue: { value: 2_900_000_000, source: ["Revenue"] } }, lines: [{ statement: "income", order: 0, label: "Revenue", value: 2_900_000_000, page: 12 }, { statement: "income", order: 1, label: "Cost of sales", value: -900_000_000, page: 12 }, { statement: "balance", order: 0, label: "Cash", value: 400_000_000, parent: 2, item: "cash" }, { statement: "balance", order: 1, label: "Goodwill", value: 0, parent: 2 }, { statement: "balance", order: 2, label: "Total assets", value: 400_000_000, item: "totalAssets" }] });
-      if (url.pathname.endsWith("/0000000001")) return body({ ...detail({ ...company("0000000001", "Abc", abcAi, null), financeRuleSet: abcKind }, { state: "no-report", ruleSet: abcKind ?? "general" }, []), names: [{ name: "ABC SPÓŁKA AKCYJNA", status: abcName }] });
+      if (url.pathname.includes("/years/"))
+        return body({
+          period: "2025-12-31#group",
+          currency: "PLN",
+          presentedUnit: 1000,
+          figures: { revenue: { value: 2_900_000_000, source: ["Revenue"] } },
+          lines: [
+            { statement: "income", order: 0, label: "Revenue", value: 2_900_000_000, page: 12 },
+            { statement: "income", order: 1, label: "Cost of sales", value: -900_000_000, page: 12 },
+            { statement: "balance", order: 0, label: "Cash", value: 400_000_000, parent: 2, item: "cash" },
+            { statement: "balance", order: 1, label: "Goodwill", value: 0, parent: 2 },
+            { statement: "balance", order: 2, label: "Total assets", value: 400_000_000, item: "totalAssets" },
+          ],
+        });
+      if (url.pathname.endsWith("/0000000001"))
+        return body({
+          ...detail(
+            { ...company("0000000001", "Abc", abcAi, null), financeRuleSet: abcKind },
+            { state: "no-report", ruleSet: abcKind ?? "general" },
+            [],
+          ),
+          names: [{ name: "ABC SPÓŁKA AKCYJNA", status: abcName }],
+        });
       return body(
         detail(
           company("0000533217", "Kruk", true, "2026-11-02T09:00:00Z"),
           {
             state: "scored",
             ruleSet: "collector",
-            scorecard: { dimensions: DIMS.map((name) => ({ name, signal: name === "Asset Coverage" ? "red" : "green", metrics: [{ name: `${name} metric`, value: 1, formattedValue: "1.0×", signal: name === "Asset Coverage" ? "red" : "green" }] })), confidence: { level: "high", periodEnd: "2025-12-31", yearsBehind: 0, years: 3, missing: [], thinDimensions: [], facts: [] } },
-            source: { format: "esef", scope: "group", latestPeriodEnd: "2025-12-31", years: 3, interim: { periodEnd: "2026-06-30", months: 6, label: "H1 2026", ttm: ["revenue"], comparative: "H1 2025" } },
-            refinancing: { bonds: [{ isin: "x", name: "KRU0829", maturityDay: "2029-08-12", currency: "PLN", amount: 100_000_000 }], report: { periodEnd: "2025-12-31", scope: "group", currency: "PLN", cash: 400_000_000, due12: 0, due24: 0, listed: 100_000_000 }, signal: "green", notes: [] },
+            scorecard: {
+              dimensions: DIMS.map((name) => ({
+                name,
+                signal: name === "Asset Coverage" ? "red" : "green",
+                metrics: [
+                  {
+                    name: `${name} metric`,
+                    value: 1,
+                    formattedValue: "1.0×",
+                    signal: name === "Asset Coverage" ? "red" : "green",
+                  },
+                ],
+              })),
+              confidence: {
+                level: "high",
+                periodEnd: "2025-12-31",
+                yearsBehind: 0,
+                years: 3,
+                missing: [],
+                thinDimensions: [],
+                facts: [],
+              },
+            },
+            source: {
+              format: "esef",
+              scope: "group",
+              latestPeriodEnd: "2025-12-31",
+              years: 3,
+              interim: {
+                periodEnd: "2026-06-30",
+                months: 6,
+                label: "H1 2026",
+                ttm: ["revenue"],
+                comparative: "H1 2025",
+              },
+            },
+            refinancing: {
+              bonds: [{ isin: "x", name: "KRU0829", maturityDay: "2029-08-12", currency: "PLN", amount: 100_000_000 }],
+              report: {
+                periodEnd: "2025-12-31",
+                scope: "group",
+                currency: "PLN",
+                cash: 400_000_000,
+                due12: 0,
+                due24: 0,
+                listed: 100_000_000,
+              },
+              signal: "green",
+              notes: [],
+            },
           },
-          [{ period: "2025-12-31#group", periodStart: "2025-01-01", periodEnd: "2025-12-31", months: 12, scope: "group", currency: "PLN", column: "current", reportPeriodEnd: "2025-12-31", figures: { revenue: { value: 2_900_000_000, source: ["Revenue"] }, cash: { value: 400_000_000, source: ["Cash"] } }, review: { status: review }, filing: { key: "k", sha256: "abc", format: "esef", checks: [] }, enteredBy: "you", importedAt: "2026-11-03T10:00:00Z", lines: 2 }],
+          [
+            {
+              period: "2025-12-31#group",
+              periodStart: "2025-01-01",
+              periodEnd: "2025-12-31",
+              months: 12,
+              scope: "group",
+              currency: "PLN",
+              column: "current",
+              reportPeriodEnd: "2025-12-31",
+              figures: {
+                revenue: { value: 2_900_000_000, source: ["Revenue"] },
+                cash: { value: 400_000_000, source: ["Cash"] },
+              },
+              review: { status: review },
+              filing: { key: "k", sha256: "abc", format: "esef", checks: [] },
+              enteredBy: "you",
+              importedAt: "2026-11-03T10:00:00Z",
+              lines: 2,
+            },
+          ],
         ),
       );
     });
   });
   test.beforeEach(async ({ page }) => {
-    await page.route("**/catalyst/work", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ kind: "judgement", who: "agent", entityId: "0000533217", name: "Kruk", detail: "no judgement yet" }, { kind: "lender-kind", who: "you", entityId: "0000533217", name: "Kruk", detail: "a Finance company of no known kind" }] }) }));
+    await page.route("**/catalyst/work", (r) =>
+      r.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            { kind: "judgement", who: "agent", entityId: "0000533217", name: "Kruk", detail: "no judgement yet" },
+            {
+              kind: "lender-kind",
+              who: "you",
+              entityId: "0000533217",
+              name: "Kruk",
+              detail: "a Finance company of no known kind",
+            },
+          ],
+        }),
+      }),
+    );
     await page.route("**/catalyst/checklist**", async (r) => {
-      if (r.request().method() === "PUT") writes.push(`${new URL(r.request().url()).pathname.replace(/^.*\/catalyst/, "")} ${r.request().postData()}`);
-      await r.fulfill({ contentType: "application/json", body: JSON.stringify({ checklist: [{ entityId: "0000000001", krs: "0000000001", year: 2025, scope: "group", where: "KRS repository, KRS 0000000001", status: "missing", by: "agent", at: "2026-11-08T10:00:00Z" }] }) });
+      if (r.request().method() === "PUT")
+        writes.push(`${new URL(r.request().url()).pathname.replace(/^.*\/catalyst/, "")} ${r.request().postData()}`);
+      await r.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          checklist: [
+            {
+              entityId: "0000000001",
+              krs: "0000000001",
+              year: 2025,
+              scope: "group",
+              where: "KRS repository, KRS 0000000001",
+              status: "missing",
+              by: "agent",
+              at: "2026-11-08T10:00:00Z",
+            },
+          ],
+        }),
+      });
     });
     agentTokens = [{ id: "a1", name: "Laptop", createdAt: "2026-11-08T10:00:00Z", lastUsedAt: "2026-11-09T10:00:00Z" }];
     await page.route("**/catalyst/agent-tokens**", async (r) => {
       const method = r.request().method();
       if (method === "POST") {
-        const made = { id: "b2", name: (r.request().postDataJSON() as { name: string }).name, createdAt: "2026-11-12T10:00:00Z", lastUsedAt: null };
+        const made = {
+          id: "b2",
+          name: (r.request().postDataJSON() as { name: string }).name,
+          createdAt: "2026-11-12T10:00:00Z",
+          lastUsedAt: null,
+        };
         agentTokens.push(made);
-        return r.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ...made, token: "T".repeat(43) }) });
+        return r.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify({ ...made, token: "T".repeat(43) }),
+        });
       }
       if (method === "DELETE") agentTokens = agentTokens.filter((t) => !r.request().url().endsWith(`/${t.id}`));
       await r.fulfill({ contentType: "application/json", body: JSON.stringify({ tokens: agentTokens }) });
@@ -2122,12 +2796,41 @@ test.describe("catalyst view", () => {
     analysis,
     years,
     filings: [],
-    analyses: c.judgedAt ? [{ at: c.judgedAt, markdown: "# Kruk\n\n- Kruk S.A.\n\n| Dimension | Signal |\n|---|---|\n| Debt service | green |\n\n**Judgement:** Debt service is comfortable.\n\nWatch the next bond.", by: "agent", source: "agent" }] : [],
-    documents: [{ sha256: "d".repeat(64), fileName: "audit.pdf", kind: "audit", date: "2026-03-31", title: "Auditor's report FY2025", size: 1000, by: "agent (claude)", at: "2026-11-08T10:00:00Z" }],
+    analyses: c.judgedAt
+      ? [
+          {
+            at: c.judgedAt,
+            markdown:
+              "# Kruk\n\n- Kruk S.A.\n\n| Dimension | Signal |\n|---|---|\n| Debt service | green |\n\n**Judgement:** Debt service is comfortable.\n\nWatch the next bond.",
+            by: "agent",
+            source: "agent",
+          },
+        ]
+      : [],
+    documents: [
+      {
+        sha256: "d".repeat(64),
+        fileName: "audit.pdf",
+        kind: "audit",
+        date: "2026-03-31",
+        title: "Auditor's report FY2025",
+        size: 1000,
+        by: "agent (claude)",
+        at: "2026-11-08T10:00:00Z",
+      },
+    ],
     collected: [],
     names: [],
     bonds: [],
-    track: { company: c.shortName, prefix: null, since: "2020-01-02", counts: { repaid: 2, early: 0, "below-par": 0, "past-maturity": 0, listed: 1, unknown: 0 }, bonds: [], flags: [], attention: [] },
+    track: {
+      company: c.shortName,
+      prefix: null,
+      since: "2020-01-02",
+      counts: { repaid: 2, early: 0, "below-par": 0, "past-maturity": 0, listed: 1, unknown: 0 },
+      bonds: [],
+      flags: [],
+      attention: [],
+    },
   });
 
   test("in the menu; every listed bond but the stale ones, the best net yield first", async ({ page }) => {
@@ -2138,7 +2841,11 @@ test.describe("catalyst view", () => {
     await expect(page.getByTestId("catalyst-date")).toContainText("2026-11-05");
     const rows = page.getByTestId("catalyst-table").locator("tbody tr");
     await expect(rows).toHaveCount(3);
-    expect(await rows.evaluateAll((trs) => trs.map((tr) => tr.getAttribute("data-code")))).toEqual(["ABC1227", "KRU0829", "WAW0130"]);
+    expect(await rows.evaluateAll((trs) => trs.map((tr) => tr.getAttribute("data-code")))).toEqual([
+      "ABC1227",
+      "KRU0829",
+      "WAW0130",
+    ]);
     await expect(page.getByTestId("filters-summary")).toContainText("3 of 4 bonds (+ 1 stale, hidden)");
     const kru = rows.filter({ hasText: "KRU0829" });
     await expect(kru).toContainText("6,10%");
@@ -2147,8 +2854,14 @@ test.describe("catalyst view", () => {
     await expect(rows.filter({ hasText: "WAW0130" })).toContainText("no terms yet");
     // The interest period: past the record day (green), before it (amber, accrued interest paid), none without periods.
     await expect(kru.getByTestId("catalyst-period")).toHaveAttribute("data-after-record", "true");
-    await expect(rows.filter({ hasText: "ABC1227" }).getByTestId("catalyst-period")).toHaveAttribute("data-after-record", "false");
-    await expect(rows.filter({ hasText: "ABC1227" }).getByTestId("catalyst-period")).toHaveAttribute("title", /day 132 of 183 .*record day 2026-12-22.*taxes the coupon in full/);
+    await expect(rows.filter({ hasText: "ABC1227" }).getByTestId("catalyst-period")).toHaveAttribute(
+      "data-after-record",
+      "false",
+    );
+    await expect(rows.filter({ hasText: "ABC1227" }).getByTestId("catalyst-period")).toHaveAttribute(
+      "title",
+      /day 132 of 183 .*record day 2026-12-22.*taxes the coupon in full/,
+    );
     await expect(rows.filter({ hasText: "WAW0130" }).getByTestId("catalyst-period")).toHaveCount(0);
 
     await page.getByTestId("catalyst-stale").click();
@@ -2170,7 +2883,9 @@ test.describe("catalyst view", () => {
     await page.getByTestId("catalyst-view-new").click();
     await page.getByTestId("catalyst-view-name").fill("Liquid, small");
     await page.getByTestId("catalyst-view-save").click();
-    await expect.poll(() => views.map((v) => [v.name, v.params["liq"], v.params["sort"]])).toEqual([["Liquid, small", "medium", "-premium"]]);
+    await expect
+      .poll(() => views.map((v) => [v.name, v.params["liq"], v.params["sort"]]))
+      .toEqual([["Liquid, small", "medium", "-premium"]]);
     await page.getByTestId("filters-reset").click();
     await expect(rows).toHaveCount(3);
     await page.getByTestId("catalyst-view").selectOption("Liquid, small");
@@ -2184,7 +2899,9 @@ test.describe("catalyst view", () => {
     await expect(page.getByTestId("catalyst-view-update")).toHaveCount(0);
   });
 
-  test("the view's companies: only these or all but these; other companies' bonds on demand; saved with the view", async ({ page }) => {
+  test("the view's companies: only these or all but these; other companies' bonds on demand; saved with the view", async ({
+    page,
+  }) => {
     await page.goto("/#/catalyst");
     const rows = page.getByTestId("catalyst-table").locator("tbody tr");
     await expect(rows).toHaveCount(3);
@@ -2194,7 +2911,9 @@ test.describe("catalyst view", () => {
     await expect(page).toHaveURL(/co=0000533217/);
     await expect(rows).toHaveCount(1);
     await expect(page.getByTestId("catalyst-co")).toContainText("Only Kruk");
-    await expect(page.getByTestId("catalyst-others")).toContainText("2 bonds from other companies match the other filters");
+    await expect(page.getByTestId("catalyst-others")).toContainText(
+      "2 bonds from other companies match the other filters",
+    );
     await page.getByTestId("catalyst-others-toggle").click();
     await expect(rows).toHaveCount(3);
     await expect(rows.filter({ hasText: "ABC1227" })).toHaveClass(/outside/);
@@ -2227,17 +2946,44 @@ test.describe("catalyst view", () => {
     await expect(page).not.toHaveURL(/co=/);
   });
 
-  test("a group is found by its issuers' names, and hiding one of them says which others go with it", async ({ page }) => {
+  test("a group is found by its issuers' names, and hiding one of them says which others go with it", async ({
+    page,
+  }) => {
     const [kruk, abc] = screen.rows;
     const group = { groupId: "LEI:GROUP", groupShort: "Granbero" };
-    const rowsWithGroup = [kruk, { ...abc, ...group, isin: "PLG1", code: "GHE1", entityId: "1", issuerShort: "Ghelamco Invest", issuer: "Ghelamco Invest Sp. z o.o." }, { ...abc, ...group, isin: "PLG2", code: "KEM1", entityId: "2", issuerShort: "Kemberton", issuer: "Kemberton Sp. z o.o." }];
-    await page.route("**/catalyst/bonds", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ...screen, rows: rowsWithGroup }) }));
+    const rowsWithGroup = [
+      kruk,
+      {
+        ...abc,
+        ...group,
+        isin: "PLG1",
+        code: "GHE1",
+        entityId: "1",
+        issuerShort: "Ghelamco Invest",
+        issuer: "Ghelamco Invest Sp. z o.o.",
+      },
+      {
+        ...abc,
+        ...group,
+        isin: "PLG2",
+        code: "KEM1",
+        entityId: "2",
+        issuerShort: "Kemberton",
+        issuer: "Kemberton Sp. z o.o.",
+      },
+    ];
+    await page.route("**/catalyst/bonds", (r) =>
+      r.fulfill({ contentType: "application/json", body: JSON.stringify({ ...screen, rows: rowsWithGroup }) }),
+    );
     await page.goto("/#/catalyst?co=0000533217&cm=out");
     const rows = page.getByTestId("catalyst-table").locator("tbody tr");
     await expect(rows).toHaveCount(2);
     const ghelamco = rows.filter({ hasText: "GHE1" });
     await expect(ghelamco.getByTestId("catalyst-group")).toContainText("Granbero");
-    await expect(ghelamco.getByTestId("catalyst-co-toggle")).toHaveAttribute("title", "Hide Granbero (Ghelamco Invest, Kemberton)'s bonds in this view");
+    await expect(ghelamco.getByTestId("catalyst-co-toggle")).toHaveAttribute(
+      "title",
+      "Hide Granbero (Ghelamco Invest, Kemberton)'s bonds in this view",
+    );
     await page.getByTestId("catalyst-co").click();
     await page.getByTestId("catalyst-co-search").fill("ghelamco");
     await expect(page.getByTestId("catalyst-co-add")).toContainText("Granbero Ghelamco Invest, Kemberton");
@@ -2252,7 +2998,12 @@ test.describe("catalyst view", () => {
     await page.setViewportSize({ width: 1333, height: 500 });
     await page.addInitScript(() => window.localStorage.setItem("portfolio-tracker.bondPanel.height", "0.75"));
     await page.goto("/#/catalyst");
-    await page.getByTestId("catalyst-table").locator("tbody tr").filter({ hasText: "KRU0829" }).getByTestId("catalyst-bond").click();
+    await page
+      .getByTestId("catalyst-table")
+      .locator("tbody tr")
+      .filter({ hasText: "KRU0829" })
+      .getByTestId("catalyst-bond")
+      .click();
     await expect(page.getByTestId("catalyst-panel-title")).toBeVisible();
     const onTop = () =>
       page.evaluate(() => {
@@ -2261,7 +3012,11 @@ test.describe("catalyst view", () => {
         // A point both cover: the filters' bottom edge, below the drawer's top.
         if (drawer.top > bar.bottom - 6) return "no overlap";
         const el = document.elementFromPoint(bar.left + bar.width / 2, bar.bottom - 4);
-        return el?.closest(".chart-panel") ? "drawer" : el?.closest('[data-testid="catalyst-toolbar"]') ? "filters" : "other";
+        return el?.closest(".chart-panel")
+          ? "drawer"
+          : el?.closest('[data-testid="catalyst-toolbar"]')
+            ? "filters"
+            : "other";
       });
     await expect.poll(onTop).toBe("drawer");
     // Typing in a filter brings the filters up; done with them, the drawer is back on top.
@@ -2298,9 +3053,16 @@ test.describe("catalyst view", () => {
     await expect(title).toContainText("KRU0829");
   });
 
-  test("a bond's price chart: the price and its change on top, a span picker, a chip per series, the day pointed at in the header", async ({ page }) => {
+  test("a bond's price chart: the price and its change on top, a span picker, a chip per series, the day pointed at in the header", async ({
+    page,
+  }) => {
     await page.goto("/#/catalyst");
-    await page.getByTestId("catalyst-table").locator("tbody tr").filter({ hasText: "KRU0829" }).getByTestId("catalyst-bond").click();
+    await page
+      .getByTestId("catalyst-table")
+      .locator("tbody tr")
+      .filter({ hasText: "KRU0829" })
+      .getByTestId("catalyst-bond")
+      .click();
     const now = page.getByTestId("catalyst-price-now");
     await expect(now).toContainText("101,00");
     await expect(now).toContainText("+0,10 since 2026-11-04");
@@ -2326,13 +3088,22 @@ test.describe("catalyst view", () => {
     await series.getByRole("button", { name: "Bid" }).click();
     await expect(lines).toHaveCount(before);
     // The span: the sessions read from 3 months back.
-    const asked = page.waitForRequest((r) => /\/catalyst\/bonds\/PL[^/]*\?.*from=/.test(r.url()) && r.url().includes(`from=${new Date(Date.now() - 91 * 86_400_000).toISOString().slice(0, 7)}`));
+    const asked = page.waitForRequest(
+      (r) =>
+        /\/catalyst\/bonds\/PL[^/]*\?.*from=/.test(r.url()) &&
+        r.url().includes(`from=${new Date(Date.now() - 91 * 86_400_000).toISOString().slice(0, 7)}`),
+    );
     await page.getByTestId("catalyst-range").getByRole("button", { name: "3M" }).click();
     await asked;
-    await expect(page.getByTestId("catalyst-range").getByRole("button", { name: "3M" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("catalyst-range").getByRole("button", { name: "3M" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
-  test("a bond's premium against its issuer, sector and market: what moved it, in a line; a fixed coupon's yield against the State's", async ({ page }) => {
+  test("a bond's premium against its issuer, sector and market: what moved it, in a line; a fixed coupon's yield against the State's", async ({
+    page,
+  }) => {
     const dates = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"];
     const band = (m: number) => ({ median: m, q1: m - 0.01, q3: m + 0.01 });
     const premium = (basis: "wz" | "fixed-curve") => ({
@@ -2340,19 +3111,65 @@ test.describe("catalyst view", () => {
       industry: "Finance",
       issuerBonds: 2,
       // The bond and its issuer's other bonds widen by 2 pp; Finance and the market stay.
-      series: dates.map((date, i) => ({ date, bond: i === 1 ? null : 0.03 + (i * 0.02) / 3, issuer: 0.025 + (i * 0.015) / 3, sector: band(0.028), market: band(0.03) })),
-      moves: { from: "2026-11-02", to: "2026-11-05", bond: 0.02, issuer: 0.015, sector: 0, market: 0, verdict: "issuer" },
-      ...(basis === "fixed-curve" ? { yields: [{ date: "2026-11-02", yield: 0.08, gov: 0.05 }, { date: "2026-11-05", yield: 0.1, gov: 0.05 }] } : {}),
+      series: dates.map((date, i) => ({
+        date,
+        bond: i === 1 ? null : 0.03 + (i * 0.02) / 3,
+        issuer: 0.025 + (i * 0.015) / 3,
+        sector: band(0.028),
+        market: band(0.03),
+      })),
+      moves: {
+        from: "2026-11-02",
+        to: "2026-11-05",
+        bond: 0.02,
+        issuer: 0.015,
+        sector: 0,
+        market: 0,
+        verdict: "issuer",
+      },
+      ...(basis === "fixed-curve"
+        ? {
+            yields: [
+              { date: "2026-11-02", yield: 0.08, gov: 0.05 },
+              { date: "2026-11-05", yield: 0.1, gov: 0.05 },
+            ],
+          }
+        : {}),
     });
     let basis: "wz" | "fixed-curve" = "wz";
     await page.route("**/catalyst/bonds/PL*", (r) =>
       r.fulfill({
         contentType: "application/json",
-        body: JSON.stringify({ bond: { isin: "x", code: "KRU0829", maturity: "2029-08-12", firstSeen: "2024-01-02", markets: ["GPW ASO"] }, terms: null, coupons: [], market: "GPW ASO", sessions: dates.map((date) => ({ date, close: 101, trades: 1, turnover: 10000, nominal: 1000 })), quotes: [], events: [], track: { company: null, prefix: "KRU", since: "2020-01-02", counts: { repaid: 0, early: 0, "below-par": 0, "past-maturity": 0, listed: 1, unknown: 0 }, bonds: [], flags: [], attention: [], reported: [] }, company: null, premium: premium(basis) }),
+        body: JSON.stringify({
+          bond: { isin: "x", code: "KRU0829", maturity: "2029-08-12", firstSeen: "2024-01-02", markets: ["GPW ASO"] },
+          terms: null,
+          coupons: [],
+          market: "GPW ASO",
+          sessions: dates.map((date) => ({ date, close: 101, trades: 1, turnover: 10000, nominal: 1000 })),
+          quotes: [],
+          events: [],
+          track: {
+            company: null,
+            prefix: "KRU",
+            since: "2020-01-02",
+            counts: { repaid: 0, early: 0, "below-par": 0, "past-maturity": 0, listed: 1, unknown: 0 },
+            bonds: [],
+            flags: [],
+            attention: [],
+            reported: [],
+          },
+          company: null,
+          premium: premium(basis),
+        }),
       }),
     );
     await page.goto("/#/catalyst");
-    await page.getByTestId("catalyst-table").locator("tbody tr").filter({ hasText: "KRU0829" }).getByTestId("catalyst-bond").click();
+    await page
+      .getByTestId("catalyst-table")
+      .locator("tbody tr")
+      .filter({ hasText: "KRU0829" })
+      .getByTestId("catalyst-bond")
+      .click();
     const views = page.getByTestId("catalyst-chart-view");
     // A floating bond: price and premium, no yield.
     await expect(views.getByRole("tab")).toHaveText(["Price", "Premium"]);
@@ -2361,8 +3178,15 @@ test.describe("catalyst view", () => {
     await expect(now).toContainText("5,00 pp");
     await expect(now).toContainText("+2,00 pp since 2026-11-02");
     await expect(now).toContainText("last trade 2026-11-05 · issuer 4,00 pp · Finance 2,80 pp · market 3,00 pp");
-    await expect(page.getByTestId("catalyst-premium-verdict")).toContainText("Mostly the issuer (its other bonds moved too, the sector didn't). This bond +2,00 pp · issuer +1,50 pp · Finance 0,00 pp · market 0,00 pp");
-    await expect(page.getByTestId("catalyst-premium-series").getByRole("button")).toHaveText(["KRU0829", "Issuer's other bonds", "Finance median", "Market median"]);
+    await expect(page.getByTestId("catalyst-premium-verdict")).toContainText(
+      "Mostly the issuer (its other bonds moved too, the sector didn't). This bond +2,00 pp · issuer +1,50 pp · Finance 0,00 pp · market 0,00 pp",
+    );
+    await expect(page.getByTestId("catalyst-premium-series").getByRole("button")).toHaveText([
+      "KRU0829",
+      "Issuer's other bonds",
+      "Finance median",
+      "Market median",
+    ]);
     // Pointing at a day: its figures in the header.
     const chart = (await page.getByTestId("catalyst-premium-chart").boundingBox())!;
     await page.mouse.move(chart.x + 60, chart.y + chart.height / 2);
@@ -2377,7 +3201,9 @@ test.describe("catalyst view", () => {
     await expect(page.getByTestId("catalyst-yield-now")).toContainText("State 5,00% · premium 5,00 pp");
   });
 
-  test("on a phone: a bond opens as a page of its own, the chart first; Back goes back to the list", async ({ page }) => {
+  test("on a phone: a bond opens as a page of its own, the chart first; Back goes back to the list", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/#/catalyst");
     await page.getByTestId("catalyst-row").filter({ hasText: "KRU0829" }).getByRole("button").first().click();
@@ -2416,7 +3242,9 @@ test.describe("catalyst view", () => {
     await page.getByTestId("catalyst-tab-yield").click();
     await expect(page.getByTestId("catalyst-yield-facts")).toContainText("TOS1129 (retail, 3 y)");
     await page.getByTestId("catalyst-tab-coupons").click();
-    await expect(page.locator(".cat-period-now")).toContainText("Past the record day (2026-11-04): this coupon (paid 2026-11-12) goes to the seller");
+    await expect(page.locator(".cat-period-now")).toContainText(
+      "Past the record day (2026-11-04): this coupon (paid 2026-11-12) goes to the seller",
+    );
     const periods = page.getByTestId("catalyst-coupons").locator("tbody tr");
     await expect(periods).toHaveCount(2);
     // The latest period first, and it's the current one.
@@ -2431,8 +3259,13 @@ test.describe("catalyst view", () => {
     await expect(page.getByTestId("catalyst-track").locator("tbody tr")).toHaveCount(3);
     // What the issuer's own reports say, with the report and its passage; and how far they were read.
     const reported = page.getByTestId("catalyst-track-reported");
-    await expect(reported).toContainText("Bondholders' meeting 2026-03-02 · KRU0829 · meeting called to change the security");
-    await expect(reported.getByRole("link", { name: "ESPI 9/2026" })).toHaveAttribute("href", "https://example.com/espi-9");
+    await expect(reported).toContainText(
+      "Bondholders' meeting 2026-03-02 · KRU0829 · meeting called to change the security",
+    );
+    await expect(reported.getByRole("link", { name: "ESPI 9/2026" })).toHaveAttribute(
+      "href",
+      "https://example.com/espi-9",
+    );
     await expect(reported.locator("blockquote")).toHaveText("Zarząd zwołuje zgromadzenie obligatariuszy");
     await expect(page.getByTestId("catalyst-track")).toContainText("the issuer's current reports, read to 2026-10-31");
     await expect(page.getByTestId("catalyst-track-summary")).not.toContainText("Not paid");
@@ -2440,7 +3273,9 @@ test.describe("catalyst view", () => {
 
   test("the chart: the filtered bonds against the State's curve", async ({ page }) => {
     await page.goto("/#/catalyst?chart=1");
-    await expect(page.getByTestId("catalyst-chart").locator(".recharts-scatter-symbol, .recharts-symbols, circle")).not.toHaveCount(0);
+    await expect(
+      page.getByTestId("catalyst-chart").locator(".recharts-scatter-symbol, .recharts-symbols, circle"),
+    ).not.toHaveCount(0);
   });
 
   test("on a phone: three-line rows", async ({ page }) => {
@@ -2466,14 +3301,23 @@ test.describe("catalyst view", () => {
     await expect(rows.first()).toContainText("No bonds match the filters.");
   });
 
-  test("the issuer dialog: scorecard, judgement, a year marked hand-checked, the lines behind a figure", async ({ page }) => {
+  test("the issuer dialog: scorecard, judgement, a year marked hand-checked, the lines behind a figure", async ({
+    page,
+  }) => {
     await page.goto("/#/catalyst");
-    await page.getByTestId("catalyst-table").locator("tbody tr").filter({ hasText: "KRU0829" }).getByTestId("catalyst-issuer").click();
+    await page
+      .getByTestId("catalyst-table")
+      .locator("tbody tr")
+      .filter({ hasText: "KRU0829" })
+      .getByTestId("catalyst-issuer")
+      .click();
     await expect(page).toHaveURL(/issuer=0000533217/);
     const dialog = page.getByTestId("issuer-dialog");
     await expect(dialog.getByTestId("issuer-name")).toHaveText("Kruk");
     await expect(dialog.getByTestId("issuer-dimension")).toHaveCount(6);
-    await expect(dialog.getByTestId("issuer-source")).toContainText("ESEF, group accounts, FY2025 and 2 earlier + H1 2026 (TTM to 2026-06-30, unaudited) · judgement 2026-11-02");
+    await expect(dialog.getByTestId("issuer-source")).toContainText(
+      "ESEF, group accounts, FY2025 and 2 earlier + H1 2026 (TTM to 2026-06-30, unaudited) · judgement 2026-11-02",
+    );
     await expect(dialog.getByTestId("issuer-source-interim")).toContainText("+ H1 2026 (TTM to 2026-06-30, unaudited)");
     // The summary is the "Judgement:" paragraph, not the header.
     await expect(dialog.getByTestId("issuer-judgement")).toHaveText("Judgement: Debt service is comfortable.");
@@ -2482,9 +3326,14 @@ test.describe("catalyst view", () => {
     await expect(page).toHaveURL(/itab=financials/);
     await expect(dialog.getByTestId("issuer-years")).toContainText("2 900,0");
     // Figures by statement, the balance sheet first.
-    await expect(dialog.getByTestId("issuer-years").locator("tr.cat-section-row")).toHaveText(["Balance sheet", "Income statement"]);
+    await expect(dialog.getByTestId("issuer-years").locator("tr.cat-section-row")).toHaveText([
+      "Balance sheet",
+      "Income statement",
+    ]);
     await dialog.getByTestId("issuer-year-check").click();
-    await expect.poll(() => writes).toEqual([`/entities/0000533217/years/${encodeURIComponent("2025-12-31#group")} {"status":"hand-checked"}`]);
+    await expect
+      .poll(() => writes)
+      .toEqual([`/entities/0000533217/years/${encodeURIComponent("2025-12-31#group")} {"status":"hand-checked"}`]);
     await expect(dialog.getByTestId("issuer-year-review")).toContainText("hand-checked");
     await dialog.getByTestId("issuer-years").getByRole("button", { name: "2 900,0" }).click();
     await expect(dialog.getByTestId("issuer-lines")).toContainText("Revenue, FY2025");
@@ -2548,7 +3397,9 @@ test.describe("catalyst view", () => {
     await expect(dialog).toContainText("debt collector rules");
     await expect(dialog.getByTestId("issuer-kind")).toHaveValue("collector");
     await dialog.getByTestId("issuer-kind").selectOption("");
-    await expect.poll(() => writes).toEqual(['/entities/0000000001 {"financeRuleSet":"collector"}', '/entities/0000000001 {"financeRuleSet":null}']);
+    await expect
+      .poll(() => writes)
+      .toEqual(['/entities/0000000001 {"financeRuleSet":"collector"}', '/entities/0000000001 {"financeRuleSet":null}']);
   });
 
   test("a listed name whose legal name differs is confirmed from the dialog", async ({ page }) => {
@@ -2556,7 +3407,9 @@ test.describe("catalyst view", () => {
     const dialog = page.getByTestId("issuer-dialog");
     await expect(dialog.getByTestId("issuer-name-review")).toContainText("ABC SPÓŁKA AKCYJNA");
     await dialog.getByTestId("issuer-name-confirm").click();
-    await expect.poll(() => writes).toEqual([`/names/${encodeURIComponent("ABC SPÓŁKA AKCYJNA")} {"entityId":"0000000001"}`]);
+    await expect
+      .poll(() => writes)
+      .toEqual([`/names/${encodeURIComponent("ABC SPÓŁKA AKCYJNA")} {"entityId":"0000000001"}`]);
     await expect(dialog.getByTestId("issuer-name-review")).toHaveCount(0);
   });
 
@@ -2597,10 +3450,15 @@ test.describe("catalyst view", () => {
     await expect(page.getByTestId("catalyst-table").locator("tbody tr")).toHaveCount(1);
   });
 
-  test("the yield headings explain themselves: an 'i' that opens on hover or a tap, without sorting", async ({ page }) => {
+  test("the yield headings explain themselves: an 'i' that opens on hover or a tap, without sorting", async ({
+    page,
+  }) => {
     await page.goto("/#/catalyst");
     // The view's own order, the best net yield first, is marked on its column.
-    await expect(page.getByTestId("catalyst-table").getByRole("columnheader", { name: /Yield net/ })).toHaveAttribute("aria-sort", "descending");
+    await expect(page.getByTestId("catalyst-table").getByRole("columnheader", { name: /Yield net/ })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
     await page.getByTestId("info-yield").hover();
     await expect(page.getByTestId("info-yield-text")).toContainText("after the 19% tax");
     await page.getByTestId("info-premium").click();
@@ -2619,7 +3477,9 @@ test.describe("catalyst view", () => {
     await expect(page.getByTestId("wiki-title")).toHaveText("Interest period and record day");
   });
 
-  test("the agent's tokens: a named one made beside the others, shown once, with the login command; one revoked after a confirmation", async ({ page }) => {
+  test("the agent's tokens: a named one made beside the others, shown once, with the login command; one revoked after a confirmation", async ({
+    page,
+  }) => {
     await page.goto("/#/catalyst");
     await page.getByTestId("catalyst-settings-toggle").click();
     const panel = page.getByTestId("agent-token");
@@ -2672,7 +3532,13 @@ test.describe("catalyst view", () => {
 });
 
 // The sample's accounts are at Polish brokers: the report's years are made up (one US bond sold, its redemption, dollars spent).
-const usd = (amount: number, rate: number, rateDate: string) => ({ amount, currency: "USD", rate, rateDate, pln: Math.round(amount * rate * 100) / 100 });
+const usd = (amount: number, rate: number, rateDate: string) => ({
+  amount,
+  currency: "USD",
+  rate,
+  rateDate,
+  pln: Math.round(amount * rate * 100) / 100,
+});
 const taxYear = {
   year: 2026,
   sales: [
@@ -2689,7 +3555,9 @@ const taxYear = {
       proceeds: usd(2032.5, 3.9, "2026-03-05"),
       accruedInterest: 12.5,
       fee: usd(2, 3.9, "2026-03-05"),
-      lots: [{ buyDate: "2026-01-06", settleDate: "2026-01-07", quantity: 2, fee: 2, cost: usd(2022, 4.1, "2026-01-06") }],
+      lots: [
+        { buyDate: "2026-01-06", settleDate: "2026-01-07", quantity: 2, fee: 2, cost: usd(2022, 4.1, "2026-01-06") },
+      ],
       cost: 8298,
       income: -371.25,
       problems: [],
@@ -2714,7 +3582,17 @@ const taxYear = {
       ],
       proceeds: 11029.5,
       costs: 12435.3,
-      lots: [{ buyDate: "2026-01-06", settleDate: "2026-01-07", quantity: 3, fee: 3, accrued: 12, price: 100.5, cost: usd(3033, 4.1, "2026-01-06") }],
+      lots: [
+        {
+          buyDate: "2026-01-06",
+          settleDate: "2026-01-07",
+          quantity: 3,
+          fee: 3,
+          accrued: 12,
+          price: 100.5,
+          cost: usd(3033, 4.1, "2026-01-06"),
+        },
+      ],
       income: 0,
       loss: -1405.8,
       tax: 0,
@@ -2735,7 +3613,17 @@ const taxYear = {
       parts: [{ label: "Redeemed", value: usd(1000, 3.8, "2026-04-30") }],
       proceeds: 3800,
       costs: 3727.8,
-      lots: [{ buyDate: "2026-02-02", settleDate: "2026-02-03", quantity: 1, fee: 1, accrued: 0, price: 98, cost: usd(981, 3.95, "2026-02-02") }],
+      lots: [
+        {
+          buyDate: "2026-02-02",
+          settleDate: "2026-02-03",
+          quantity: 1,
+          fee: 1,
+          accrued: 0,
+          price: 98,
+          cost: usd(981, 3.95, "2026-02-02"),
+        },
+      ],
       discount: usd(19, 3.8, "2026-04-30"),
       income: 72.2,
       tax: 13.72,
@@ -2764,14 +3652,23 @@ const taxYear = {
 };
 
 test.describe("tax", () => {
-  test("who settles each account's tax; per year sections C and G and the currency result, folding out into their rates", async ({ page }) => {
+  test("who settles each account's tax; per year sections C and G and the currency result, folding out into their rates", async ({
+    page,
+  }) => {
     let put: unknown = null;
     await page.route("**/tax", async (route) => {
       const res = await fetchFresh(route);
       const real = (await res.json()) as { accounts: { account: string; taxMode: string }[]; years: unknown[] };
       expect(real.accounts.find((a) => a.account === "ike")?.taxMode).toBe("TAX_FREE"); // by the rule
       expect(real.accounts.find((a) => a.account === "ibkr")?.taxMode).toBe("BROKER");
-      await route.fulfill({ response: res, json: { accounts: real.accounts.map((a) => (a.account === "ibkr" ? { ...a, taxMode: "SELF", set: true } : a)), years: [taxYear], problems: [] } });
+      await route.fulfill({
+        response: res,
+        json: {
+          accounts: real.accounts.map((a) => (a.account === "ibkr" ? { ...a, taxMode: "SELF", set: true } : a)),
+          years: [taxYear],
+          problems: [],
+        },
+      });
     });
     await page.route("**/accounts/*/tax-mode", async (route) => {
       put = route.request().postDataJSON();
@@ -2781,9 +3678,16 @@ test.describe("tax", () => {
     await page.getByTestId("nav-tax").click();
     await expect(page).toHaveURL(/#\/tax$/);
     await expect(page.getByRole("heading", { name: "Tax", level: 2 })).toBeVisible();
-    await expect(page.locator('[data-testid="tax-account"][data-account="ibkr"]').getByTestId("tax-mode-select")).toHaveValue("SELF");
-    await expect(page.locator('[data-testid="tax-account"][data-account="ike"] option:checked')).toHaveText("Tax-free (IKE/IKZE) (rule)");
-    await page.locator('[data-testid="tax-account"][data-account="broker"]').getByTestId("tax-mode-select").selectOption("SELF");
+    await expect(
+      page.locator('[data-testid="tax-account"][data-account="ibkr"]').getByTestId("tax-mode-select"),
+    ).toHaveValue("SELF");
+    await expect(page.locator('[data-testid="tax-account"][data-account="ike"] option:checked')).toHaveText(
+      "Tax-free (IKE/IKZE) (rule)",
+    );
+    await page
+      .locator('[data-testid="tax-account"][data-account="broker"]')
+      .getByTestId("tax-mode-select")
+      .selectOption("SELF");
     await expect.poll(() => put).toEqual({ taxMode: "SELF" });
 
     const c = page.getByTestId("tax-section-c");
@@ -2804,7 +3708,9 @@ test.describe("tax", () => {
     await expect(details).toContainText("Last coupon (2026-11-15)");
     // One row per purchase: its total, what it is made of under it, at its own rate.
     const lot = details.locator("tr", { hasText: "Bought 2026-01-06, 3 at 100,5%" });
-    await expect(lot).toContainText(/settled 2026-01-07 · price 3\s018,00 \+ accrued interest 12,00 \+ commission 3,00/);
+    await expect(lot).toContainText(
+      /settled 2026-01-07 · price 3\s018,00 \+ accrued interest 12,00 \+ commission 3,00/,
+    );
     await expect(lot).toContainText(/3\s033,00/);
     await expect(details.locator("tr.head", { hasText: "Cost" })).toContainText(/12\s435,30/);
     await expect(details.locator("tr.result")).toContainText("30,75"); // in USD: 3 063,75 − 3 033,00
@@ -2813,7 +3719,9 @@ test.describe("tax", () => {
     await expect(bill).toContainText("72,20 zł");
     await bill.click();
     await expect(details.locator("tr.head", { hasText: "Cost" })).toContainText("981,00"); // price and commission: both deducted
-    await expect(details.locator("tr", { hasText: "Bought 2026-02-02" })).toContainText("price 980,00 + commission 1,00");
+    await expect(details.locator("tr", { hasText: "Bought 2026-02-02" })).toContainText(
+      "price 980,00 + commission 1,00",
+    );
     await expect(details.locator("tr.result")).toContainText("Discount");
     await expect(details.locator("tr.result")).toContainText("3,8000");
     await expect(g.locator("tfoot")).toContainText("13,72 zł");
@@ -2828,7 +3736,15 @@ test.describe("tax", () => {
 
   test("on a phone: the page fits, wide tables scroll on their own", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.route("**/tax", (route) => route.fulfill({ json: { accounts: [{ account: "ibkr", taxMode: "SELF", set: true }], years: [taxYear], problems: ["Something to check (made up)."] } }));
+    await page.route("**/tax", (route) =>
+      route.fulfill({
+        json: {
+          accounts: [{ account: "ibkr", taxMode: "SELF", set: true }],
+          years: [taxYear],
+          problems: ["Something to check (made up)."],
+        },
+      }),
+    );
     await page.goto("/#/tax");
     await expect(page.getByTestId("tax-problems")).toContainText("Something to check");
     await expect(page.getByTestId("tax-sale")).toBeVisible();
@@ -2860,12 +3776,18 @@ test.describe("IKE and IKZE limits", () => {
     const year = new Date().getFullYear();
     const kind = (paidIn: number, limit: number) => ({ paidIn, transfers: 0, limit, left: limit - paidIn });
     await page.route("**/limits", (route) =>
-      route.fulfill({ json: { years: [{ year, IKE: kind(28260, 28260), IKZE: kind(16956, 16956) }], accounts: { IKE: ["ike"], IKZE: ["ikze"] } } }),
+      route.fulfill({
+        json: {
+          years: [{ year, IKE: kind(28260, 28260), IKZE: kind(16956, 16956) }],
+          accounts: { IKE: ["ike"], IKZE: ["ikze"] },
+        },
+      }),
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await expect(page.getByTestId("limits-summary-IKZE")).toContainText(`IKZE ${year}`);
-    const box = async (k: string, sel: string) => (await page.getByTestId(`limits-summary-${k}`).locator(sel).first().boundingBox())!;
+    const box = async (k: string, sel: string) =>
+      (await page.getByTestId(`limits-summary-${k}`).locator(sel).first().boundingBox())!;
     for (const sel of [":scope > span", ".limit-bar"]) {
       const [ike, ikze] = [await box("IKE", sel), await box("IKZE", sel)];
       expect(Math.abs(ike.x - ikze.x)).toBeLessThan(1);
@@ -2876,7 +3798,9 @@ test.describe("IKE and IKZE limits", () => {
     expect(Math.abs(text.x + text.width - (bar.x + bar.width))).toBeLessThan(1);
   });
 
-  test("set in Cash flows per year; the Dashboard shows this year's; the form says what's left for an IKE deposit", async ({ page }) => {
+  test("set in Cash flows per year; the Dashboard shows this year's; the form says what's left for an IKE deposit", async ({
+    page,
+  }) => {
     const year = new Date().getFullYear();
     await page.goto("/#/cash-flows");
     const panel = page.getByTestId("limits-panel");
@@ -2897,7 +3821,9 @@ test.describe("IKE and IKZE limits", () => {
       await panel.getByTestId("limit-next").click();
       await panel.getByTestId("limit-input-IKE").fill("5000");
       await panel.getByTestId("limit-save").click();
-      await expect(panel.locator(`[data-testid="limit-row"][data-year="${year + 1}"]`).getByTestId("limit-IKE-left")).toHaveText("5 000,00 zł left");
+      await expect(
+        panel.locator(`[data-testid="limit-row"][data-year="${year + 1}"]`).getByTestId("limit-IKE-left"),
+      ).toHaveText("5 000,00 zł left");
 
       await page.goto("/");
       await expect(page.getByTestId("limits-summary-IKE")).toContainText(`IKE ${year}`);

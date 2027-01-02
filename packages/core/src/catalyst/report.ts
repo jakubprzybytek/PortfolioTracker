@@ -13,7 +13,11 @@ import type { BondOutcome } from "./trackRecord.ts";
  * first seen after `from`, and those ended whose last session is `from` or later (they were in the file the last
  * report saw, and are gone now). A run that was missed is caught up by the next, as `from` only moves when one runs.
  */
-export function reportChanges(bonds: CatalystBondItem[], from: IsoDate, through: IsoDate): { added: CatalystBondItem[]; ended: CatalystBondItem[] } {
+export function reportChanges(
+  bonds: CatalystBondItem[],
+  from: IsoDate,
+  through: IsoDate,
+): { added: CatalystBondItem[]; ended: CatalystBondItem[] } {
   const byCode = (a: CatalystBondItem, b: CatalystBondItem) => a.code.localeCompare(b.code);
   return {
     added: bonds.filter((b) => b.firstSeen > from && b.firstSeen <= through).sort(byCode),
@@ -83,7 +87,8 @@ export const OUTCOME_LABEL: Record<BondOutcome, string> = {
 /** Outcomes that call for a look: shown in red. */
 const BAD: BondOutcome[] = ["below-par", "past-maturity", "not-paid", "paid-late", "unknown"];
 
-const num = (x: number, d = 2) => x.toLocaleString("pl-PL", { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/ /g, " ");
+const num = (x: number, d = 2) =>
+  x.toLocaleString("pl-PL", { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/ /g, " ");
 const money = (x: number, currency: string) => `${num(x, 0)} ${currency}`;
 const millions = (x: number, currency: string) => `${num(x / 1e6, 1)}m ${currency}`;
 
@@ -102,7 +107,11 @@ export function scorecardText(s: IssuerSignals | undefined): string | null {
   if (s.state === "out-of-scope") return "not scored (out of scope)";
   const of = (c: string) => s.dimensions.filter((d) => d.signal === c);
   const reds = of("red");
-  const parts = [`${of("green").length} green`, `${of("yellow").length} yellow`, `${reds.length} red${reds.length ? ` (${reds.map((d) => d.name).join(", ")})` : ""}`];
+  const parts = [
+    `${of("green").length} green`,
+    `${of("yellow").length} yellow`,
+    `${reds.length} red${reds.length ? ` (${reds.map((d) => d.name).join(", ")})` : ""}`,
+  ];
   return `${parts.join(", ")}${s.confidence ? `; confidence ${s.confidence}` : ""}${s.latestPeriodEnd ? `; FY${s.latestPeriodEnd.slice(0, 4)}` : ""}`;
 }
 
@@ -124,11 +133,15 @@ function facts(b: ReportBond): [string, string][] {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const shortDate = (d: IsoDate) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const shortDate = (d: IsoDate) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** The subject: "Catalyst: 2 new bonds, 1 ended (3 Dec)"; other stages than prod say theirs. */
 export function reportSubject(r: DailyReport, stage: string): string {
-  const parts = [r.added.length ? plural(r.added.length, "new bond", "new bonds") : "", r.ended.length ? `${r.ended.length} ended` : ""].filter(Boolean);
+  const parts = [
+    r.added.length ? plural(r.added.length, "new bond", "new bonds") : "",
+    r.ended.length ? `${r.ended.length} ended` : "",
+  ].filter(Boolean);
   return `Catalyst: ${parts.join(", ") || "no changes"} (${shortDate(r.through)})${stage === "prod" ? "" : ` [${stage}]`}`;
 }
 
@@ -136,11 +149,18 @@ export function reportSubject(r: DailyReport, stage: string): string {
  * The e-mail: HTML (inline styles: mail clients drop style sheets; one column, so it reads on a phone) and the same as
  * plain text. `appUrl` is the site, for each bond's link to its panel.
  */
-export function renderReport(r: DailyReport, appUrl: string, stage: string): { subject: string; html: string; text: string } {
+export function renderReport(
+  r: DailyReport,
+  appUrl: string,
+  stage: string,
+): { subject: string; html: string; text: string } {
   const subject = reportSubject(r, stage);
   const link = (b: ReportBond) => `${appUrl}/#/catalyst?bond=${b.isin}`;
   // Corporate first: they're the ones a scorecard and a premium are for; then the rest by segment.
-  const order = (a: ReportBond, b: ReportBond) => Number(b.segment === "corporate") - Number(a.segment === "corporate") || a.segment.localeCompare(b.segment) || a.code.localeCompare(b.code);
+  const order = (a: ReportBond, b: ReportBond) =>
+    Number(b.segment === "corporate") - Number(a.segment === "corporate") ||
+    a.segment.localeCompare(b.segment) ||
+    a.code.localeCompare(b.code);
   const added = [...r.added].sort(order);
   const ended = [...r.ended].sort(order);
   const span = r.from === r.through ? r.through : `sessions after ${r.from} up to ${r.through}`;
@@ -155,9 +175,15 @@ export function renderReport(r: DailyReport, appUrl: string, stage: string): { s
   const card = (b: ReportBond, rows: [string, string][], bad = false) =>
     `<div style="border:1px solid ${bad ? "#e0a0a0" : "#d6dbe1"};border-radius:8px;padding:8px 12px;margin:8px 0;background:${bad ? "#fff6f6" : "#ffffff"}">` +
     `<div style="font-size:16px;font-weight:600"><a href="${esc(link(b))}" style="color:#1a5fb4;text-decoration:none">${esc(b.code)}</a> <span style="color:#6b7280;font-weight:400;font-size:12px">${esc(b.isin)}</span></div>` +
-    rows.map(([k, v]) => `<div style="margin-top:2px"><span style="color:#6b7280;font-size:12px">${esc(k)}:</span> ${esc(v)}</div>`).join("") +
+    rows
+      .map(
+        ([k, v]) =>
+          `<div style="margin-top:2px"><span style="color:#6b7280;font-size:12px">${esc(k)}:</span> ${esc(v)}</div>`,
+      )
+      .join("") +
     `</div>`;
-  const section = (title: string, body: string) => `<h2 style="font-size:17px;margin:18px 0 4px">${esc(title)}</h2>${body}`;
+  const section = (title: string, body: string) =>
+    `<h2 style="font-size:17px;margin:18px 0 4px">${esc(title)}</h2>${body}`;
 
   const html =
     `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(subject)}</title></head>` +
@@ -165,11 +191,14 @@ export function renderReport(r: DailyReport, appUrl: string, stage: string): { s
     `<div style="max-width:600px;margin:auto;background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:4px 16px 16px">` +
     `<p style="color:#6b7280;margin:12px 0 0">Catalyst, ${esc(span)}</p>` +
     (added.length ? section(`New bonds (${added.length})`, added.map((b) => card(b, facts(b))).join("")) : "") +
-    (ended.length ? section(`Ended (${ended.length})`, ended.map((b) => card(b, endedFacts(b), BAD.includes(b.outcome))).join("")) : "") +
+    (ended.length
+      ? section(`Ended (${ended.length})`, ended.map((b) => card(b, endedFacts(b), BAD.includes(b.outcome))).join(""))
+      : "") +
     `<p style="color:#6b7280;font-size:12px;margin-top:16px">Portfolio Tracker, <a href="${esc(appUrl)}/#/catalyst" style="color:#1a5fb4">Catalyst</a>. Terms come from obligacje.pl the morning after a listing; a bond without them is read again the next day.</p>` +
     `</div></body></html>`;
 
-  const block = (b: ReportBond, rows: [string, string][]) => [`${b.code} (${b.isin})`, ...rows.map(([k, v]) => `  ${k}: ${v}`), `  ${link(b)}`].join("\n");
+  const block = (b: ReportBond, rows: [string, string][]) =>
+    [`${b.code} (${b.isin})`, ...rows.map(([k, v]) => `  ${k}: ${v}`), `  ${link(b)}`].join("\n");
   const text = [
     `Catalyst, ${span}`,
     ...(added.length ? ["", `NEW BONDS (${added.length})`, ...added.map((b) => `\n${block(b, facts(b))}`)] : []),

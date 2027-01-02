@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { apiSend } from "./api.ts";
 import { fmtNum, parseNum, today } from "./format.ts";
+import { useTxForm } from "./txForm.ts";
 import type { Price } from "./types.ts";
 import { useApi } from "./useApi.ts";
-import { useTxForm } from "./txForm.ts";
 
 /**
  * Values of an asset valued by hand (no price source), in the Instrument view: a small form (date, value per unit) and
@@ -66,9 +66,23 @@ export function ManualValues({ isin, code, currency }: { isin: string; code: str
           void save();
         }}
       >
-        <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} aria-label="Date" data-testid="manual-value-date" />
+        <input
+          type="date"
+          value={date}
+          max={today()}
+          onChange={(e) => setDate(e.target.value)}
+          aria-label="Date"
+          data-testid="manual-value-date"
+        />
         <span className="with-unit">
-          <input inputMode="decimal" placeholder="Value" value={value} onChange={(e) => setValue(e.target.value)} aria-label="Value per unit" data-testid="manual-value-price" />
+          <input
+            inputMode="decimal"
+            placeholder="Value"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            aria-label="Value per unit"
+            data-testid="manual-value-price"
+          />
           <span className="muted">{currency}</span>
         </span>
         <button type="submit" className="primary" disabled={busy || !date} data-testid="manual-value-save">
@@ -76,9 +90,19 @@ export function ManualValues({ isin, code, currency }: { isin: string; code: str
           {pending === "save" ? "Saving…" : "Save"}
         </button>
       </form>
-      {error && <p className="error" data-testid="manual-value-error">{error}</p>}
+      {error && (
+        <p className="error" data-testid="manual-value-error">
+          {error}
+        </p>
+      )}
       <p className="manual-status muted" role="status" aria-live="polite" data-testid="manual-value-status">
-        {pending === "save" ? "Saving the value…" : busy ? `Deleting the value of ${pending}…` : values.loading && values.data ? "Updating the list…" : ""}
+        {pending === "save"
+          ? "Saving the value…"
+          : busy
+            ? `Deleting the value of ${pending}…`
+            : values.loading && values.data
+              ? "Updating the list…"
+              : ""}
         {(busy || (values.loading && values.data)) && <span className="spinner" aria-hidden />}
       </p>
       <ul className="manual-list" data-testid="manual-value-list">
@@ -95,7 +119,9 @@ export function ManualValues({ isin, code, currency }: { isin: string; code: str
               onClick={() => void remove(p.date)}
               disabled={busy}
               title={confirm === p.date ? "Click again to delete" : "Delete this value"}
-              aria-label={confirm === p.date ? `Confirm: delete the value of ${p.date}` : `Delete the value of ${p.date}`}
+              aria-label={
+                confirm === p.date ? `Confirm: delete the value of ${p.date}` : `Delete the value of ${p.date}`
+              }
               data-testid={`manual-value-delete-${p.date}`}
             >
               {pending === p.date && <span className="spinner" aria-hidden />}

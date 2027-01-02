@@ -17,7 +17,12 @@ export type CatalystMessage = z.output<typeof CatalystMessage>;
  * then the metrics once if any message asked for them (a burst of requests recomputes once). Messages that aren't
  * valid are returned apart.
  */
-export function planBatch(bodies: string[]): { backfills: { from: string; to: string }[]; premiums: { after?: string }[]; metrics: boolean; invalid: string[] } {
+export function planBatch(bodies: string[]): {
+  backfills: { from: string; to: string }[];
+  premiums: { after?: string }[];
+  metrics: boolean;
+  invalid: string[];
+} {
   const backfills: { from: string; to: string }[] = [];
   const premiums: { after?: string }[] = [];
   const invalid: string[] = [];

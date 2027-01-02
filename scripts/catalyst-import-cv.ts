@@ -9,8 +9,8 @@
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, QueryCommand, ScanCommand } from "@aws-sdk/lib-dynamodb";
+import { type CatalystQuoteItem, CatalystRepository } from "@portfolio/core/catalyst/index";
 import { Resource } from "sst";
-import { CatalystRepository, type CatalystQuoteItem } from "@portfolio/core/catalyst/index";
 
 const args = process.argv.slice(2);
 const opt = (name: string) => {
@@ -19,7 +19,10 @@ const opt = (name: string) => {
 };
 const cvTable = opt("--cv-table");
 const write = args.includes("--write");
-if (!cvTable) throw new Error("usage: node scripts/catalyst-import-cv.ts --cv-table <CatalystViewer's BondStatistics table> [--write]");
+if (!cvTable)
+  throw new Error(
+    "usage: node scripts/catalyst-import-cv.ts --cv-table <CatalystViewer's BondStatistics table> [--write]",
+  );
 
 const SOURCE = "catalystviewer";
 const doc = DynamoDBDocumentClient.from(new DynamoDBClient({}));
@@ -40,7 +43,14 @@ interface CvItem {
 
 // The first day of the module's own quotes: CatalystViewer's fill only the days before it.
 const firstOwn = await doc
-  .send(new QueryCommand({ TableName: Resource.Catalyst.name, KeyConditionExpression: "PK = :p", ExpressionAttributeValues: { ":p": "QUOTEDAYS" }, Limit: 1 }))
+  .send(
+    new QueryCommand({
+      TableName: Resource.Catalyst.name,
+      KeyConditionExpression: "PK = :p",
+      ExpressionAttributeValues: { ":p": "QUOTEDAYS" },
+      Limit: 1,
+    }),
+  )
   .then((r) => (r.Items?.[0]?.["date"] as string | undefined) ?? "9999-12-31");
 const isinByCode = new Map((await repo.listBonds()).map((b) => [b.code, b.isin]));
 console.log(`target ${Resource.Catalyst.name}: ${isinByCode.size} bonds; own quotes from ${firstOwn}`);
@@ -71,7 +81,9 @@ do {
         trades: q.transactions ?? 0,
         source: SOURCE,
         // When CatalystViewer saved it; some quotes have no time: the day itself.
-        fetchedAt: Number.isFinite(new Date(q.date).getTime()) ? new Date(q.date).toISOString() : `${date}T00:00:00.000Z`,
+        fetchedAt: Number.isFinite(new Date(q.date).getTime())
+          ? new Date(q.date).toISOString()
+          : `${date}T00:00:00.000Z`,
       });
     }
   }
@@ -79,7 +91,11 @@ do {
 } while (ExclusiveStartKey);
 
 const dates = quotes.map((q) => q.date).sort();
-console.log(`${items} bond-months read, ${days} days; ${quotes.length} quotes with a bid or an ask to store (${dates[0] ?? "–"} – ${dates.at(-1) ?? "–"})`);
-console.log(`${unknown.size} codes not in the module (${[...unknown].slice(0, 10).join(", ")}${unknown.size > 10 ? " …" : ""})`);
+console.log(
+  `${items} bond-months read, ${days} days; ${quotes.length} quotes with a bid or an ask to store (${dates[0] ?? "–"} – ${dates.at(-1) ?? "–"})`,
+);
+console.log(
+  `${unknown.size} codes not in the module (${[...unknown].slice(0, 10).join(", ")}${unknown.size > 10 ? " …" : ""})`,
+);
 if (!write) console.log("dry run: nothing written (--write to store)");
 else console.log(`written: ${await repo.putQuotes(quotes)}`);

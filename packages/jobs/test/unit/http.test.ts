@@ -9,8 +9,14 @@ afterEach(() => {
 describe("fetchWithTimeout", () => {
   it("gives up on a request that doesn't answer, naming the URL", async () => {
     // A fetch that only ends when its signal aborts, as a hung connection would.
-    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))));
-    await expect(fetchWithTimeout("https://example.test/slow", {}, 50)).rejects.toThrow("https://example.test/slow: no answer within 0.05 s");
+    vi.stubGlobal(
+      "fetch",
+      (_url: string, init: RequestInit) =>
+        new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))),
+    );
+    await expect(fetchWithTimeout("https://example.test/slow", {}, 50)).rejects.toThrow(
+      "https://example.test/slow: no answer within 0.05 s",
+    );
   });
 
   it("passes the request through, with a signal", async () => {
@@ -56,7 +62,9 @@ describe("fetchSource", () => {
     await vi.runAllTimersAsync();
     await done;
     const at = (url: string) => calls.find((c) => c.url === url)!.at - start;
-    expect([at("https://site-a.test/1"), at("https://site-a.test/2"), at("https://site-a.test/3")]).toEqual([0, 2000, 4000]);
+    expect([at("https://site-a.test/1"), at("https://site-a.test/2"), at("https://site-a.test/3")]).toEqual([
+      0, 2000, 4000,
+    ]);
     expect(at("https://site-b.test/1")).toBe(0);
   });
 });

@@ -14,7 +14,9 @@ describe("quotesSession", () => {
 });
 
 describe("planQuotes", () => {
-  const page = parseCatalystQuotes(readFileSync(new URL("fixtures/catalyst/quotes-obligacje-korporacyjne.html", import.meta.url), "utf8"));
+  const page = parseCatalystQuotes(
+    readFileSync(new URL("fixtures/catalyst/quotes-obligacje-korporacyjne.html", import.meta.url), "utf8"),
+  );
   const AT = "2026-10-26T16:20:00.000Z";
 
   it("stores the rows with a bid or an ask of known bonds, under the session's date and the row's market", () => {
@@ -24,8 +26,20 @@ describe("planQuotes", () => {
       ["ANW1126", "PLANW0000001"],
     ]);
     const { quotes, unknown } = planQuotes(page, codes, "2026-10-26", AT);
-    expect(quotes.find((q) => q.isin === "PLADX0000001")).toEqual({ isin: "PLADX0000001", date: "2026-10-26", market: "GPW ASO", bid: { price: 100.82, volume: 64, orders: 1 }, ask: { price: 101.2, volume: 652, orders: 1 }, trades: 1, source: "gpwcatalyst-quotes", fetchedAt: AT });
-    expect(quotes.find((q) => q.isin === "PLARCHE00070")).toMatchObject({ bid: { price: 101.5 }, ask: { price: 105.18 } });
+    expect(quotes.find((q) => q.isin === "PLADX0000001")).toEqual({
+      isin: "PLADX0000001",
+      date: "2026-10-26",
+      market: "GPW ASO",
+      bid: { price: 100.82, volume: 64, orders: 1 },
+      ask: { price: 101.2, volume: 652, orders: 1 },
+      trades: 1,
+      source: "gpwcatalyst-quotes",
+      fetchedAt: AT,
+    });
+    expect(quotes.find((q) => q.isin === "PLARCHE00070")).toMatchObject({
+      bid: { price: 101.5 },
+      ask: { price: 105.18 },
+    });
     // ANW1126 has neither: nothing stored.
     expect(quotes.some((q) => q.isin === "PLANW0000001")).toBe(false);
     expect(unknown.length).toBeGreaterThan(0);

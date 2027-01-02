@@ -5,7 +5,7 @@
 
 import { addDays, type IsoDate } from "../dates.ts";
 import type { ExitSignal } from "./exits.ts";
-import { eventWeight, paymentEventLine, type PaymentEvent } from "./paymentEvents.ts";
+import { eventWeight, type PaymentEvent, paymentEventLine } from "./paymentEvents.ts";
 
 /**
  * - `repaid`: ended at maturity (or excluded as redeemed);
@@ -17,7 +17,15 @@ import { eventWeight, paymentEventLine, type PaymentEvent } from "./paymentEvent
  * - `not-paid`, `paid-late`: the issuer's own report says a payment was missed (and not made since), or made late.
  *   These come from recorded payment events (paymentEvents.ts) and override what trading suggests.
  */
-export type BondOutcome = "repaid" | "early" | "below-par" | "past-maturity" | "not-paid" | "paid-late" | "listed" | "unknown";
+export type BondOutcome =
+  | "repaid"
+  | "early"
+  | "below-par"
+  | "past-maturity"
+  | "not-paid"
+  | "paid-late"
+  | "listed"
+  | "unknown";
 
 export interface TrackEvent {
   published: string;
@@ -63,18 +71,43 @@ const fmt = (x: number) => x.toFixed(2);
 /** What trading and GPW's measures say, then what the issuer's reports say of this bond (they win). */
 export function bondHistory(b: TrackBond, asOf: IsoDate, events: PaymentEvent[] = []): BondHistory {
   const h = tradingHistory(b, asOf);
-  const own = events.filter((e) => !e.retracted && e.isins.includes(b.isin)).sort((x, y) => x.date.localeCompare(y.date));
+  const own = events
+    .filter((e) => !e.retracted && e.isins.includes(b.isin))
+    .sort((x, y) => x.date.localeCompare(y.date));
   if (!own.length) return h;
   const flags = [...h.flags, ...own.filter((e) => eventWeight(e) === "flag").map(paymentEventLine)];
   const attention = [...h.attention, ...own.filter((e) => eventWeight(e) === "attention").map(paymentEventLine)];
   const missed = own.filter((e) => e.kind === "missed-payment" && !e.resolvedOn).at(-1);
-  if (missed) return { outcome: "not-paid", inferred: false, confirmed: true, note: `${missed.source}: ${missed.text}`, flags, attention };
+  if (missed)
+    return {
+      outcome: "not-paid",
+      inferred: false,
+      confirmed: true,
+      note: `${missed.source}: ${missed.text}`,
+      flags,
+      attention,
+    };
   const late = own.filter((e) => e.kind === "late-payment" || e.kind === "missed-payment").at(-1);
   // Paid late is the outcome once the bond has ended; while it trades, it stays listed, with the flag.
-  if (late && b.status === "ended") return { outcome: "paid-late", inferred: false, confirmed: true, note: `${late.source}: ${late.text}`, flags, attention };
+  if (late && b.status === "ended")
+    return {
+      outcome: "paid-late",
+      inferred: false,
+      confirmed: true,
+      note: `${late.source}: ${late.text}`,
+      flags,
+      attention,
+    };
   const paid = own.filter((e) => e.kind === "paid").at(-1);
   if (paid && b.status === "ended" && (h.outcome === "repaid" || h.outcome === "early" || h.outcome === "unknown"))
-    return { outcome: h.outcome === "unknown" ? "repaid" : h.outcome, inferred: false, confirmed: true, note: `${paid.source}: ${paid.text}`, flags, attention };
+    return {
+      outcome: h.outcome === "unknown" ? "repaid" : h.outcome,
+      inferred: false,
+      confirmed: true,
+      note: `${paid.source}: ${paid.text}`,
+      flags,
+      attention,
+    };
   return { ...h, flags, attention };
 }
 
@@ -85,17 +118,52 @@ function tradingHistory(b: TrackBond, asOf: IsoDate): BondHistory {
   const out = (h: Omit<BondHistory, "attention">): BondHistory => ({ ...h, attention });
   const exclusion = [...b.events].reverse().find((e) => e.action === "exclusion");
   if (b.status !== "ended") {
-    if (b.maturity && b.maturity < asOf) return out({ outcome: "past-maturity", inferred: false, note: `matured ${b.maturity}, still ${b.status}`, flags: [...flags, `past maturity (${b.maturity})`] });
+    if (b.maturity && b.maturity < asOf)
+      return out({
+        outcome: "past-maturity",
+        inferred: false,
+        note: `matured ${b.maturity}, still ${b.status}`,
+        flags: [...flags, `past maturity (${b.maturity})`],
+      });
     return out({ outcome: "listed", inferred: false, note: b.status === "suspended" ? "suspended" : "trading", flags });
   }
   const last = b.lastClose === null ? "" : `, last price ${fmt(b.lastClose)}`;
-  if (exclusion?.signal === "early-redemption") return out({ outcome: "early", inferred: false, note: `excluded ${exclusion.published.slice(0, 10)}: ${exclusion.reason}${last}`, flags });
-  if (exclusion?.signal === "redemption") return out({ outcome: "repaid", inferred: false, note: `excluded ${exclusion.published.slice(0, 10)}: ${exclusion.reason}${last}`, flags });
+  if (exclusion?.signal === "early-redemption")
+    return out({
+      outcome: "early",
+      inferred: false,
+      note: `excluded ${exclusion.published.slice(0, 10)}: ${exclusion.reason}${last}`,
+      flags,
+    });
+  if (exclusion?.signal === "redemption")
+    return out({
+      outcome: "repaid",
+      inferred: false,
+      note: `excluded ${exclusion.published.slice(0, 10)}: ${exclusion.reason}${last}`,
+      flags,
+    });
   if (b.lastClose !== null && b.lastClose < BELOW_PAR)
-    return out({ outcome: "below-par", inferred: true, note: `last traded ${b.lastSeen} at ${fmt(b.lastClose)}`, flags: [...flags, `ended below par (${fmt(b.lastClose)} on ${b.lastSeen})`] });
-  if (b.maturity && b.lastSeen >= addDays(b.maturity, -AT_MATURITY_DAYS)) return out({ outcome: "repaid", inferred: true, note: `left at maturity (${b.maturity})${last}`, flags });
-  if (b.maturity && b.lastSeen < addDays(b.maturity, -EARLY_DAYS)) return out({ outcome: "early", inferred: true, note: `left ${b.lastSeen}, before its maturity ${b.maturity}${last}`, flags });
-  return out({ outcome: "unknown", inferred: true, note: `left ${b.lastSeen}${b.maturity ? `, maturity ${b.maturity}` : ""}${last}`, flags });
+    return out({
+      outcome: "below-par",
+      inferred: true,
+      note: `last traded ${b.lastSeen} at ${fmt(b.lastClose)}`,
+      flags: [...flags, `ended below par (${fmt(b.lastClose)} on ${b.lastSeen})`],
+    });
+  if (b.maturity && b.lastSeen >= addDays(b.maturity, -AT_MATURITY_DAYS))
+    return out({ outcome: "repaid", inferred: true, note: `left at maturity (${b.maturity})${last}`, flags });
+  if (b.maturity && b.lastSeen < addDays(b.maturity, -EARLY_DAYS))
+    return out({
+      outcome: "early",
+      inferred: true,
+      note: `left ${b.lastSeen}, before its maturity ${b.maturity}${last}`,
+      flags,
+    });
+  return out({
+    outcome: "unknown",
+    inferred: true,
+    note: `left ${b.lastSeen}${b.maturity ? `, maturity ${b.maturity}` : ""}${last}`,
+    flags,
+  });
 }
 
 export interface TrackRecord {
@@ -113,8 +181,22 @@ export interface TrackRecord {
   reviewedTo: IsoDate | null;
 }
 
-export function trackRecord(bonds: TrackBond[], asOf: IsoDate, markings: string[] = [], events: PaymentEvent[] = []): TrackRecord {
-  const counts: Record<BondOutcome, number> = { repaid: 0, early: 0, "below-par": 0, "past-maturity": 0, "not-paid": 0, "paid-late": 0, listed: 0, unknown: 0 };
+export function trackRecord(
+  bonds: TrackBond[],
+  asOf: IsoDate,
+  markings: string[] = [],
+  events: PaymentEvent[] = [],
+): TrackRecord {
+  const counts: Record<BondOutcome, number> = {
+    repaid: 0,
+    early: 0,
+    "below-par": 0,
+    "past-maturity": 0,
+    "not-paid": 0,
+    "paid-late": 0,
+    listed: 0,
+    unknown: 0,
+  };
   const live = events.filter((e) => !e.retracted);
   const isins = new Set(bonds.map((b) => b.isin));
   // An event naming no bond, or none of these, is the company's: it stands at the record's level.
@@ -128,8 +210,15 @@ export function trackRecord(bonds: TrackBond[], asOf: IsoDate, markings: string[
     since,
     counts,
     bonds: out,
-    flags: [...markings.map((m) => `GPW marking ${m}`), ...general.filter((e) => eventWeight(e) === "flag").map(paymentEventLine), ...out.flatMap((b) => b.flags.map((f) => `${b.code}: ${f}`))],
-    attention: [...general.filter((e) => eventWeight(e) === "attention").map(paymentEventLine), ...out.flatMap((b) => b.attention.map((f) => `${b.code}: ${f}`))],
+    flags: [
+      ...markings.map((m) => `GPW marking ${m}`),
+      ...general.filter((e) => eventWeight(e) === "flag").map(paymentEventLine),
+      ...out.flatMap((b) => b.flags.map((f) => `${b.code}: ${f}`)),
+    ],
+    attention: [
+      ...general.filter((e) => eventWeight(e) === "attention").map(paymentEventLine),
+      ...out.flatMap((b) => b.attention.map((f) => `${b.code}: ${f}`)),
+    ],
     reviewedTo: reviewedTo(live),
     reported: live
       .filter((e) => e.kind !== "reviewed")
@@ -139,7 +228,12 @@ export function trackRecord(bonds: TrackBond[], asOf: IsoDate, markings: string[
 }
 
 /** How far a company's current reports were read: its latest `reviewed` event's date (an event alone doesn't say the rest was read). */
-export const reviewedTo = (events: PaymentEvent[]): IsoDate | null => events.filter((e) => !e.retracted && e.kind === "reviewed").map((e) => e.date).sort().at(-1) ?? null;
+export const reviewedTo = (events: PaymentEvent[]): IsoDate | null =>
+  events
+    .filter((e) => !e.retracted && e.kind === "reviewed")
+    .map((e) => e.date)
+    .sort()
+    .at(-1) ?? null;
 
 /** The code's issuer prefix ("KRU0228" → "KRU"): bonds of one issuer share it; used until companies are known. */
 export const codePrefix = (code: string) => /^[A-Z]+/.exec(code)?.[0] ?? code;

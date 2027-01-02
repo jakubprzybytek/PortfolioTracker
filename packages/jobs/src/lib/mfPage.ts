@@ -12,7 +12,12 @@ export async function fetchMfIndexRatios(): Promise<Map<string, Map<string, numb
   return parseMfIndexRatios(await res.text());
 }
 
-const cellText = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+const cellText = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 const num = (s: string) => Number(s.replace(/\s/g, "").replace(",", "."));
 
 /**
@@ -24,7 +29,9 @@ export function parseMfIndexRatios(html: string): Map<string, Map<string, number
   const out = new Map<string, Map<string, number>>();
   const tables = html.match(/<table[\s\S]*?<\/table>/gi) ?? [];
   for (const table of tables) {
-    const rows = (table.match(/<tr[\s\S]*?<\/tr>/gi) ?? []).map((r) => (r.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) ?? []).map(cellText));
+    const rows = (table.match(/<tr[\s\S]*?<\/tr>/gi) ?? []).map((r) =>
+      (r.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) ?? []).map(cellText),
+    );
     const codes = [...new Set(rows.flatMap((r) => r.flatMap((c) => c.match(/IZ\d{4}/g) ?? [])))];
     if (codes.length === 0) continue;
     for (const r of rows) {

@@ -65,7 +65,16 @@ export function parseCron(expr: string): Cron {
 /** Minutes the time zone is ahead of UTC at `at`. */
 function offsetMinutes(at: number, timeZone: string): number {
   const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" })
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+      hourCycle: "h23",
+    })
       .formatToParts(new Date(at))
       .map((x) => [x.type, Number(x.value)]),
   );
@@ -89,7 +98,9 @@ export function lastSlot(expr: string, at: Date, timeZone = SCHEDULE_TIMEZONE, d
     if (cron.months && !cron.months.has(mo)) continue;
     if (cron.daysOfMonth && !cron.daysOfMonth.has(d)) continue;
     if (cron.daysOfWeek && !cron.daysOfWeek.has(wd)) continue;
-    const times = cron.hours.flatMap((h) => cron.minutes.map((mi) => zonedInstant(y, mo, d, h, mi, timeZone))).filter((t) => t <= at.getTime());
+    const times = cron.hours
+      .flatMap((h) => cron.minutes.map((mi) => zonedInstant(y, mo, d, h, mi, timeZone)))
+      .filter((t) => t <= at.getTime());
     if (times.length) return new Date(Math.max(...times));
   }
   return undefined;

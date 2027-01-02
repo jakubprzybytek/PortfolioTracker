@@ -51,7 +51,9 @@ export interface FlexStatement {
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const decode = (s: string) =>
   s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
-    e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (ENTITIES[e] ?? m),
+    e[0] === "#"
+      ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1)))
+      : (ENTITIES[e] ?? m),
   );
 
 function attributes(tag: string): Record<string, string> {
@@ -61,7 +63,8 @@ function attributes(tag: string): Record<string, string> {
 }
 
 /** The self-closing elements of one kind, as attribute maps. */
-const elements = (xml: string, name: string) => [...xml.matchAll(new RegExp(`<${name}\\s([^>]*?)/?>`, "g"))].map((m) => attributes(m[1]!));
+const elements = (xml: string, name: string) =>
+  [...xml.matchAll(new RegExp(`<${name}\\s([^>]*?)/?>`, "g"))].map((m) => attributes(m[1]!));
 
 const text = (xml: string, tag: string) => {
   const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(xml);
@@ -77,17 +80,24 @@ function isoDate(s: string | undefined, what: string): IsoDate {
 
 function number(s: string | undefined, what: string): number {
   const n = Number(s);
-  if (s === undefined || s === "" || !Number.isFinite(n)) throw new Error(`IBKR Flex: ${what} "${s ?? ""}" is not a number`);
+  if (s === undefined || s === "" || !Number.isFinite(n))
+    throw new Error(`IBKR Flex: ${what} "${s ?? ""}" is not a number`);
   return n;
 }
 
-const optionalNumber = (s: string | undefined) => (s === undefined || s === "" || !Number.isFinite(Number(s)) ? null : Number(s));
+const optionalNumber = (s: string | undefined) =>
+  s === undefined || s === "" || !Number.isFinite(Number(s)) ? null : Number(s);
 
 /** The reply of SendRequest, or of GetStatement when it returns a status instead of the statement. */
 export function parseFlexReply(xml: string): FlexReply {
   if (!xml.includes("<FlexStatementResponse")) throw new Error(`IBKR Flex: unexpected reply: ${xml.slice(0, 200)}`);
   const reply: FlexReply = { status: text(xml, "Status") ?? "" };
-  for (const [key, tag] of [["referenceCode", "ReferenceCode"], ["url", "Url"], ["errorCode", "ErrorCode"], ["errorMessage", "ErrorMessage"]] as const) {
+  for (const [key, tag] of [
+    ["referenceCode", "ReferenceCode"],
+    ["url", "Url"],
+    ["errorCode", "ErrorCode"],
+    ["errorMessage", "ErrorMessage"],
+  ] as const) {
     const v = text(xml, tag);
     if (v) reply[key] = v;
   }
@@ -142,16 +152,22 @@ export const IBKR_SOURCE_ID = "ibkr";
  * positions add the last day's mark when the prior-period section doesn't have it. A price in another currency than
  * the instrument's is an error: it would be valued wrong.
  */
-export function ibkrPrices(inst: Pick<InstrumentItem, "isin" | "venue" | "currency" | "sourceIds">, statement: FlexStatement, fetchedAt: string): PriceItem[] {
+export function ibkrPrices(
+  inst: Pick<InstrumentItem, "isin" | "venue" | "currency" | "sourceIds">,
+  statement: FlexStatement,
+  fetchedAt: string,
+): PriceItem[] {
   const conid = inst.sourceIds[IBKR_SOURCE_ID];
   const mine = (p: { isin: string; conid: string }) => p.isin === inst.isin || (!!conid && p.conid === conid);
   const byDate = new Map<IsoDate, { price: number; currency: string }>();
   for (const p of statement.prices.filter(mine)) byDate.set(p.date, { price: p.price, currency: p.currency });
-  for (const p of statement.open.filter(mine)) if (!byDate.has(p.reportDate)) byDate.set(p.reportDate, { price: p.markPrice, currency: p.currency });
+  for (const p of statement.open.filter(mine))
+    if (!byDate.has(p.reportDate)) byDate.set(p.reportDate, { price: p.markPrice, currency: p.currency });
   return [...byDate]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, { price, currency }]) => {
-      if (currency !== inst.currency) throw new Error(`IBKR Flex ${inst.isin}: priced in ${currency}, the instrument in ${inst.currency}`);
+      if (currency !== inst.currency)
+        throw new Error(`IBKR Flex ${inst.isin}: priced in ${currency}, the instrument in ${inst.currency}`);
       return priceItem(inst, date, price, "ibkr", fetchedAt);
     });
 }
@@ -172,7 +188,13 @@ export function tradeDayPrices(
   return recent.map((p) => priceItem(inst, p.date, p.price, "trade", fetchedAt));
 }
 
-function priceItem(inst: Pick<InstrumentItem, "isin" | "venue" | "currency">, date: IsoDate, close: number, source: string, fetchedAt: string): PriceItem {
+function priceItem(
+  inst: Pick<InstrumentItem, "isin" | "venue" | "currency">,
+  date: IsoDate,
+  close: number,
+  source: string,
+  fetchedAt: string,
+): PriceItem {
   return {
     PK: `INST#${inst.isin}`,
     SK: `PX#${inst.venue}#${date}`,

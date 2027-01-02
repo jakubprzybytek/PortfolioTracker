@@ -102,13 +102,22 @@ export interface GpwMeasure {
   signal: ExitSignal;
 }
 
-const ACTION: Record<string, string> = { suspension: "GPW suspended", lifting: "GPW lifted a suspension", exclusion: "GPW excluded", other: "GPW measure" };
+const ACTION: Record<string, string> = {
+  suspension: "GPW suspended",
+  lifting: "GPW lifted a suspension",
+  exclusion: "GPW excluded",
+  other: "GPW measure",
+};
 
 /**
  * The events to mark: the issuer's (not retracted, not the `reviewed` notes) and GPW's measures that say something
  * about the issuer (distress or worth a look; not routine ones, data or redemptions). Oldest first.
  */
-export function markedEvents(events: PaymentEvent[], measures: GpwMeasure[], codeOf: (isin: string) => string | undefined): MarkedEvent[] {
+export function markedEvents(
+  events: PaymentEvent[],
+  measures: GpwMeasure[],
+  codeOf: (isin: string) => string | undefined,
+): MarkedEvent[] {
   const own: MarkedEvent[] = events
     .filter((e) => !e.retracted && e.kind !== "reviewed")
     .map((e) => ({
@@ -134,7 +143,17 @@ export function markedEvents(events: PaymentEvent[], measures: GpwMeasure[], cod
       held.codes.push(m.code);
       continue;
     }
-    byDay.set(key, { id: `gpw:${m.isin}:${m.published}`, source: "gpw", day, date: day, label: ACTION[m.action] ?? ACTION.other!, weight: m.signal === "distress" ? "flag" : "attention", text: m.reason, ref: "GPW", codes: [m.code] });
+    byDay.set(key, {
+      id: `gpw:${m.isin}:${m.published}`,
+      source: "gpw",
+      day,
+      date: day,
+      label: ACTION[m.action] ?? ACTION.other!,
+      weight: m.signal === "distress" ? "flag" : "attention",
+      text: m.reason,
+      ref: "GPW",
+      codes: [m.code],
+    });
   }
   return [...own, ...byDay.values()].sort((a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id));
 }

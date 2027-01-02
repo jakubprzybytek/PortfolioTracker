@@ -1,5 +1,13 @@
-import { Fragment, useState, type ReactNode } from "react";
-import { finite, stepTicks } from "./ticks.ts";
+import {
+  BENCHMARKS,
+  type BenchmarkPoint,
+  benchmarkReturn,
+  CPI_MARGIN,
+  MIX,
+} from "@portfolio/core/benchmarks/benchmarks";
+import type { YearIncome } from "@portfolio/core/valuation/income";
+import { type CpiLevel, growthOf100, type PeriodReturn, type TotalReturn } from "@portfolio/core/valuation/returns";
+import { Fragment, type ReactNode, useState } from "react";
 import {
   Bar,
   CartesianGrid,
@@ -12,22 +20,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  growthOf100,
-  type CpiLevel,
-  type PeriodReturn,
-  type TotalReturn,
-} from "@portfolio/core/valuation/returns";
-import {
-  BENCHMARKS,
-  benchmarkReturn,
-  CPI_MARGIN,
-  MIX,
-  type BenchmarkPoint,
-} from "@portfolio/core/benchmarks/benchmarks";
-import type { YearIncome } from "@portfolio/core/valuation/income";
 import { fmtCompact, fmtNum, fmtPct, fmtPln, signClass } from "./format.ts";
 import { ChartBusy, ChartPlaceholder } from "./Placeholders.tsx";
+import { finite, stepTicks } from "./ticks.ts";
 import type { HistoryPoint } from "./types.ts";
 import { chartMargin, narrowYAxis, useNarrow } from "./useNarrow.ts";
 
@@ -60,7 +55,11 @@ const BENCH_COLUMNS = [...BENCHMARKS, MIX].map((b) => ({ id: b.id, label: b.labe
 type BenchColumn = (typeof BENCH_COLUMNS)[number];
 
 /** A benchmark's return over a period's days (a year for the whole history) and the portfolio's return minus it in pp; `b` undefined: not loaded. */
-function benchVs(b: BenchmarkSeries | undefined, r: PeriodReturn | TotalReturn, perYear?: boolean): { v: number | null; diff: number | null } {
+function benchVs(
+  b: BenchmarkSeries | undefined,
+  r: PeriodReturn | TotalReturn,
+  perYear?: boolean,
+): { v: number | null; diff: number | null } {
   let v = b ? benchmarkReturn(b.points, r.from, r.to) : null;
   let mine = r.twr;
   if (perYear) {
@@ -72,13 +71,27 @@ function benchVs(b: BenchmarkSeries | undefined, r: PeriodReturn | TotalReturn, 
 }
 
 /** A benchmark's return over a period's days (`b` undefined: not loaded), with the portfolio's difference in the tooltip. */
-function BenchCell({ col, b, r, perYear }: { col: BenchColumn; b?: BenchmarkSeries; r: PeriodReturn | TotalReturn; perYear?: boolean }) {
+function BenchCell({
+  col,
+  b,
+  r,
+  perYear,
+}: {
+  col: BenchColumn;
+  b?: BenchmarkSeries;
+  r: PeriodReturn | TotalReturn;
+  perYear?: boolean;
+}) {
   const { v, diff } = benchVs(b, r, perYear);
   return (
     <td
       className={`bench ${signClass(v)}`}
       data-testid={`years-bench-${col.id}`}
-      title={v === null ? `${col.label} has no value on ${r.from}` : `${col.label} ${r.from} → ${r.to}${perYear ? ", a year" : ""}: ${pct(v)}; the portfolio's return ${diff! >= 0 ? "+" : "−"}${fmtNum(Math.abs(diff!), 1)} pp`}
+      title={
+        v === null
+          ? `${col.label} has no value on ${r.from}`
+          : `${col.label} ${r.from} → ${r.to}${perYear ? ", a year" : ""}: ${pct(v)}; the portfolio's return ${diff! >= 0 ? "+" : "−"}${fmtNum(Math.abs(diff!), 1)} pp`
+      }
     >
       {pct(v)}
     </td>
@@ -92,8 +105,7 @@ const tooltipStyle = {
   border: "1px solid var(--border)",
   borderRadius: 6,
 };
-const pct = (v: number | null | undefined) =>
-  v === null || v === undefined ? "–" : fmtPct(v * 100);
+const pct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : fmtPct(v * 100));
 const monthName = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   year: "numeric",
@@ -106,8 +118,7 @@ function yearLabel(y: PeriodReturn, narrow: boolean): { label: string; sub?: str
   if (!y.partial) return { label: String(y.year) };
   // On a phone without the year: it's on the line above.
   const day = (d: string) => (narrow ? d.slice(5) : d);
-  if (y.startValue === 0)
-    return { label: String(y.year), sub: `from ${day(y.from)}` };
+  if (y.startValue === 0) return { label: String(y.year), sub: `from ${day(y.from)}` };
   return { label: String(y.year), sub: `to ${day(y.to)}` };
 }
 
@@ -148,7 +159,17 @@ const Fig = ({ label, cls, wide, children }: { label: string; cls?: string; wide
  * A row's details on a phone, for what only the wide table shows: the money (start, put in, end, profit), the days,
  * inflation in full and the benchmarks against the return. `total`: the whole history (rates a year, and in all).
  */
-function YearDetail({ r, total, series, cols }: { r: PeriodReturn; total?: TotalReturn; series: Map<string, BenchmarkSeries>; cols: number }) {
+function YearDetail({
+  r,
+  total,
+  series,
+  cols,
+}: {
+  r: PeriodReturn;
+  total?: TotalReturn;
+  series: Map<string, BenchmarkSeries>;
+  cols: number;
+}) {
   const mine = total ? total.twrPerYear : r.twr;
   return (
     <tr className="years-detail-row" data-testid="years-detail">
@@ -221,18 +242,13 @@ function YearDetail({ r, total, series, cols }: { r: PeriodReturn; total?: Total
  * then `col-xirr` (styles.css), a phone shows year, XIRR, return (inflation under it) and real, in equal columns, and a tap on a row opens
  * the rest under it (YearDetail).
  */
-export function YearsTable({
-  data,
-  loading,
-}: {
-  data?: YearsResponse;
-  loading: boolean;
-}) {
+export function YearsTable({ data, loading }: { data?: YearsResponse; loading: boolean }) {
   const narrow = useNarrow();
   // The row opened on a phone: its year, or "all".
   const [open, setOpen] = useState<number | "all" | null>(null);
   const toggle = (k: number | "all") => setOpen((o) => (o === k ? null : k));
-  const rowCls = (k: number | "all", base = "") => [base, narrow ? "clickable" : "", narrow && open === k ? "selected" : ""].filter(Boolean).join(" ") || undefined;
+  const rowCls = (k: number | "all", base = "") =>
+    [base, narrow ? "clickable" : "", narrow && open === k ? "selected" : ""].filter(Boolean).join(" ") || undefined;
   const rowProps = (k: number | "all") => (narrow ? { onClick: () => toggle(k), "aria-expanded": open === k } : {});
   const t = data?.total;
   const series = new Map((data?.benchmarks ?? []).map((b) => [b.id, b]));
@@ -241,7 +257,18 @@ export function YearsTable({
   const xirrCls = narrow ? "xirr" : "col-xirr";
   const cols: string[] = narrow
     ? ["left", "xirr", "ret", ""]
-    : ["left", "col-start", "col-start", "col-end", "col-end", "col-xirr", "ret", ...benches.map(() => "bench"), "", ""];
+    : [
+        "left",
+        "col-start",
+        "col-start",
+        "col-end",
+        "col-end",
+        "col-xirr",
+        "ret",
+        ...benches.map(() => "bench"),
+        "",
+        "",
+      ];
   const firstBench = cols.indexOf("bench");
   return (
     <div className="table-wrap returns" data-testid="years">
@@ -289,11 +316,18 @@ export function YearsTable({
             >
               XIRR
             </th>
-            <th className="ret" title="Time-weighted return: each day's growth chained, so money put in or taken out doesn't count. Comparable with inflation and with the benchmarks">
+            <th
+              className="ret"
+              title="Time-weighted return: each day's growth chained, so money put in or taken out doesn't count. Comparable with inflation and with the benchmarks"
+            >
               Return
             </th>
             {benches.map((b) => (
-              <th key={b.id} className="bench" title={`${b.note}. Its return over the same days, to compare with Return`}>
+              <th
+                key={b.id}
+                className="bench"
+                title={`${b.note}. Its return over the same days, to compare with Return`}
+              >
                 {b.short}
               </th>
             ))}
@@ -325,7 +359,12 @@ export function YearsTable({
             const k = y.year!;
             return (
               <Fragment key={k}>
-                <tr data-testid="years-row" data-year={y.year} className={rowCls(k, y.partial ? "partial" : "")} {...rowProps(k)}>
+                <tr
+                  data-testid="years-row"
+                  data-year={y.year}
+                  className={rowCls(k, y.partial ? "partial" : "")}
+                  {...rowProps(k)}
+                >
                   <td className="left">
                     {narrow && <Caret open={open === k} />}
                     {label}
@@ -421,9 +460,7 @@ function YearTip({ active, r }: { active?: boolean; r?: PeriodReturn }) {
       <div style={{ color: "var(--accent)" }}>Return {pct(r.twr)}</div>
       <div style={{ color: "var(--cpi)" }}>
         Inflation {pct(r.inflation)}
-        {r.cpiThrough && r.cpiThrough !== r.to.slice(0, 7)
-          ? ` (to ${fmtMonth(r.cpiThrough)})`
-          : ""}
+        {r.cpiThrough && r.cpiThrough !== r.to.slice(0, 7) ? ` (to ${fmtMonth(r.cpiThrough)})` : ""}
       </div>
       <div className={signClass(r.real)}>Real {pct(r.real)}</div>
     </div>
@@ -446,11 +483,7 @@ export function Key({
         <span key={i.label} className="chart-key-item">
           <i
             className={`chart-key-${i.kind}`}
-            style={
-              i.kind === "dashed" || i.kind === "dotted"
-                ? { borderColor: i.color }
-                : { background: i.color }
-            }
+            style={i.kind === "dashed" || i.kind === "dotted" ? { borderColor: i.color } : { background: i.color }}
             aria-hidden
           />
           {i.label}
@@ -471,24 +504,20 @@ export function YearsChart({
   height?: number;
 }) {
   const narrow = useNarrow();
-  const rows = [...(data?.years ?? [])]
-    .reverse()
-    .map((y) => ({
-      year: y.partial ? `${y.year}*` : String(y.year),
-      twr: y.twr === null ? null : y.twr * 100,
-      inflation: y.inflation === null ? null : y.inflation * 100,
-      real: y.real === null ? null : y.real * 100,
-      r: y,
-    }));
+  const rows = [...(data?.years ?? [])].reverse().map((y) => ({
+    year: y.partial ? `${y.year}*` : String(y.year),
+    twr: y.twr === null ? null : y.twr * 100,
+    inflation: y.inflation === null ? null : y.inflation * 100,
+    real: y.real === null ? null : y.real * 100,
+    r: y,
+  }));
   if (rows.length === 0)
     return (
       <ChartPlaceholder loading={loading} height={height}>
         No valuation history yet.
       </ChartPlaceholder>
     );
-  const values = rows
-    .flatMap((r) => [r.twr, r.inflation, r.real])
-    .filter((v): v is number => v !== null);
+  const values = rows.flatMap((r) => [r.twr, r.inflation, r.real]).filter((v): v is number => v !== null);
   const ticks = pctTicks(Math.min(...values), Math.max(...values));
   return (
     <>
@@ -499,28 +528,13 @@ export function YearsChart({
           { label: "Real return", color: "var(--pos)", kind: "dot" },
         ]}
       />
-      <div
-        className="chart-frame"
-        data-testid="years-chart"
-        style={{ width: "100%", height }}
-      >
+      <div className="chart-frame" data-testid="years-chart" style={{ width: "100%", height }}>
         <ResponsiveContainer>
-          <ComposedChart
-            data={rows}
-            margin={chartMargin(narrow)}
-            barGap={2}
-            barCategoryGap="28%"
-          >
+          <ComposedChart data={rows} margin={chartMargin(narrow)} barGap={2} barCategoryGap="28%">
             <CartesianGrid stroke="var(--border)" vertical={false} />
-            <XAxis
-              dataKey="year"
-              tick={{ fontSize: 12 }}
-              stroke="var(--muted)"
-            />
+            <XAxis dataKey="year" tick={{ fontSize: 12 }} stroke="var(--muted)" />
             <YAxis
-              {...(narrow
-                ? narrowYAxis
-                : { width: 48, tick: { fontSize: 12 } })}
+              {...(narrow ? narrowYAxis : { width: 48, tick: { fontSize: 12 } })}
               stroke="var(--muted)"
               domain={[ticks[0]!, ticks.at(-1)!]}
               ticks={ticks}
@@ -530,39 +544,17 @@ export function YearsChart({
             <Tooltip
               cursor={{ fill: "var(--band)" }}
               content={({ active, payload }) => (
-                <YearTip
-                  active={active}
-                  r={
-                    (payload?.[0]?.payload as { r?: PeriodReturn } | undefined)
-                      ?.r
-                  }
-                />
+                <YearTip active={active} r={(payload?.[0]?.payload as { r?: PeriodReturn } | undefined)?.r} />
               )}
             />
-            <Bar
-              dataKey="twr"
-              fill="var(--accent)"
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={false}
-            />
-            <Bar
-              dataKey="inflation"
-              fill="var(--cpi)"
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={false}
-            />
+            <Bar dataKey="twr" fill="var(--accent)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="inflation" fill="var(--cpi)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
             <Scatter
               dataKey="real"
               fill="var(--fg)"
               isAnimationActive={false}
-              shape={(p: {
-                cx?: number;
-                cy?: number;
-                payload?: { real: number | null };
-              }) =>
-                p.cx === undefined ||
-                p.cy === undefined ||
-                p.payload?.real == null ? (
+              shape={(p: { cx?: number; cy?: number; payload?: { real: number | null } }) =>
+                p.cx === undefined || p.cy === undefined || p.payload?.real == null ? (
                   <g />
                 ) : (
                   <circle
@@ -603,10 +595,7 @@ export function GrowthChart({
 }) {
   const narrow = useNarrow();
   const points = history
-    .filter(
-      (h) =>
-        h.total !== undefined && h.netDeposits !== undefined && h.total > 0,
-    )
+    .filter((h) => h.total !== undefined && h.netDeposits !== undefined && h.total > 0)
     .map((h) => ({
       date: h.date,
       total: h.total!,
@@ -621,7 +610,9 @@ export function GrowthChart({
   const data = growthOf100(points, cpi ?? [], benchmarks);
   // A benchmark without a value on the first day has no line (it starts later).
   const lines = benchmarks.filter((b) => data[0]!.bench[b.id] !== null);
-  const values = finite(data.flatMap((d) => [d.portfolio, d.cpi, d.cpiPlus, ...lines.map((b) => d.bench[b.id] ?? null)]));
+  const values = finite(
+    data.flatMap((d) => [d.portfolio, d.cpi, d.cpiPlus, ...lines.map((b) => d.bench[b.id] ?? null)]),
+  );
   const lo = Math.min(...values);
   const hi = Math.max(...values);
   const { step, ticks } = stepTicks(lo, hi, [0.5, 1, 2, 5, 10, 20, 25, 50, 100], 5);
@@ -660,24 +651,13 @@ export function GrowthChart({
           },
         ]}
       />
-      <div
-        className="chart-frame"
-        data-testid="growth-chart"
-        style={{ width: "100%", height }}
-      >
+      <div className="chart-frame" data-testid="growth-chart" style={{ width: "100%", height }}>
         <ResponsiveContainer>
           <LineChart data={data} margin={chartMargin(narrow)}>
             <CartesianGrid stroke="var(--border)" vertical={false} />
-            <XAxis
-              dataKey="date"
-              tick={{ fontSize: 12 }}
-              minTickGap={40}
-              stroke="var(--muted)"
-            />
+            <XAxis dataKey="date" tick={{ fontSize: 12 }} minTickGap={40} stroke="var(--muted)" />
             <YAxis
-              {...(narrow
-                ? narrowYAxis
-                : { width: 48, tick: { fontSize: 12 } })}
+              {...(narrow ? narrowYAxis : { width: 48, tick: { fontSize: 12 } })}
               stroke="var(--muted)"
               domain={[ticks[0]!, ticks.at(-1)!]}
               ticks={ticks}
@@ -686,10 +666,7 @@ export function GrowthChart({
             />
             <Tooltip
               contentStyle={tooltipStyle}
-              formatter={(v, name) => [
-                `${fmtNum(Number(v), 2)} zł`,
-                names[String(name)] ?? String(name),
-              ]}
+              formatter={(v, name) => [`${fmtNum(Number(v), 2)} zł`, names[String(name)] ?? String(name)]}
             />
             <Line
               type="monotone"
@@ -768,10 +745,22 @@ function IncomeTip({ active, y, partial }: { active?: boolean; y?: YearIncome; p
 }
 
 /** Coupons, dividends and interest received per calendar year (PLN at NBP D-1), stacked; * the year so far. */
-export function IncomeChart({ data, loading, height = 220 }: { data?: YearsResponse; loading: boolean; height?: number }) {
+export function IncomeChart({
+  data,
+  loading,
+  height = 220,
+}: {
+  data?: YearsResponse;
+  loading: boolean;
+  height?: number;
+}) {
   const narrow = useNarrow();
   const thisYear = new Date().getFullYear();
-  const rows = (data?.income ?? []).map((y) => ({ ...y, label: y.year === thisYear ? `${y.year}*` : String(y.year), partial: y.year === thisYear }));
+  const rows = (data?.income ?? []).map((y) => ({
+    ...y,
+    label: y.year === thisYear ? `${y.year}*` : String(y.year),
+    partial: y.year === thisYear,
+  }));
   if (rows.length === 0)
     return (
       <ChartPlaceholder loading={loading} height={height}>
@@ -787,7 +776,11 @@ export function IncomeChart({ data, loading, height = 220 }: { data?: YearsRespo
           <ComposedChart data={rows} margin={chartMargin(narrow)} barCategoryGap="28%">
             <CartesianGrid stroke="var(--border)" vertical={false} />
             <XAxis dataKey="label" tick={{ fontSize: 12 }} stroke="var(--muted)" />
-            <YAxis {...(narrow ? narrowYAxis : { width: 56, tick: { fontSize: 12 } })} stroke="var(--muted)" tickFormatter={(v: number) => fmtCompact(v)} />
+            <YAxis
+              {...(narrow ? narrowYAxis : { width: 56, tick: { fontSize: 12 } })}
+              stroke="var(--muted)"
+              tickFormatter={(v: number) => fmtCompact(v)}
+            />
             <Tooltip
               cursor={{ fill: "var(--band)" }}
               content={({ active, payload }) => {
@@ -796,7 +789,14 @@ export function IncomeChart({ data, loading, height = 220 }: { data?: YearsRespo
               }}
             />
             {shown.map((k, i) => (
-              <Bar key={k.key} dataKey={k.key} stackId="income" fill={k.color} radius={i === shown.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
+              <Bar
+                key={k.key}
+                dataKey={k.key}
+                stackId="income"
+                fill={k.color}
+                radius={i === shown.length - 1 ? [4, 4, 0, 0] : 0}
+                isAnimationActive={false}
+              />
             ))}
           </ComposedChart>
         </ResponsiveContainer>

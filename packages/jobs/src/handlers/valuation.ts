@@ -9,23 +9,23 @@
 
 import {
   addDays,
+  type CouponPeriodItem,
   changedPositionDays,
+  type FxRateItem,
+  type HistoryPointItem,
   historyPointChanged,
   historyPointOf,
-  mergedRange,
-  Ledger,
-  toReferenceIndex,
-  today,
-  valuePortfolio,
-  type CouponPeriodItem,
-  type FxRateItem,
   type IsoDate,
+  Ledger,
+  mergedRange,
   type PriceItem,
+  type SnapshotItem,
   snapshotChanged,
   snapshotFingerprint,
-  type HistoryPointItem,
-  type SnapshotItem,
+  today,
+  toReferenceIndex,
   type ValuationRequest,
+  valuePortfolio,
 } from "@portfolio/core";
 import type { SQSEvent } from "aws-lambda";
 import { mapLimit } from "../lib/concurrency.ts";
@@ -49,11 +49,18 @@ export async function handler(event: ValuationEvent | SQSEvent = {}) {
 
 async function revalue(requests: ValuationEvent[]) {
   return runJob("valuation", async () => {
-    const [instruments, transactions, refIndex, accounts] = await Promise.all([repo.listInstruments(), repo.listTransactions(), repo.listReferenceIndex(), repo.listAccounts()]);
+    const [instruments, transactions, refIndex, accounts] = await Promise.all([
+      repo.listInstruments(),
+      repo.listTransactions(),
+      repo.listReferenceIndex(),
+      repo.listAccounts(),
+    ]);
     const referenceIndex = toReferenceIndex(refIndex);
     const tracked = instruments.filter((i) => i.isin !== "MF-TERMS");
 
-    const reasons = [...new Set(requests.map((r) => r.reason ?? "schedule"))].join(", ") + (requests.length > 1 ? `, ${requests.length} requests` : "");
+    const reasons =
+      [...new Set(requests.map((r) => r.reason ?? "schedule"))].join(", ") +
+      (requests.length > 1 ? `, ${requests.length} requests` : "");
     if (transactions.length === 0) return { itemsWritten: 0, note: `no transactions (${reasons})` };
     // A change dated after today (e.g. a future transaction) touches no valued day yet, nor one of an instrument never held.
     const range = mergedRange(requests, transactions, today());
@@ -64,11 +71,20 @@ async function revalue(requests: ValuationEvent[]) {
     // bonds (accrued interest) and the stored chart points, several at a time. The whole FX history also goes to the
     // valuation (transactions count at the rate of the day before).
     const corporate = tracked.filter((i) => i.type === "BOND_CORPORATE");
-    const currencies = [...new Set([...tracked.map((i) => i.currency), ...transactions.flatMap((t) => [t.currency, t.toCurrency ?? "PLN"])].filter((c) => c && c !== "PLN"))];
-    const byDate = <T extends { date: IsoDate }>(items: T[]) => items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const currencies = [
+      ...new Set(
+        [...tracked.map((i) => i.currency), ...transactions.flatMap((t) => [t.currency, t.toCurrency ?? "PLN"])].filter(
+          (c) => c && c !== "PLN",
+        ),
+      ),
+    ];
+    const byDate = <T extends { date: IsoDate }>(items: T[]) =>
+      items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const [periods, prices, rates, storedPoints] = await Promise.all([
       mapLimit(corporate, LOAD_CONCURRENCY, (i) => repo.listCouponPeriods(i.isin)),
-      mapLimit(tracked, LOAD_CONCURRENCY, async (i) => byDate(await repo.queryPrices(i.isin, i.venue, "0000-00-00", to))),
+      mapLimit(tracked, LOAD_CONCURRENCY, async (i) =>
+        byDate(await repo.queryPrices(i.isin, i.venue, "0000-00-00", to)),
+      ),
       mapLimit(currencies, LOAD_CONCURRENCY, async (c) => byDate(await repo.queryFxRates(c, "0000-00-00", to))),
       repo.queryHistoryPoints(from, to),
     ]);
@@ -126,7 +142,8 @@ async function revalue(requests: ValuationEvent[]) {
         // Per-position history for the Holdings row charts: only the positions whose day changed.
         positionDays.push({ date, holdings: changedPositionDays(force ? undefined : was, snapshot) });
         const now = new Set(snapshot.holdings.map((h) => `${h.account}#${h.isin}`));
-        for (const h of was?.holdings ?? []) if (!now.has(`${h.account}#${h.isin}`)) gone.push({ account: h.account, isin: h.isin, date });
+        for (const h of was?.holdings ?? [])
+          if (!now.has(`${h.account}#${h.isin}`)) gone.push({ account: h.account, isin: h.isin, date });
       }
       // The days in a few BatchWrites; the chart points after them: a point with a new fingerprint must not stand for a
       // snapshot that wasn't written.
@@ -149,7 +166,18 @@ async function revalue(requests: ValuationEvent[]) {
         const r = at(date);
         if (r) fx.set(c, { mid: r.mid, date: r.date });
       }
-      const snapshot = valuePortfolio({ date, instruments: tracked, transactions, prices, referenceIndex, couponPeriods, accounts, fx, fxHistory, ledger });
+      const snapshot = valuePortfolio({
+        date,
+        instruments: tracked,
+        transactions,
+        prices,
+        referenceIndex,
+        couponPeriods,
+        accounts,
+        fx,
+        fxHistory,
+        ledger,
+      });
       days.push({ date, snapshot, point: { ...historyPointOf(snapshot), fingerprint: snapshotFingerprint(snapshot) } });
       if (days.length === CHUNK_DAYS || date === to) {
         await save(days);

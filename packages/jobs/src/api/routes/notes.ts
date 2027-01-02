@@ -1,9 +1,9 @@
 // Notes.
 
+import { NoteFields, type NoteItem, newNoteId } from "@portfolio/core";
 import type { APIGatewayProxyResultV2 } from "aws-lambda";
-import { newNoteId, NoteFields, type NoteItem } from "@portfolio/core";
 import { repo } from "../../lib/context.ts";
-import { bodyOf, issuesOf, json, type Routes, type RouteContext } from "../http.ts";
+import { bodyOf, issuesOf, json, type RouteContext, type Routes } from "../http.ts";
 
 const noteOf = ({ PK: _p, SK: _s, GSI1PK: _g, GSI1SK: _h, ...n }: NoteItem) => n;
 
@@ -17,7 +17,12 @@ async function saveNote({ event, route }: RouteContext): Promise<APIGatewayProxy
     existing = await repo.getNote(event.pathParameters?.["id"] ?? "");
     if (!existing) return json(404, { error: "No such note" });
   }
-  const note = { ...parsed.data, id: existing?.id ?? newNoteId(), createdAt: existing?.createdAt ?? now, updatedAt: now };
+  const note = {
+    ...parsed.data,
+    id: existing?.id ?? newNoteId(),
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
   await repo.putNotes([note]);
   return json(existing ? 200 : 201, note);
 }
@@ -26,7 +31,10 @@ export const notesRoutes = {
   "GET /notes": async () => {
     // All notes, the last changed first.
     const notes = (await repo.listNotes()).map(noteOf);
-    return json(200, notes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+    return json(
+      200,
+      notes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    );
   },
   "POST /notes": saveNote,
   "PUT /notes/{id}": saveNote,

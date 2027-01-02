@@ -4,7 +4,7 @@
 // exchanges have no close for). Also lists positions at IBKR the app doesn't know.
 // Runs before the morning valuation, which picks the prices up; an earlier day that changed is revalued.
 
-import { addDays, today, type IsoDate } from "@portfolio/core";
+import { addDays, type IsoDate, today } from "@portfolio/core";
 import { queueValuation, repo, runJob } from "../lib/context.ts";
 import { foreignMixInstruments, rebuildForeignMix } from "../lib/foreignMixJobs.ts";
 import { flexToken } from "../lib/ibkrFlex.ts";

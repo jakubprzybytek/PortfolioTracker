@@ -34,17 +34,29 @@ async function waitTurn(host: string, intervalMs: number): Promise<void> {
 }
 
 /** A request to a data source: the app's user agent, a timeout and, for scraped sites, the spacing per host. */
-export async function fetchSource(url: string | URL, { timeoutMs = TIMEOUT_MS, minIntervalMs = 0, headers = {}, redirect }: SourceRequest = {}): Promise<Response> {
+export async function fetchSource(
+  url: string | URL,
+  { timeoutMs = TIMEOUT_MS, minIntervalMs = 0, headers = {}, redirect }: SourceRequest = {},
+): Promise<Response> {
   if (minIntervalMs > 0) await waitTurn(new URL(url).host, minIntervalMs);
-  return fetchWithTimeout(url, { headers: { "User-Agent": USER_AGENT, ...headers }, ...(redirect ? { redirect } : {}) }, timeoutMs);
+  return fetchWithTimeout(
+    url,
+    { headers: { "User-Agent": USER_AGENT, ...headers }, ...(redirect ? { redirect } : {}) },
+    timeoutMs,
+  );
 }
 
 /** `fetch` that gives up after `timeoutMs` (a TimeoutError naming the URL). */
-export async function fetchWithTimeout(url: string | URL, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<Response> {
+export async function fetchWithTimeout(
+  url: string | URL,
+  init: RequestInit = {},
+  timeoutMs = TIMEOUT_MS,
+): Promise<Response> {
   try {
     return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
-    if ((err as Error).name === "TimeoutError") throw new Error(`${String(url)}: no answer within ${timeoutMs / 1000} s`, { cause: err });
+    if ((err as Error).name === "TimeoutError")
+      throw new Error(`${String(url)}: no answer within ${timeoutMs / 1000} s`, { cause: err });
     throw err;
   }
 }

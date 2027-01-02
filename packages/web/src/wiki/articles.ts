@@ -18,7 +18,9 @@ export interface Article {
 }
 
 /** Every file, as `{ slug: text }`. */
-export const FILE_TEXTS: Record<string, string> = Object.fromEntries(Object.entries(FILES).map(([path, text]) => [path.replace(/^.*\/|\.md$/g, ""), text]));
+export const FILE_TEXTS: Record<string, string> = Object.fromEntries(
+  Object.entries(FILES).map(([path, text]) => [path.replace(/^.*\/|\.md$/g, ""), text]),
+);
 
 export const ARTICLES: Article[] = SECTIONS.flatMap((s) =>
   s.slugs.flatMap((slug) => {

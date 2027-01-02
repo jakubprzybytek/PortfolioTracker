@@ -2,8 +2,8 @@
 // (loadDay.ts); the latest one also ends the bonds that left the market. Then the metrics are queued. Evenings after
 // the session, and a morning recheck (which skips today: its file comes after the close).
 
-import { recentSessions } from "@portfolio/core/catalyst/index";
 import { today } from "@portfolio/core";
+import { recentSessions } from "@portfolio/core/catalyst/index";
 import { runJob } from "../../lib/context.ts";
 import { catalystRepo, queueCatalyst } from "../context.ts";
 import { loadDay } from "../loadDay.ts";
@@ -37,7 +37,9 @@ export async function handler(event: { morning?: boolean } = {}) {
       }
       written += got.written;
       if (latest) newest = date;
-      notes.push(`${date}: ${got.rows} rows, ${got.plan.added.length} new bonds${got.plan.ended.length ? `, ${got.plan.ended.length} ended` : ""}`);
+      notes.push(
+        `${date}: ${got.rows} rows, ${got.plan.added.length} new bonds${got.plan.ended.length ? `, ${got.plan.ended.length} ended` : ""}`,
+      );
     }
     if (written > 0) await queueCatalyst({ kind: "metrics" });
     return { itemsWritten: written, note: notes.join("; ") };

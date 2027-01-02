@@ -6,7 +6,19 @@
 
 import type { IsoDate } from "../dates.ts";
 
-export const PAYMENT_EVENT_KINDS = ["missed-payment", "late-payment", "terms-changed", "bondholders-meeting", "covenant-breach", "waiver", "insolvency", "buyback-below-par", "paid", "reviewed", "other"] as const;
+export const PAYMENT_EVENT_KINDS = [
+  "missed-payment",
+  "late-payment",
+  "terms-changed",
+  "bondholders-meeting",
+  "covenant-breach",
+  "waiver",
+  "insolvency",
+  "buyback-below-par",
+  "paid",
+  "reviewed",
+  "other",
+] as const;
 export type PaymentEventKind = (typeof PAYMENT_EVENT_KINDS)[number];
 
 /**
@@ -14,7 +26,13 @@ export type PaymentEventKind = (typeof PAYMENT_EVENT_KINDS)[number];
  * (`reviewed`) or always weigh as a red flag (`insolvency`). Their weight is fixed. Every other event, `other` above
  * all, is free text: its title is `text`, its weight the `severity` given, and `tags` group it.
  */
-export const FIXED_WEIGHT_KINDS: readonly PaymentEventKind[] = ["missed-payment", "late-payment", "paid", "reviewed", "insolvency"];
+export const FIXED_WEIGHT_KINDS: readonly PaymentEventKind[] = [
+  "missed-payment",
+  "late-payment",
+  "paid",
+  "reviewed",
+  "insolvency",
+];
 
 /** What whoever records a free event says it weighs: a red flag, worth a look, or for information. */
 export const EVENT_SEVERITIES = ["flag", "attention", "info"] as const;
@@ -151,7 +169,9 @@ export function plainText(source: string): string {
 }
 
 /** The line an event adds to the track record ("2019-06-28: payment missed: …"). */
-export function paymentEventLine(e: Pick<PaymentEvent, "kind" | "date" | "text" | "resolvedOn" | "source" | "tags">): string {
+export function paymentEventLine(
+  e: Pick<PaymentEvent, "kind" | "date" | "text" | "resolvedOn" | "source" | "tags">,
+): string {
   const label = e.kind === "other" ? (e.tags?.[0] ?? PAYMENT_EVENT_LABEL.other) : PAYMENT_EVENT_LABEL[e.kind];
   return `${e.date}: ${label}${e.kind === "missed-payment" && e.resolvedOn ? `, paid ${e.resolvedOn}` : ""}: ${e.text} (${e.source})`;
 }
