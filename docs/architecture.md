@@ -57,6 +57,8 @@ One Lambda (`PortfolioApi`, 2 GB) serves every route of the main API, so a view 
 
 **Adding a route:** its key in `routeKeys.ts` and its handler in the topic's file. A key without a handler, or a handler without a key, fails `npm run typecheck`. Calculations belong in `packages/core`, not in a route.
 
+The Catalyst API (`CatalystApi`) has the same layout under `packages/jobs/src/catalyst/`: `api/routeKeys.ts` (read by `infra/catalyst.ts`), `api/routes/<topic>.ts` (`bonds`, `companies`, `names`, `filings`, `judgements`, `settings`, `agentTokens`), `api/http.ts`, `api/data.ts`, and `handlers/api.ts`, which also lets the agent in ([catalyst.md](catalyst.md)). Two differences: a handler gets the request itself, and a change is recorded under the e-mail address rather than the user name.
+
 ## Key decisions
 
 1. **DynamoDB on-demand is the only database.** No idle cost, no cold start; Aurora Serverless was rejected because polling keeps it awake. Volume is tiny.

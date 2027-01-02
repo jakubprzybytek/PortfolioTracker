@@ -2,6 +2,7 @@
 // portfolio. Its own table, a FIFO queue for the work that doesn't come from a schedule (metrics, backfill), the worker
 // that runs it, and the module's API routes on PT's API. Called from sst.config.ts with what it shares.
 
+import { CATALYST_ROUTE_KEYS } from "../packages/jobs/src/catalyst/api/routeKeys.ts";
 import { JOBS } from "../packages/jobs/src/lib/jobs.ts";
 
 const WARSAW = "Europe/Warsaw";
@@ -154,44 +155,7 @@ export function catalystApi(
     environment: { ACCESS_GROUPS: accessGroups, ...seriesReader.environment },
     permissions: seriesReader.permissions,
   });
-  for (const route of [
-    "GET /catalyst/status",
-    "GET /catalyst/bonds",
-    "GET /catalyst/signals",
-    "GET /catalyst/bonds/{isin}",
-    "GET /catalyst/settings/assumptions",
-    "PUT /catalyst/settings/assumptions",
-    "GET /catalyst/views",
-    "PUT /catalyst/views",
-    "GET /catalyst/entities",
-    "GET /catalyst/entities/{id}",
-    "GET /catalyst/entities/{id}/prices",
-    "PUT /catalyst/entities/{id}",
-    "PUT /catalyst/entities/{id}/ai",
-    "GET /catalyst/names",
-    "PUT /catalyst/names/{name}",
-    "PUT /catalyst/names/{name}/ai",
-    "POST /catalyst/filings/upload-url",
-    "POST /catalyst/filings",
-    "GET /catalyst/entities/{id}/years/{period}",
-    "PUT /catalyst/entities/{id}/years/{period}",
-    "GET /catalyst/entities/{id}/filings/{sha}",
-    "GET /catalyst/work",
-    "POST /catalyst/entities/{id}/analyses",
-    "POST /catalyst/entities/{id}/figures",
-    "POST /catalyst/entities/{id}/known",
-    "GET /catalyst/checklist",
-    "PUT /catalyst/checklist/{id}/{year}/{scope}",
-    "POST /catalyst/entities/{id}/documents",
-    "GET /catalyst/entities/{id}/documents/{sha}",
-    "POST /catalyst/entities/{id}/events",
-    "POST /catalyst/entities/{id}/events/{eventId}/retract",
-    "PUT /catalyst/bonds/{isin}/schedule",
-    "GET /catalyst/agent-tokens",
-    "POST /catalyst/agent-tokens",
-    "DELETE /catalyst/agent-tokens/{id}",
-  ])
-    api.route(route, apiFunction.arn, auth);
+  for (const route of CATALYST_ROUTE_KEYS) api.route(route, apiFunction.arn, auth);
   // The agent's way in: no Cognito login; the function checks the agent token and what it may call (N7).
   api.route("ANY /catalyst/agent/{proxy+}", apiFunction.arn);
 }

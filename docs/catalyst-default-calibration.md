@@ -193,7 +193,7 @@ more reds: 4 of 41 (10%): BBI Development, Cavatina Holding, Cognor, Vehis.
     so two missed payments on one day need distinct bonds (`isins`) or one event. The art. 233 KSH vote (Ghelamco ESPI
     34/2026) still has no kind: stored as a document and named in the `reviewed` text.
 11. **Linking a financing vehicle resets the owner's confirmation.** The API works a name's status out again on every
-    save from who saves it (`api.ts`, `PUT /catalyst/names/{name}`): the owner's save gives `confirmed`, the agent's
+    save from who saves it (`api/routes/names.ts`, `PUT /catalyst/names/{name}`): the owner's save gives `confirmed`, the agent's
     `resolved` (names agree) or `review`. Adding `--financials` to Ghelamco Invest and Kemberton turned `confirmed` into
     `resolved`; the links are right and the scores don't depend on the label. **The app has no way to confirm a
     name** (docs/catalyst.md says the owner confirms `review` names, but no screen calls the endpoint), and the agent

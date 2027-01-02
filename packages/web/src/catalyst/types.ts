@@ -1,4 +1,4 @@
-// Shapes of the Catalyst API's answers (packages/jobs/src/catalyst/handlers/api.ts).
+// Shapes of the Catalyst API's answers (packages/jobs/src/catalyst/api).
 
 export type Level = "high" | "medium" | "low" | "none";
 export interface Liquidity {
