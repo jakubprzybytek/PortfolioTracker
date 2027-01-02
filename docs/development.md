@@ -56,10 +56,12 @@ Put such probes and screenshots in `temp/<subfolder>/`, not in `packages/web/e2e
 | Kind | Command |
 |---|---|
 | Type check | `npm run typecheck` |
+| Lint and formatting (Biome, `biome.jsonc`) | `npm run lint`; `npm run format` formats the code (120 characters a line) and sorts the imports |
 | Unit (Vitest) | `npm test` |
 | Integration (API) | `npx sst shell --stage dev -- npm run test:integration` (makes and revokes its own named Catalyst agent tokens; the stage's others go on working) |
 | E2E (Playwright) | `WEB_URL=https://dev.portfoliotracker.albedoonline.com npx sst shell --stage dev -- npm run test:e2e` (without `WEB_URL`: http://localhost:5173) |
 
+- The commits that only formatted the code are listed in `.git-blame-ignore-revs`. GitHub's blame skips them by itself; locally once: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 - Integration and E2E tests seed the stage with the sample data (`data/instruments.json`, `data/transactions.sample.json`).
 - Test user: `portfolio-tracker-test@albedoonline.com`, group `portfolio-tracker-test` (accepted on `int` and `dev` only; prod returns 403), password in the SST secret `TestUserPassword` of `dev` and `int`.
 

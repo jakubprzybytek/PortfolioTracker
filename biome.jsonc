@@ -1,14 +1,16 @@
-// Biome as the linter (`npm run lint`, in CI). Formatting is left as it is (no formatter: the code is consistent and a
-// reformat of everything would bury the history).
+// Biome as the linter and the formatter: `npm run lint` checks both (in CI too), `npm run format` formats and sorts the
+// imports. The commit that formatted everything is in .git-blame-ignore-revs, so blame looks past it.
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     // docs/reference and test/fixtures: saved copies of other sites' pages, not our code; public: the icons.
-    "includes": ["**", "!**/dist", "!**/.sst", "!**/sst-env.d.ts", "!vendor", "!temp", "!**/test-results", "!**/playwright-report", "!**/*.css", "!docs/reference", "!**/test/fixtures", "!packages/web/public"]
+    "includes": ["**", "!**/dist", "!**/.sst", "!**/sst-env.d.ts", "!vendor", "!temp", "!**/test-results", "!**/playwright-report", "!**/*.css", "!**/*.md", "!docs/reference", "!**/test/fixtures", "!packages/web/public"]
   },
-  "formatter": { "enabled": false },
-  "assist": { "enabled": false },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  // Only the code: data files and package.json stay as they are.
+  "json": { "formatter": { "enabled": false } },
+  "assist": { "enabled": true, "actions": { "preset": "none", "source": { "organizeImports": "on" } } },
   "linter": {
     "enabled": true,
     "rules": {
