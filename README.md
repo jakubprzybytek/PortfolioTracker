@@ -13,6 +13,7 @@ Scheduled jobs collect prices (GPW, BiznesRadar, Yahoo, Börse Frankfurt, IBKR, 
 ```
 packages/core   parsers, bond maths, valuation, DynamoDB repository (pure TypeScript, unit-tested)
 packages/jobs   Lambda handlers: daily price jobs, live, fx, monthly, valuation, backfill, import, export, api; integration tests
+                (src/api/routes: the API's routes, one file per topic)
 packages/web    Vite + React dashboard; Playwright E2E tests
 data/           import files (instruments, sample transactions) – see data/README.md
 scripts/        one-off converters and migrations (IBKR statements, Catalyst imports)

@@ -102,6 +102,7 @@ export default $config({
     const ibkrEnv = { IBKR_FLEX_QUERY_ID: "1688199" };
 
     // The Catalyst module (docs/catalyst.md): its own table, queue and worker; its API routes come with PT's below.
+    const { ROUTE_KEYS } = await import("./packages/jobs/src/api/routeKeys.ts");
     const { catalystApi, catalystModule } = await import("./infra/catalyst.ts");
     const catalystShared = { defaults: { timeout: defaults.timeout, memory: defaults.memory, architecture: defaults.architecture, logging: defaults.logging }, link, alerts, market: { name: market.name, arn: market.arn }, appUrl: `https://${stageDomain($app.stage)}`, reportTo: alertEmail?.value };
     const catalyst = catalystModule(catalystShared);
@@ -380,66 +381,20 @@ export default $config({
       },
     });
     const auth = { auth: { jwt: { authorizer: authorizer.id } } };
-    const apiHandler = {
+    // One function behind every route: one warm container instead of a cold start per route (each route had its own
+    // function, the same bundle). 2 GB for the CPU, which grows with memory, as the Catalyst API (infra/catalyst.ts).
+    const apiFunction = new sst.aws.Function("PortfolioApi", {
       ...defaults,
+      memory: "2 GB",
       handler: "packages/jobs/src/handlers/api.handler",
-      timeout: "30 seconds" as const,
+      timeout: "30 seconds",
       // Writes (the "Add transaction" form) queue a revaluation; a new instrument starts its history backfill and FX rates.
       // The dead-letter queue: GET /status shows how many revaluations wait in it.
       link: [...link, market, transactions, holdings, valuationQueue, valuationDeadLetter, backfill, fx, live],
       environment: { ACCESS_GROUPS: accessGroups($app.stage).join(","), ...catalyst.jobRunsReader.environment },
       permissions: catalyst.jobRunsReader.permissions,
-    };
-    api.route("GET /holdings", apiHandler, auth);
-    api.route("GET /portfolio/history", apiHandler, auth);
-    api.route("GET /portfolio/years", apiHandler, auth);
-    api.route("GET /instruments", apiHandler, auth);
-    api.route("GET /upcoming", apiHandler, auth);
-    api.route("GET /hold-sell", apiHandler, auth);
-    api.route("PUT /hold-sell/assumptions", apiHandler, auth);
-    api.route("GET /targets", apiHandler, auth);
-    api.route("GET /limits", apiHandler, auth);
-    api.route("PUT /limits/{year}", apiHandler, auth);
-    api.route("GET /sales", apiHandler, auth);
-    api.route("GET /tax", apiHandler, auth);
-    api.route("PUT /accounts/{account}/tax-mode", apiHandler, auth);
-    api.route("GET /cash-flows", apiHandler, auth);
-    api.route("POST /feed-token", apiHandler, auth);
-    api.route("DELETE /feed-token", apiHandler, auth);
-    api.route("PUT /targets", apiHandler, auth);
-    api.route("GET /regions", apiHandler, auth);
-    api.route("PUT /regions/targets", apiHandler, auth);
-    api.route("GET /instruments/{isin}/prices", apiHandler, auth);
-    api.route("GET /instruments/{isin}/transactions", apiHandler, auth);
-    api.route("POST /instruments/{isin}/prices", apiHandler, auth);
-    api.route("DELETE /instruments/{isin}/prices/{date}", apiHandler, auth);
-    api.route("PUT /instruments/{isin}/asset-class", apiHandler, auth);
-    api.route("PUT /instruments/{isin}/country", apiHandler, auth);
-    api.route("PUT /instruments/{isin}/issuer", apiHandler, auth);
-    api.route("PUT /instruments/{isin}/regions", apiHandler, auth);
-    api.route("GET /instruments/{isin}/coupons", apiHandler, auth);
-    api.route("POST /instruments/{isin}/coupons", apiHandler, auth);
-    api.route("PUT /instruments/{isin}/coupons/{start}", apiHandler, auth);
-    api.route("DELETE /instruments/{isin}/coupons/{start}", apiHandler, auth);
-    api.route("GET /transactions", apiHandler, auth);
-    api.route("GET /transactions/log", apiHandler, auth);
-    api.route("POST /transactions", apiHandler, auth);
-    api.route("PUT /transactions/{id}", apiHandler, auth);
-    api.route("DELETE /transactions/{id}", apiHandler, auth);
-    api.route("GET /instruments/lookup", apiHandler, auth);
-    api.route("POST /instruments", apiHandler, auth);
-    api.route("GET /prices", apiHandler, auth);
-    api.route("POST /prices/refresh", apiHandler, auth);
-    api.route("GET /accounts", apiHandler, auth);
-    api.route("GET /indicators", apiHandler, auth);
-    api.route("GET /indicators/{id}", apiHandler, auth);
-    api.route("GET /holdings/history", apiHandler, auth);
-    api.route("GET /status", apiHandler, auth);
-    api.route("GET /quality", apiHandler, auth);
-    api.route("GET /notes", apiHandler, auth);
-    api.route("POST /notes", apiHandler, auth);
-    api.route("PUT /notes/{id}", apiHandler, auth);
-    api.route("DELETE /notes/{id}", apiHandler, auth);
+    });
+    for (const route of ROUTE_KEYS) api.route(route, apiFunction.arn, auth);
 
     catalystApi(catalyst, { ...catalystShared, api, auth, accessGroups: accessGroups($app.stage).join(",") });
 

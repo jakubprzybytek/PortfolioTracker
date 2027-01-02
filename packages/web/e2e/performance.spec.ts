@@ -107,9 +107,12 @@ test.describe("performance", () => {
     if (!day.endsWith("-12-31")) await expect(rows.first()).toHaveClass(/partial/);
     for (const id of ["years-twr", "years-inflation", "years-real", "years-xirr"]) await expect(rows.last().getByTestId(id)).toHaveText(/\d%/);
     await expect(page.getByTestId("years-total")).toContainText("a year, since 2025-02");
-    // One pair of bars per year, the real return as a dot
+    // One pair of bars per year, the real return as a dot. A bar at exactly 0% isn't drawn: early in January the year
+    // so far has no inflation yet, maybe no return either, so that year may lack one or both.
     const bars = page.getByTestId("years-chart");
-    expect(await bars.locator(".recharts-bar-rectangle").count()).toBe(2 * (await rows.count()));
+    const [drawn, years] = [await bars.locator(".recharts-bar-rectangle").count(), await rows.count()];
+    expect(drawn).toBeLessThanOrEqual(2 * years);
+    expect(drawn).toBeGreaterThanOrEqual(2 * (years - 1));
     await expect(bars.locator(".recharts-scatter circle").first()).toBeVisible();
     // Growth of 100 zł: the portfolio, CPI and CPI + 2% from 100 at the start of the range
     const growth = page.getByTestId("growth-chart");

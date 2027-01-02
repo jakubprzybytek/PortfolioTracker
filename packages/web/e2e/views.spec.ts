@@ -1481,7 +1481,8 @@ test.describe("risk in the verdicts, and what's coming up", () => {
     await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
     expect(await all.count()).toBeLessThan(count);
     await page.getByTestId("cf-by").getByRole("button", { name: "By account" }).click();
-    await expect(page.getByTestId("cf-total")).toBeVisible();
+    await expect(page.getByTestId("upcoming")).toHaveCount(0);
+    await expect(page.getByTestId("cf-years-chart")).toBeVisible(); // (not the year's total: none early in a new year)
   });
 
   test("Dashboard: a usual day says nothing needs you and when money comes back; a check that fails says so", async ({ page }) => {

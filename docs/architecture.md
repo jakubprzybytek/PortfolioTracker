@@ -43,6 +43,20 @@ Latest versions as of 2026-10-10; check `npm view <pkg> version` before adding a
 | Charts | Recharts (table is plain React: TanStack Table v9 has a new API not worth adopting for one table) | 3.10.1 |
 | Tests | Vitest / Playwright | 5.0.3 / 1.64.0 |
 
+## The API's code
+
+One Lambda (`PortfolioApi`, 2 GB) serves every route of the main API, so a view finds it warm instead of waking a function per route; the spreadsheet feed (no login) and the Catalyst module have their own.
+
+| File in `packages/jobs/src` | What it holds |
+|---|---|
+| `api/routeKeys.ts` | Every route, once. `sst.config.ts` creates them in API Gateway from it |
+| `api/routes/<topic>.ts` | The handlers of one topic (`holdings`, `performance`, `cashFlows`, `tax`, `instruments`, `coupons`, `prices`, `indicators`, `transactions`, `notes`, `holdSell`, `targets`, `status`): read the request, call `core`, answer |
+| `api/http.ts` | What every route shares: the types, `json`, reading the query and the body |
+| `api/data.ts` | What several topics read |
+| `handlers/api.ts` | The Lambda: group check, ETag, errors, and the table of all routes |
+
+**Adding a route:** its key in `routeKeys.ts` and its handler in the topic's file. A key without a handler, or a handler without a key, fails `npm run typecheck`. Calculations belong in `packages/core`, not in a route.
+
 ## Key decisions
 
 1. **DynamoDB on-demand is the only database.** No idle cost, no cold start; Aurora Serverless was rejected because polling keeps it awake. Volume is tiny.
